@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from pulsator.baza import Baza
+from pulsator.grupy import uporzadkuj_grupy
 from pulsator.model import Automat, Przebieg
 
 KUBEL_MIN = 15
@@ -56,12 +57,28 @@ def _automat(baza: Baza, a: Automat, teraz: datetime) -> dict[str, Any]:
     }
 
 
+def _schowany(a: Automat) -> dict[str, Any]:
+    return {
+        "id": a.id,
+        "nazwa": a.nazwa,
+        "grupa": a.grupa,
+        "zrodlo": a.zrodlo,
+        "kiedy": a.harmonogram_slowami,
+    }
+
+
 def stan_panelu(baza: Baza, teraz: datetime) -> dict[str, Any]:
+    wszystkie = baza.automaty()
+    widoczne = [a for a in wszystkie if not a.schowany]
+    schowane = [_schowany(a) for a in wszystkie if a.schowany]
+    grupy = uporzadkuj_grupy([*(a.grupa for a in widoczne), *baza.grupy()])
     return {
         "teraz": teraz.isoformat(),
         "maszyna": platform.node(),
         "system": platform.system(),
-        "automaty": [_automat(baza, a, teraz) for a in baza.automaty() if not a.schowany],
+        "automaty": [_automat(baza, a, teraz) for a in widoczne],
+        "schowane": schowane,
+        "grupy": grupy,
         "skille": [],
         "kubel_min": KUBEL_MIN,
         "wstecz": WSTECZ,

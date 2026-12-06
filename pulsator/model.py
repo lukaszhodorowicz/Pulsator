@@ -22,6 +22,7 @@ class Automat:
     harmonogram_slowami: str = ""
     rodzaj: Rodzaj = "porowy"
     grupa: str = "Inne"
+    grupa_uzytkownika: bool = False
     schowany: bool = False
     wstrzymany: bool = False
     sledzony: bool = False

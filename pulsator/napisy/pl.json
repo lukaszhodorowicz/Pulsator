@@ -1,6 +1,9 @@
 {
   "tytul": "Pulsator",
   "nie_zaimplementowane": "Nie zaimplementowane",
+  "nie_znaleziono_automatu": "Nie znaleziono automatu",
+  "pusta_nazwa_grupy": "Nazwa grupy nie może być pusta",
+  "nieprawidlowe_dane": "Nieprawidłowe dane żądania",
   "kiedy_przy_starcie": "przy starcie",
   "kiedy_co_minute": "co minutę",
   "kiedy_co_n_min": "co {n} min",

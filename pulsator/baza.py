@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS automat (
     id TEXT PRIMARY KEY, maszyna TEXT NOT NULL, zrodlo TEXT NOT NULL, nazwa TEXT NOT NULL,
     polecenie TEXT NOT NULL, harmonogram_slowami TEXT NOT NULL DEFAULT '',
     rodzaj TEXT NOT NULL DEFAULT 'porowy', grupa TEXT NOT NULL DEFAULT 'Inne',
+    grupa_uzytkownika INTEGER NOT NULL DEFAULT 0,
     schowany INTEGER NOT NULL DEFAULT 0, wstrzymany INTEGER NOT NULL DEFAULT 0,
     sledzony INTEGER NOT NULL DEFAULT 0, poziom_zgody TEXT NOT NULL DEFAULT 'auto',
     skill TEXT, co_ma_zrobic TEXT
@@ -36,7 +37,7 @@ CREATE TABLE IF NOT EXISTS ustawienia (
 """
 
 POLA_AUTOMATU = [p.name for p in fields(Automat)]
-LOGICZNE = {"schowany", "wstrzymany", "sledzony"}
+LOGICZNE = {"schowany", "wstrzymany", "sledzony", "grupa_uzytkownika"}
 
 
 def domyslna_sciezka() -> Path:
@@ -53,6 +54,15 @@ class Baza:
         self.polaczenie = sqlite3.connect(self.sciezka, check_same_thread=False)
         self.polaczenie.row_factory = sqlite3.Row
         self.polaczenie.executescript(SCHEMAT)
+        self._uzupelnij_kolumny()
+
+    def _uzupelnij_kolumny(self) -> None:
+        kolumny = {w["name"] for w in self.polaczenie.execute("PRAGMA table_info(automat)")}
+        if "grupa_uzytkownika" not in kolumny:
+            with self.polaczenie:
+                self.polaczenie.execute(
+                    "ALTER TABLE automat ADD COLUMN grupa_uzytkownika INTEGER NOT NULL DEFAULT 0"
+                )
 
     def zamknij(self) -> None:
         self.polaczenie.close()
@@ -69,9 +79,50 @@ class Baza:
                 astuple(automat),
             )
 
+    def automat(self, automat_id: str) -> Automat | None:
+        w = self.polaczenie.execute("SELECT * FROM automat WHERE id = ?", (automat_id,)).fetchone()
+        return Automat(**self._pola_automatu(w)) if w else None
+
     def automaty(self) -> list[Automat]:
         wiersze = self.polaczenie.execute("SELECT * FROM automat ORDER BY grupa, nazwa")
         return [Automat(**self._pola_automatu(w)) for w in wiersze]
+
+    def dodaj_grupe(self, nazwa: str) -> None:
+        with self.polaczenie:
+            self.polaczenie.execute(
+                "INSERT OR IGNORE INTO grupa (nazwa, kolejnosc) "
+                "VALUES (?, (SELECT COALESCE(MAX(kolejnosc), 0) + 1 FROM grupa))",
+                (nazwa,),
+            )
+
+    def grupy(self) -> list[str]:
+        wiersze = self.polaczenie.execute("SELECT nazwa FROM grupa ORDER BY kolejnosc, nazwa")
+        return [str(w["nazwa"]) for w in wiersze]
+
+    def ustaw_grupe(self, automat_id: str, grupa: str) -> Automat | None:
+        if self.automat(automat_id) is None:
+            return None
+        with self.polaczenie:
+            self.polaczenie.execute(
+                "INSERT OR IGNORE INTO grupa (nazwa, kolejnosc) "
+                "VALUES (?, (SELECT COALESCE(MAX(kolejnosc), 0) + 1 FROM grupa))",
+                (grupa,),
+            )
+            self.polaczenie.execute(
+                "UPDATE automat SET grupa = ?, grupa_uzytkownika = 1 WHERE id = ?",
+                (grupa, automat_id),
+            )
+        return self.automat(automat_id)
+
+    def ustaw_schowany(self, automat_id: str, schowany: bool) -> Automat | None:
+        if self.automat(automat_id) is None:
+            return None
+        with self.polaczenie:
+            self.polaczenie.execute(
+                "UPDATE automat SET schowany = ? WHERE id = ?",
+                (int(schowany), automat_id),
+            )
+        return self.automat(automat_id)
 
     @staticmethod
     def _pola_automatu(w: sqlite3.Row) -> dict[str, Any]:

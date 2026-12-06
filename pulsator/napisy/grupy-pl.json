@@ -1,0 +1,14 @@
+{
+  "domyslna": "Inne",
+  "grupy": {
+    "Poczta": ["poczt", "mail", "inbox", "dmarc", "newsletter"],
+    "Forum": ["forum", "discourse"],
+    "Komentarze": ["komentarz", "hejt"],
+    "Pamięć": ["pamięc", "pamiec", "memory"],
+    "Firma": ["faktur", "ksef", "cashflow"],
+    "Synchronizacja": ["syncthing", "synchroniz", "rsync"],
+    "Kopie": ["kopi", "restic", "backup", "borg"],
+    "Wymiana": ["wymian"],
+    "Przypomnienia": ["przypomn", "remind"]
+  }
+}
