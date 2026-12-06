@@ -8,7 +8,9 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 
 from pulsator.baza import Baza
+from pulsator.grupy import przypisz_grupe
 from pulsator.model import Automat
+from pulsator.napisy import slownik_grup
 from pulsator.zegar import Zegar
 from pulsator.zrodla import ZrodloAutomatow, ZrodloTerminow, ZrodloUslug
 from pulsator.zrodla.cron import czy_sama_nakladka
@@ -17,7 +19,7 @@ HISTORIA = timedelta(days=30)
 TERMINY_WSTECZ = timedelta(days=1)
 TERMINY_NAPRZOD = timedelta(hours=12)
 ODSTEP_S = 60.0
-POLA_UZYTKOWNIKA = ("grupa", "schowany", "wstrzymany")
+POLA_UZYTKOWNIKA = ("grupa", "grupa_uzytkownika", "schowany", "wstrzymany")
 WPIS_PULSATORA = re.compile(r"uruchom\s+(pulsator:[\w.-]+)")
 
 Zrodla = Mapping[str, ZrodloAutomatow]
@@ -43,7 +45,19 @@ def _scal(nowy: Automat, stary: Automat) -> Automat:
             zachowane["polecenie"] = stary.polecenie
         if stary.nazwa and nowy.nazwa == nowy.id:
             zachowane["nazwa"] = stary.nazwa
-    return replace(nowy, **zachowane)  # type: ignore[arg-type]
+    return _uzupelnij_grupe(replace(nowy, **zachowane))  # type: ignore[arg-type]
+
+
+def _uzupelnij_grupe(automat: Automat) -> Automat:
+    """Grupa domyślna bez wyboru użytkownika ustępuje grupie ze słownika, gdy ten ją daje.
+
+    Naprawia automaty zapisane z »Inne«, zanim zbieracz dobierał grupy; wyboru użytkownika
+    (także »Inne«) nie rusza.
+    """
+    domyslna, _ = slownik_grup()
+    if automat.grupa_uzytkownika or automat.grupa != domyslna:
+        return automat
+    return przypisz_grupe(automat)
 
 
 def _terminy_zrodla(
@@ -87,7 +101,7 @@ def _przenies_zrodlo(
     for automat in lista:
         stary = znane.pop(automat.id, None)
         if stary is None:
-            baza.zapisz_automat(automat)
+            baza.zapisz_automat(przypisz_grupe(automat))
             raport.nowe += 1
         elif (scalony := _scal(automat, stary)) != stary:
             baza.zapisz_automat(scalony)
