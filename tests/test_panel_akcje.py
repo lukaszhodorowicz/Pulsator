@@ -15,7 +15,7 @@ from pulsator.widok import stan_panelu
 from pulsator.zbieracz import zbierz
 from pulsator.zegar import StalyZegar
 from pulsator.zrodla import UdawaneZrodlo
-from tests.conftest import TERAZ
+from tests.conftest import TERAZ, nowy_dostep, zaloguj
 
 
 @dataclass
@@ -45,7 +45,13 @@ def _dodaj(baza: Baza, id_: str = "a1", zrodlo: Zrodlo = "cron", **pola: object)
 
 
 def _klient(baza: Baza, sterowniki: dict[str, Sterownik]) -> TestClient:
-    return TestClient(utworz_aplikacje(baza=baza, zegar=StalyZegar(TERAZ), sterowniki=sterowniki))
+    return zaloguj(
+        TestClient(
+            utworz_aplikacje(
+                baza=baza, zegar=StalyZegar(TERAZ), sterowniki=sterowniki, dostep=nowy_dostep()
+            )
+        )
+    )
 
 
 @pytest.mark.parametrize("zrodlo", ["cron", "systemd", "launchd", "harmonogram"])
@@ -94,7 +100,9 @@ def test_akcje_404_dla_nieznanego_automatu(baza: Baza) -> None:
 
 def test_automat_pulsatora_bez_harmonogramu_daje_501(baza: Baza) -> None:
     _dodaj(baza, zrodlo="pulsator")
-    klient = TestClient(utworz_aplikacje(baza=baza, zegar=StalyZegar(TERAZ)))
+    klient = zaloguj(
+        TestClient(utworz_aplikacje(baza=baza, zegar=StalyZegar(TERAZ), dostep=nowy_dostep()))
+    )
     assert klient.post("/api/automat/a1/uruchom").status_code == 501
 
 
@@ -102,8 +110,15 @@ def test_S30_S31_automat_pulsatora_przez_harmonogram_aplikacji(baza: Baza) -> No
     """Automaty Pulsatora delegują do Harmonogram podanego aplikacji."""
     harmonogram = UdawanyHarmonogram()
     _dodaj(baza, zrodlo="pulsator")
-    klient = TestClient(
-        utworz_aplikacje(baza=baza, zegar=StalyZegar(TERAZ), harmonogram=harmonogram)
+    klient = zaloguj(
+        TestClient(
+            utworz_aplikacje(
+                baza=baza,
+                zegar=StalyZegar(TERAZ),
+                harmonogram=harmonogram,
+                dostep=nowy_dostep(),
+            )
+        )
     )
     assert klient.post("/api/automat/a1/uruchom").status_code == 200
     assert klient.post("/api/automat/a1/wstrzymaj").status_code == 200

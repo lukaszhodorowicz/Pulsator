@@ -12,7 +12,7 @@ uv tool install git+https://github.com/WLASCICIEL/pulsator && pulsator zainstalu
 
 W miejsce `WLASCICIEL/pulsator` wpisz adres repozytorium Pulsatora. Zamiast uv możesz użyć pipx: `pipx install git+https://github.com/WLASCICIEL/pulsator && pulsator zainstaluj`.
 
-Przy pierwszej instalacji `pulsator zainstaluj` pyta o hasło panelu; tym hasłem logujesz się do panelu. Potem panel otwiera się z każdego urządzenia w Twojej sieci pod adresem `http://<adres komputera>:8765`. Inny port ustawisz poleceniem `pulsator zainstaluj --port 9000`.
+Przy pierwszej instalacji `pulsator zainstaluj` pyta o hasło panelu (zmienisz je później poleceniem `pulsator haslo`); tym hasłem logujesz się do panelu. Potem panel otwiera się z każdego urządzenia w Twojej sieci pod adresem `http://<adres komputera>:8790`. Inny port ustawisz poleceniem `pulsator zainstaluj --port 9000`.
 
 Pulsator startuje razem z komputerem:
 

@@ -9,7 +9,7 @@ from pulsator.baza import Baza
 from pulsator.panel import utworz_aplikacje
 from pulsator.skille import wykryj_skille
 from pulsator.zegar import StalyZegar
-from tests.conftest import TERAZ
+from tests.conftest import TERAZ, nowy_dostep, zaloguj
 
 
 def _zapisz_skill(katalog: Path, tresc: str) -> Path:
@@ -165,8 +165,12 @@ def test_S24_api_skille_zwraca_liste_skilli(baza: Baza, tmp_path: Path) -> None:
         json.dumps({"version": 2, "plugins": {"cv@mp": [{"installPath": str(wtyczka)}]}}),
         encoding="utf-8",
     )
-    klient = TestClient(
-        utworz_aplikacje(baza=baza, zegar=StalyZegar(TERAZ), katalog_claude=tmp_path)
+    klient = zaloguj(
+        TestClient(
+            utworz_aplikacje(
+                baza=baza, zegar=StalyZegar(TERAZ), katalog_claude=tmp_path, dostep=nowy_dostep()
+            )
+        )
     )
     odp = klient.get("/api/skille")
     assert odp.status_code == 200
@@ -179,8 +183,15 @@ def test_S24_api_skille_zwraca_liste_skilli(baza: Baza, tmp_path: Path) -> None:
 
 
 def test_api_skille_dla_pustego_katalogu(baza: Baza, tmp_path: Path) -> None:
-    klient = TestClient(
-        utworz_aplikacje(baza=baza, zegar=StalyZegar(TERAZ), katalog_claude=tmp_path / "brak")
+    klient = zaloguj(
+        TestClient(
+            utworz_aplikacje(
+                baza=baza,
+                zegar=StalyZegar(TERAZ),
+                katalog_claude=tmp_path / "brak",
+                dostep=nowy_dostep(),
+            )
+        )
     )
     odp = klient.get("/api/skille")
     assert odp.status_code == 200

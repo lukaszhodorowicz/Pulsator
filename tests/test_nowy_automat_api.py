@@ -10,7 +10,7 @@ from pulsator.harmonogram import UdawanyHarmonogram
 from pulsator.model import Automat
 from pulsator.panel import utworz_aplikacje
 from pulsator.zegar import StalyZegar
-from tests.conftest import TERAZ
+from tests.conftest import TERAZ, nowy_dostep, zaloguj
 
 
 @pytest.fixture
@@ -20,7 +20,13 @@ def harmonogram() -> UdawanyHarmonogram:
 
 @pytest.fixture
 def klient(baza: Baza, harmonogram: UdawanyHarmonogram) -> TestClient:
-    return TestClient(utworz_aplikacje(baza=baza, zegar=StalyZegar(TERAZ), harmonogram=harmonogram))
+    return zaloguj(
+        TestClient(
+            utworz_aplikacje(
+                baza=baza, zegar=StalyZegar(TERAZ), harmonogram=harmonogram, dostep=nowy_dostep()
+            )
+        )
+    )
 
 
 def test_S25_S28_dodanie_automatu_ze_skilla_i_domyslne_auto(

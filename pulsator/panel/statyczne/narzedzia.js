@@ -6,6 +6,23 @@ let D = null;
 let START = Date.now();
 let TERAZ0 = Date.now();
 
+/* Każde żądanie zmieniające dane niesie token CSRF z ciasteczka; wygasła sesja wraca do logowania. */
+(() => {
+  const zwyklyFetch = window.fetch.bind(window);
+  const tokenCsrf = () => (document.cookie.match(/(?:^|;\s*)pulsator_csrf=([^;]*)/) || [])[1] || '';
+  window.fetch = async (adres, opcje = {}) => {
+    const metoda = (opcje.method || 'GET').toUpperCase();
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(metoda)) {
+      const naglowki = new Headers(opcje.headers || {});
+      naglowki.set('X-CSRF-Token', decodeURIComponent(tokenCsrf()));
+      opcje = { ...opcje, headers: naglowki };
+    }
+    const odp = await zwyklyFetch(adres, opcje);
+    if (odp.status === 401) window.location.assign('/logowanie');
+    return odp;
+  };
+})();
+
 /* Napis z pulsator/napisy/pl.json z podstawionymi {nazwami}. */
 function N(klucz, wartosci) {
   const wzor = NAPISY[klucz] ?? klucz;

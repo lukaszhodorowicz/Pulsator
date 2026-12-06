@@ -19,10 +19,10 @@ SCHTASKS_CREATE = ("schtasks", "/Create", "/TN", "Pulsator", "/XML")
 
 def test_mac_launchagent_runatload_keepalive(tmp_path: Path, baza: Baza) -> None:
     """S34: LaunchAgent z RunAtLoad i KeepAlive uruchamia panel i trzyma go przy życiu."""
-    kontekst = _kontekst(tmp_path, "Darwin")
+    kontekst = _z_haslem(_kontekst(tmp_path, "Darwin"))
     plik = tmp_path / "dom" / "Library" / "LaunchAgents" / PLIST
     polecenia = _udawane((("launchctl", "bootstrap", "gui/501", str(plik)), OK))
-    assert zainstaluj(kontekst, polecenia, _z_haslem(baza), _bez_pytania) == str(plik)
+    assert zainstaluj(kontekst, polecenia, baza, _bez_pytania) == str(plik)
     dane = plistlib.loads(plik.read_bytes())
     assert dane["Label"] == "pl.pulsator.panel"
     assert dane["ProgramArguments"] == PANEL
@@ -38,16 +38,16 @@ def test_mac_launchagent_runatload_keepalive(tmp_path: Path, baza: Baza) -> None
 
 def test_mac_blad_bootstrap(tmp_path: Path, baza: Baza) -> None:
     with pytest.raises(BladInstalacji, match="launchctl bootstrap"):
-        zainstaluj(_kontekst(tmp_path, "Darwin"), _udawane(), _z_haslem(baza), _bez_pytania)
+        zainstaluj(_z_haslem(_kontekst(tmp_path, "Darwin")), _udawane(), baza, _bez_pytania)
 
 
 def test_mac_odinstaluj(tmp_path: Path, baza: Baza) -> None:
-    kontekst = _kontekst(tmp_path, "Darwin")
+    kontekst = _z_haslem(_kontekst(tmp_path, "Darwin"))
     plik = tmp_path / "dom" / "Library" / "LaunchAgents" / PLIST
     zainstaluj(
         kontekst,
         _udawane((("launchctl", "bootstrap", "gui/501", str(plik)), OK)),
-        _z_haslem(baza),
+        baza,
         _bez_pytania,
     )
     polecenia = _udawane()
@@ -78,9 +78,9 @@ class ZapisXml(UdawanePolecenia):
 
 def test_windows_zadanie_przy_starcie_systemu(tmp_path: Path, baza: Baza) -> None:
     """S34, S35: zadanie Harmonogramu z wyzwalaczem startu systemu, bez logowania (S4U)."""
-    kontekst = _kontekst(tmp_path, "Windows", uzytkownik="DOM\\ola", uid=None)
+    kontekst = _z_haslem(_kontekst(tmp_path, "Windows", uzytkownik="DOM\\ola", uid=None))
     polecenia = ZapisXml({("schtasks", "/Run", "/TN", "Pulsator"): OK})
-    zainstaluj(kontekst, polecenia, _z_haslem(baza), _bez_pytania)
+    zainstaluj(kontekst, polecenia, baza, _bez_pytania)
     xml_plik = str(tmp_path / "dane" / "zadanie-pulsator.xml")
     assert polecenia.wywolania == [
         [*SCHTASKS_CREATE, xml_plik, "/F"],
@@ -95,7 +95,7 @@ def test_windows_zadanie_przy_starcie_systemu(tmp_path: Path, baza: Baza) -> Non
     assert zadanie.findtext(f"{MIT}Settings/{MIT}DisallowStartIfOnBatteries") == "false"
     assert zadanie.findtext(f"{MIT}Actions/{MIT}Exec/{MIT}Command") == PANEL[0]
     argumenty = zadanie.findtext(f"{MIT}Actions/{MIT}Exec/{MIT}Arguments")
-    assert argumenty == "-m pulsator panel --host 0.0.0.0 --port 8765"
+    assert argumenty == "-m pulsator panel --host 0.0.0.0 --port 8790"
 
 
 def test_windows_cudzyslowy_w_xml(tmp_path: Path) -> None:
@@ -106,9 +106,9 @@ def test_windows_cudzyslowy_w_xml(tmp_path: Path) -> None:
 
 
 def test_windows_bez_uprawnien_radzi_administratora(tmp_path: Path, baza: Baza) -> None:
-    kontekst = _kontekst(tmp_path, "Windows")
+    kontekst = _z_haslem(_kontekst(tmp_path, "Windows"))
     with pytest.raises(BladInstalacji, match="administrator"):
-        zainstaluj(kontekst, _udawane(), _z_haslem(baza), _bez_pytania)
+        zainstaluj(kontekst, _udawane(), baza, _bez_pytania)
     assert not (tmp_path / "dane" / "zadanie-pulsator.xml").exists()
 
 

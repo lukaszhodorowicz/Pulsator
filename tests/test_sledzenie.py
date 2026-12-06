@@ -14,7 +14,7 @@ from pulsator.system import UdawanePolecenia, WynikPolecenia
 from pulsator.zbieracz import zbierz
 from pulsator.zegar import StalyZegar
 from pulsator.zrodla.cron import ZrodloCron
-from tests.conftest import TERAZ
+from tests.conftest import TERAZ, nowy_dostep, zaloguj
 
 OK = WynikPolecenia
 CRONTAB = (
@@ -72,12 +72,15 @@ def _przygotuj(
     katalog_kopii = baza.sciezka.parent / "kopie-crontaba"
     polecenia = UdawanyCrontab(crontab, katalog_kopii, kod_zapisu=kod_zapisu)
     zbierz(baza, {"cron": _zrodlo(polecenia)}, TERAZ)
-    klient = TestClient(
-        utworz_aplikacje(
-            baza=baza,
-            zegar=StalyZegar(TERAZ),
-            zrodla=lambda: {"cron": _zrodlo(polecenia)},
-            polecenia=polecenia,
+    klient = zaloguj(
+        TestClient(
+            utworz_aplikacje(
+                baza=baza,
+                zegar=StalyZegar(TERAZ),
+                zrodla=lambda: {"cron": _zrodlo(polecenia)},
+                polecenia=polecenia,
+                dostep=nowy_dostep(),
+            )
         )
     )
     mapa = {a.nazwa: a for a in baza.automaty()}

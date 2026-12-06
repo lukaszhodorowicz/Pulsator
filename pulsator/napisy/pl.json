@@ -224,5 +224,13 @@
   "nowy_dodaj": "Dodaj automat",
   "nowy_dodano": "Dodano „{nazwa}” do grupy {grupa}",
   "nowy_blad_zapisu": "Nie udało się dodać automatu",
-  "nowy_blad_ladowania": "Nie udało się pobrać listy skilli"
+  "nowy_blad_ladowania": "Nie udało się pobrać listy skilli",
+  "logowanie_tytul": "Pulsator: logowanie",
+  "logowanie_haslo": "Hasło panelu",
+  "logowanie_zaloguj": "Zaloguj",
+  "logowanie_zle_haslo": "Złe hasło",
+  "logowanie_przerwa": "Za dużo złych haseł. Spróbuj ponownie za minutę.",
+  "dostep_wymagane_logowanie": "Zaloguj się do panelu",
+  "dostep_zly_token": "Nieprawidłowy token żądania, odśwież panel",
+  "dostep_zle_zrodlo": "Żądanie z obcej strony odrzucone"
 }

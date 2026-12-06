@@ -11,14 +11,16 @@ from pulsator.model import Automat
 from pulsator.napisy import napisy
 from pulsator.panel import utworz_aplikacje
 from pulsator.zegar import StalyZegar
-from tests.conftest import TERAZ
+from tests.conftest import TERAZ, nowy_dostep, zaloguj
 
 STATYCZNE = Path(__file__).parent.parent / "pulsator" / "panel" / "statyczne"
 
 
 @pytest.fixture
 def klient(baza: Baza) -> TestClient:
-    return TestClient(utworz_aplikacje(baza=baza, zegar=StalyZegar(TERAZ)))
+    return zaloguj(
+        TestClient(utworz_aplikacje(baza=baza, zegar=StalyZegar(TERAZ), dostep=nowy_dostep()))
+    )
 
 
 def _automat(baza: Baza, ident: str, grupa: str = "Poczta") -> None:

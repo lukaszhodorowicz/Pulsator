@@ -10,12 +10,14 @@ from pulsator.baza import Baza
 from pulsator.model import Automat, Przebieg, Wynik
 from pulsator.panel import utworz_aplikacje
 from pulsator.zegar import StalyZegar
-from tests.conftest import TERAZ
+from tests.conftest import TERAZ, nowy_dostep, zaloguj
 
 
 @pytest.fixture
 def klient(baza: Baza) -> TestClient:
-    return TestClient(utworz_aplikacje(baza=baza, zegar=StalyZegar(TERAZ)))
+    return zaloguj(
+        TestClient(utworz_aplikacje(baza=baza, zegar=StalyZegar(TERAZ), dostep=nowy_dostep()))
+    )
 
 
 def _automat(baza: Baza, **pola: Any) -> Automat:

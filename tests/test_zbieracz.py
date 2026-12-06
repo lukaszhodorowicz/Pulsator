@@ -12,7 +12,7 @@ from pulsator.panel import utworz_aplikacje
 from pulsator.zbieracz import zbierz
 from pulsator.zegar import StalyZegar
 from pulsator.zrodla import UdawaneZrodlo, ZrodloAutomatow
-from tests.conftest import TERAZ
+from tests.conftest import TERAZ, nowy_dostep, zaloguj
 
 
 def automat(id_: str = "a1", **pola: Any) -> Automat:
@@ -168,8 +168,10 @@ def test_zrodlo_bez_metody_terminy_uzywa_nastepny(baza: Baza) -> None:
 
 def test_panel_zbiera_w_tle_po_starcie(baza: Baza) -> None:
     zrodlo = UdawaneZrodlo([automat()], {"a1": [Przebieg("a1", TERAZ, "udany")]})
-    aplikacja = utworz_aplikacje(baza, StalyZegar(TERAZ), lambda: {"cron": zrodlo})
-    with TestClient(aplikacja) as klient:
+    aplikacja = utworz_aplikacje(
+        baza, StalyZegar(TERAZ), lambda: {"cron": zrodlo}, dostep=nowy_dostep()
+    )
+    with zaloguj(TestClient(aplikacja)) as klient:
         for _ in range(200):
             if baza.przebiegi("a1"):
                 break

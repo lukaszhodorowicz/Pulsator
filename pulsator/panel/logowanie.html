@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{logowanie_tytul}}</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f3f5f8; color: #18212f; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  form { width: min(340px, 90vw); padding: 24px; background: #fff; border: 1px solid #e3e7ed; border-radius: 12px; display: grid; gap: 12px; }
+  h1 { margin: 0; font-size: 20px; }
+  label { display: grid; gap: 6px; color: #667085; }
+  input { padding: 8px 12px; border: 1px solid #e3e7ed; border-radius: 8px; font: inherit; }
+  button { background: #3b6fd8; color: #fff; border: 0; border-radius: 8px; padding: 9px 14px; font: inherit; font-weight: 600; }
+  input:focus-visible, button:focus-visible { outline: 2px solid #3b6fd8; outline-offset: 2px; }
+  .komunikat { margin: 0; color: #d93636; min-height: 1.4em; }
+</style>
+</head>
+<body>
+<form id="logowanie" method="post" action="/logowanie">
+  <h1>{{tytul}}</h1>
+  <label>{{logowanie_haslo}}
+    <input id="haslo" name="haslo" type="password" autocomplete="current-password" required autofocus>
+  </label>
+  <p class="komunikat" role="alert">{{komunikat}}</p>
+  <button type="submit">{{logowanie_zaloguj}}</button>
+</form>
+</body>
+</html>

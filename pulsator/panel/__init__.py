@@ -1,4 +1,4 @@
-"""Aplikacja starlette panelu: strona, stan, zbieracz, szczegóły, skille, grupy, sterowanie."""
+"""Aplikacja starlette panelu za bramką logowania: strona, stan, zbieracz, skille, sterowanie."""
 
 import asyncio
 import contextlib
@@ -10,15 +10,18 @@ from html import escape
 from pathlib import Path
 
 from starlette.applications import Starlette
+from starlette.middleware import Middleware
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 from pulsator.baza import Baza
+from pulsator.dostep import Dostep
 from pulsator.harmonogram import Harmonogram, UdawanyHarmonogram
 from pulsator.napisy import napisy
 from pulsator.nowy_automat import BladNowegoAutomatu, utworz_automat_ze_skilla
+from pulsator.panel.bramka import Bramka, trasy_logowania
 from pulsator.skille import wykryj_skille
 from pulsator.sledzenie import BladSledzenia, wlacz_sledzenie, wylacz_sledzenie
 from pulsator.sterowanie import BladSterowania, Sterownik, domyslne_sterowniki
@@ -80,9 +83,12 @@ def utworz_aplikacje(
     polecenia: Polecenia | None = None,
     harmonogram: Harmonogram | None = None,
     katalog_claude: Path | None = None,
+    dostep: Dostep | None = None,
 ) -> Starlette:
-    baza_panelu = baza or Baza()
+    """Panel za bramką logowania; bez podanego dostępu hasło z pliku ustawień (brak = BrakHasla)."""
     zegar_panelu = zegar or SystemowyZegar()
+    dostep_panelu = dostep or Dostep.z_pliku(zegar_panelu)
+    baza_panelu = baza or Baza()
     polecenia_panelu = polecenia or SystemowePolecenia()
     zrodla_panelu = zrodla or domyslne_zrodla(zegar_panelu, polecenia_panelu)
     harmonogram_panelu: Harmonogram = (
@@ -224,23 +230,31 @@ def utworz_aplikacje(
     async def zaslepka(_: Request) -> Response:
         return _blad("nie_zaimplementowane", 501)
 
-    trasy = [
-        Route("/", strona),
-        Route("/api/stan", stan),
-        Route("/api/automat/{id}", automat),
-        Route("/api/napisy", napisy_panelu),
-        Mount("/statyczne", StaticFiles(directory=STATYCZNE), name="statyczne"),
-        Route("/api/automat/{id}/grupa", zmien_grupe, methods=["POST"]),
-        Route("/api/automat/{id}/schowaj", schowaj, methods=["POST"]),
-        Route("/api/automat/{id}/odkryj", odkryj, methods=["POST"]),
-        Route("/api/automat/{id}/uruchom", uruchom, methods=["POST"]),
-        Route("/api/automat/{id}/wstrzymaj", wstrzymaj, methods=["POST"]),
-        Route("/api/automat/{id}/wznow", wznow, methods=["POST"]),
-        Route("/api/automat/{id}/sledz", sledz, methods=["POST"]),
-        Route("/api/skille", lista_skilli),
-        Route("/api/automaty", dodaj_automat, methods=["POST"]),
-    ] + [
-        Route(f"/api/automat/{{id}}/{akcja}", zaslepka, methods=["POST"])
-        for akcja in AKCJE_ZASLEPKI
-    ]
-    return Starlette(routes=trasy, lifespan=cykl_zycia)
+    trasy = (
+        trasy_logowania(dostep_panelu)
+        + [
+            Route("/", strona),
+            Route("/api/stan", stan),
+            Route("/api/automat/{id}", automat),
+            Route("/api/napisy", napisy_panelu),
+            Mount("/statyczne", StaticFiles(directory=STATYCZNE), name="statyczne"),
+            Route("/api/automat/{id}/grupa", zmien_grupe, methods=["POST"]),
+            Route("/api/automat/{id}/schowaj", schowaj, methods=["POST"]),
+            Route("/api/automat/{id}/odkryj", odkryj, methods=["POST"]),
+            Route("/api/automat/{id}/uruchom", uruchom, methods=["POST"]),
+            Route("/api/automat/{id}/wstrzymaj", wstrzymaj, methods=["POST"]),
+            Route("/api/automat/{id}/wznow", wznow, methods=["POST"]),
+            Route("/api/automat/{id}/sledz", sledz, methods=["POST"]),
+            Route("/api/skille", lista_skilli),
+            Route("/api/automaty", dodaj_automat, methods=["POST"]),
+        ]
+        + [
+            Route(f"/api/automat/{{id}}/{akcja}", zaslepka, methods=["POST"])
+            for akcja in AKCJE_ZASLEPKI
+        ]
+    )
+    return Starlette(
+        routes=trasy,
+        lifespan=cykl_zycia,
+        middleware=[Middleware(Bramka, dostep=dostep_panelu)],
+    )

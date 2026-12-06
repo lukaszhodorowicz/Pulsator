@@ -10,11 +10,16 @@ from pathlib import Path
 from typing import Protocol
 
 from pulsator.baza import Baza, domyslna_sciezka
-from pulsator.haslo import ma_haslo, zapisz_haslo
+from pulsator.dostep import (
+    DOMYSLNY_HOST,
+    DOMYSLNY_PORT,
+    MIN_DLUGOSC_HASLA,
+    ma_haslo,
+    sciezka_ustawien,
+    ustaw_haslo,
+)
 from pulsator.system import Polecenia, WynikPolecenia
 
-DOMYSLNY_HOST = "0.0.0.0"
-DOMYSLNY_PORT = 8765
 PRZEKAZYWANE_ZMIENNE = ("PATH", "XDG_DATA_HOME")
 
 
@@ -77,11 +82,14 @@ def wymagaj(polecenia: Polecenia, polecenie: list[str], rada: str = "") -> Wynik
 
 
 def pytaj_o_haslo(pytaj: Callable[[str], str] = getpass.getpass, proby: int = 3) -> str:
-    """Pyta dwa razy o nowe hasło panelu; puste albo niezgodne każe spróbować jeszcze raz."""
+    """Pyta dwa razy o nowe hasło panelu; za krótkie albo niezgodne każe spróbować jeszcze raz."""
     for _ in range(proby):
         haslo = pytaj("Nowe hasło panelu: ")
         if not haslo:
             print("Hasło nie może być puste.", file=sys.stderr)
+            continue
+        if len(haslo) < MIN_DLUGOSC_HASLA:
+            print(f"Hasło musi mieć co najmniej {MIN_DLUGOSC_HASLA} znaków.", file=sys.stderr)
             continue
         if pytaj("Powtórz hasło: ") == haslo:
             return haslo
@@ -96,13 +104,14 @@ def zainstaluj(
     pytaj: Callable[[str], str] = getpass.getpass,
 ) -> str:
     """Ustawia hasło, gdy go nie ma, i zakłada usługę panelu; zwraca, gdzie ją założono."""
-    if not ma_haslo(baza):
-        zapisz_haslo(baza, pytaj_o_haslo(pytaj))
+    plik_ustawien = sciezka_ustawien(kontekst.dane)
+    if not ma_haslo(plik_ustawien):
+        ustaw_haslo(pytaj_o_haslo(pytaj), plik_ustawien)
     return _instalator(kontekst).zainstaluj(kontekst, polecenia, baza)
 
 
 def odinstaluj(kontekst: Kontekst, polecenia: Polecenia, baza: Baza) -> None:
-    """Usuwa usługę panelu i autostart; baza z danymi i hasłem zostaje."""
+    """Usuwa usługę panelu i autostart; katalog z bazą i hasłem zostaje."""
     _instalator(kontekst).odinstaluj(kontekst, polecenia, baza)
 
 

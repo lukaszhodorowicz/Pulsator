@@ -14,7 +14,7 @@ from pulsator.baza import Baza
 from pulsator.model import Automat, Przebieg
 from pulsator.panel import utworz_aplikacje
 from pulsator.zegar import StalyZegar
-from tests.conftest import TERAZ
+from tests.conftest import TERAZ, nowy_dostep, zaloguj
 
 ADRES = "http://pulsator.test"
 Strona = Any
@@ -56,7 +56,9 @@ def przegladarka() -> Iterator[Any]:
 @pytest.fixture
 def otworz(przegladarka: Any, baza: Baza) -> Iterator[Otworz]:
     """Otwiera panel; zapytania idą do aplikacji w TestClient, stan może być podmieniony."""
-    klient = TestClient(utworz_aplikacje(baza=baza, zegar=StalyZegar(TERAZ)))
+    klient = zaloguj(
+        TestClient(utworz_aplikacje(baza=baza, zegar=StalyZegar(TERAZ), dostep=nowy_dostep()))
+    )
     strony: list[Any] = []
 
     def _otworz(stan: dict[str, Any] | None = None, zegar: bool = False) -> Strona:
