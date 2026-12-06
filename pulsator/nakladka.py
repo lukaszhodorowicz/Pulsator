@@ -50,7 +50,7 @@ def uruchom_automat(
     if automat is None:
         return Zwrot("blad", n["powod_brak_automatu"].format(id=automat_id))
     start = zegar.teraz()
-    poczatek = Przebieg(automat_id, start, "ruszyl")
+    poczatek = Przebieg(automat_id, start, "ruszyl", pochodzenie="nakladka")
     numer = baza.zacznij_przebieg(poczatek, start - timedelta(seconds=limit))
     if numer is None:
         powod = n["powod_pominiety"]

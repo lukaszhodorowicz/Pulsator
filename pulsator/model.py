@@ -7,6 +7,7 @@ from typing import Literal, get_args
 Zrodlo = Literal["cron", "systemd", "launchd", "harmonogram", "pulsator"]
 Rodzaj = Literal["porowy", "ciagly"]
 Wynik = Literal["udany", "blad", "ruszyl", "zablokowany"]
+Pochodzenie = Literal["zrodlo", "nakladka"]
 Stan = Literal["dziala", "padlo", "spozniony", "bez_wyniku", "czeka", "chodzi", "stoi"]
 
 STANY: tuple[Stan, ...] = get_args(Stan)
@@ -41,6 +42,7 @@ class Przebieg:
     czas_s: float | None = None
     powod: str | None = None
     koniec_wydruku: str | None = None
+    pochodzenie: Pochodzenie = "zrodlo"
 
 
 @dataclass(frozen=True)

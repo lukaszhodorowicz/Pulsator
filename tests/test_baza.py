@@ -1,5 +1,7 @@
-"""Testy bazy SQLite: schemat zakładany przy starcie."""
+"""Testy bazy SQLite: schemat zakładany przy starcie i migracja istniejącej bazy."""
 
+import sqlite3
+from datetime import timedelta
 from pathlib import Path
 
 from pulsator import baza as modul_bazy
@@ -31,3 +33,53 @@ def test_zapis_i_odczyt_automatu_z_przebiegiem(baza: Baza) -> None:
 def test_domyslny_plik_w_katalogu_danych(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
     assert modul_bazy.domyslna_sciezka() == tmp_path / "pulsator" / "pulsator.sqlite"
+
+
+def test_stara_baza_bez_kolumny_pochodzenie_migruje_i_nie_blokuje_nakladki(tmp_path: Path) -> None:
+    """Istniejąca baza bez kolumny pochodzenie dostaje ją z domyślnym »zrodlo«."""
+    sciezka = tmp_path / "stara.sqlite"
+    pol = sqlite3.connect(sciezka)
+    pol.execute(
+        "CREATE TABLE automat ("
+        "id TEXT PRIMARY KEY, maszyna TEXT NOT NULL, zrodlo TEXT NOT NULL, nazwa TEXT NOT NULL, "
+        "polecenie TEXT NOT NULL, harmonogram_slowami TEXT NOT NULL DEFAULT '', "
+        "rodzaj TEXT NOT NULL DEFAULT 'porowy', grupa TEXT NOT NULL DEFAULT 'Inne', "
+        "grupa_uzytkownika INTEGER NOT NULL DEFAULT 0, "
+        "schowany INTEGER NOT NULL DEFAULT 0, wstrzymany INTEGER NOT NULL DEFAULT 0, "
+        "sledzony INTEGER NOT NULL DEFAULT 0, poziom_zgody TEXT NOT NULL DEFAULT 'auto', "
+        "skill TEXT, co_ma_zrobic TEXT)"
+    )
+    pol.execute(
+        "CREATE TABLE przebieg ("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, automat_id TEXT NOT NULL, "
+        "start TEXT NOT NULL, wynik TEXT NOT NULL, koniec TEXT, kod INTEGER, czas_s REAL, "
+        "powod TEXT, koniec_wydruku TEXT)"
+    )
+    pol.execute(
+        "INSERT INTO automat (id, maszyna, zrodlo, nazwa, polecenie) "
+        "VALUES ('a1', 'm', 'cron', 'Kopia', 'x')"
+    )
+    pol.execute(
+        "INSERT INTO przebieg (automat_id, start, wynik) VALUES ('a1', ?, 'ruszyl')",
+        ((TERAZ - timedelta(minutes=2)).isoformat(),),
+    )
+    pol.commit()
+    pol.close()
+
+    b = Baza(sciezka)
+    try:
+        stare = b.przebiegi("a1")
+        assert len(stare) == 1
+        assert stare[0].pochodzenie == "zrodlo"
+
+        numer = b.zacznij_przebieg(Przebieg("a1", TERAZ, "ruszyl"), TERAZ - timedelta(hours=1))
+        assert numer is not None
+        assert b.przebiegi("a1")[-1].pochodzenie == "nakladka"
+
+        drugi = b.zacznij_przebieg(
+            Przebieg("a1", TERAZ + timedelta(minutes=2), "ruszyl"),
+            TERAZ + timedelta(minutes=2) - timedelta(hours=1),
+        )
+        assert drugi is None
+    finally:
+        b.zamknij()

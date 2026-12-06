@@ -82,6 +82,7 @@ def test_skrypt_zapisuje_start_koniec_kod_czas_i_wydruk(baza: Baza) -> None:
     assert przebieg.koniec == TERAZ + timedelta(seconds=90)
     assert (przebieg.wynik, przebieg.kod, przebieg.czas_s) == ("udany", 0, 90.0)
     assert przebieg.koniec_wydruku == "zrobione"
+    assert przebieg.pochodzenie == "nakladka"
     assert len(baza.przebiegi("a1")) == 1
 
 
@@ -191,9 +192,27 @@ def test_limit_czasu_sesji_agenta(baza: Baza) -> None:
     assert _ostatni(baza, "s1").powod == "przekroczony czas"
 
 
-def test_nakladanie_pomija_nowy_przebieg(baza: Baza) -> None:
+def test_start_z_dziennika_sprzed_2_minut_nie_blokuje_nakladki(baza: Baza) -> None:
+    """S16: start odczytany z dziennika crona (bez końca) nie blokuje przebiegu nakładki."""
     a = _skrypt(baza)
-    baza.dodaj_przebieg(Przebieg("a1", TERAZ - timedelta(minutes=10), "ruszyl"))
+    baza.dopisz_przebiegi([Przebieg("a1", TERAZ - timedelta(minutes=2), "ruszyl")])
+    p = _powloka(a, WynikPolecenia(0, "ok\n", ""))
+    zwrot = uruchom_automat(baza, p, StalyZegar(TERAZ), "a1", GODZINA)
+    assert zwrot.wynik == "udany"
+    assert p.wywolania == [polecenie_powloki(a.polecenie)]
+    przebiegi = baza.przebiegi("a1")
+    assert [(x.wynik, x.pochodzenie) for x in przebiegi] == [
+        ("ruszyl", "zrodlo"),
+        ("udany", "nakladka"),
+    ]
+
+
+def test_nakladanie_pomija_nowy_przebieg(baza: Baza) -> None:
+    """Przebieg nakładki bez końca sprzed 2 minut blokuje kolejny start nakładki."""
+    a = _skrypt(baza)
+    baza.dodaj_przebieg(
+        Przebieg("a1", TERAZ - timedelta(minutes=2), "ruszyl", pochodzenie="nakladka")
+    )
     p = _powloka(a, WynikPolecenia(0, "", ""))
     zwrot = uruchom_automat(baza, p, StalyZegar(TERAZ), "a1", GODZINA)
     assert p.wywolania == []
@@ -202,12 +221,16 @@ def test_nakladanie_pomija_nowy_przebieg(baza: Baza) -> None:
     assert len(przebiegi) == 2
     assert przebiegi[-1].koniec == TERAZ
     assert (przebiegi[-1].wynik, przebiegi[-1].powod) == ("blad", "pominięty, poprzedni trwa")
+    assert przebiegi[-1].pochodzenie == "nakladka"
     assert przebiegi[0].wynik == "ruszyl"
 
 
 def test_porzucony_przebieg_starszy_niz_limit_nie_blokuje(baza: Baza) -> None:
+    """Przebieg nakładki bez końca starszy niż limit nie blokuje nowego startu."""
     a = _skrypt(baza)
-    baza.dodaj_przebieg(Przebieg("a1", TERAZ - timedelta(hours=2), "ruszyl"))
+    baza.dodaj_przebieg(
+        Przebieg("a1", TERAZ - timedelta(hours=2), "ruszyl", pochodzenie="nakladka")
+    )
     p = _powloka(a, WynikPolecenia(0, "", ""))
     assert uruchom_automat(baza, p, StalyZegar(TERAZ), "a1", GODZINA).wynik == "udany"
 

@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS automat (
 CREATE TABLE IF NOT EXISTS przebieg (
     id INTEGER PRIMARY KEY AUTOINCREMENT, automat_id TEXT NOT NULL REFERENCES automat(id),
     start TEXT NOT NULL, wynik TEXT NOT NULL, koniec TEXT, kod INTEGER, czas_s REAL,
-    powod TEXT, koniec_wydruku TEXT
+    powod TEXT, koniec_wydruku TEXT, pochodzenie TEXT NOT NULL DEFAULT 'zrodlo'
 );
 CREATE INDEX IF NOT EXISTS przebieg_automat_start ON przebieg(automat_id, start);
 CREATE TABLE IF NOT EXISTS termin (
@@ -37,7 +37,10 @@ NOWA_GRUPA = (
 )
 ZNANE_STARTY = f"SELECT id, start, wynik, {POLA_PRZEBIEGU} FROM przebieg WHERE automat_id = ?"
 ZNANE_STARTY += " AND start >= ?"
-WSTAW = f"INSERT INTO przebieg (automat_id, start, wynik, {POLA_PRZEBIEGU}) VALUES ({'?, ' * 7}?)"
+WSTAW = (
+    f"INSERT INTO przebieg (automat_id, start, wynik, {POLA_PRZEBIEGU}, pochodzenie)"
+    f" VALUES ({'?, ' * 8}?)"
+)
 ZAKONCZ = (
     "UPDATE przebieg SET wynik = ?, koniec = ?, kod = ?, czas_s = ?, powod = ?,"
     " koniec_wydruku = ? WHERE id = ?"

@@ -2,7 +2,7 @@
 
 import os
 import sqlite3
-from dataclasses import astuple, fields
+from dataclasses import astuple, fields, replace
 from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
@@ -45,12 +45,19 @@ class Baza:
         self._uzupelnij_kolumny()
 
     def _uzupelnij_kolumny(self) -> None:
-        kolumny = {w["name"] for w in self.polaczenie.execute("PRAGMA table_info(automat)")}
-        if "grupa_uzytkownika" not in kolumny:
-            with self.polaczenie:
-                self.polaczenie.execute(
-                    "ALTER TABLE automat ADD COLUMN grupa_uzytkownika INTEGER NOT NULL DEFAULT 0"
-                )
+        dodatki = (
+            ("automat", "grupa_uzytkownika", "INTEGER NOT NULL DEFAULT 0"),
+            ("przebieg", "pochodzenie", "TEXT NOT NULL DEFAULT 'zrodlo'"),
+        )
+        for tabela, kolumna, definicja in dodatki:
+            istniejace = {
+                w["name"] for w in self.polaczenie.execute(f"PRAGMA table_info({tabela})")
+            }
+            if kolumna not in istniejace:
+                with self.polaczenie:
+                    self.polaczenie.execute(
+                        f"ALTER TABLE {tabela} ADD COLUMN {kolumna} {definicja}"
+                    )
 
     def zamknij(self) -> None:
         self.polaczenie.close()
@@ -118,25 +125,33 @@ class Baza:
             return self._wstaw_przebieg(przebieg)
 
     def _wstaw_przebieg(self, przebieg: Przebieg) -> int:
-        wartosci = (przebieg.automat_id, _iso(przebieg.start), *_wartosci_przebiegu(przebieg))
+        wartosci = (
+            przebieg.automat_id,
+            _iso(przebieg.start),
+            *_wartosci_przebiegu(przebieg),
+            przebieg.pochodzenie,
+        )
         kursor = self.polaczenie.execute(WSTAW, wartosci)
         return int(kursor.lastrowid or 0)
 
     def zacznij_przebieg(self, przebieg: Przebieg, trwa_od: datetime) -> int | None:
-        """Zapisuje start, chyba że przebieg tego automatu rozpoczęty od `trwa_od` jeszcze trwa.
+        """Zapisuje start nakładki, chyba że jej przebieg rozpoczęty od `trwa_od` jeszcze trwa.
 
         Sprawdzenie i zapis idą w jednej blokującej transakcji, więc dwa równoczesne starty
-        nie przejdą oba. Zwraca numer zapisanego przebiegu albo None, gdy poprzedni trwa.
+        nie przejdą oba. Starty odczytane z dziennika (pochodzenie != 'nakladka') nie blokują.
+        Zwraca numer zapisanego przebiegu albo None, gdy poprzedni przebieg nakładki trwa.
         """
         c = self.polaczenie
         c.execute("BEGIN IMMEDIATE")
         try:
             trwa = c.execute(
-                "SELECT 1 FROM przebieg WHERE automat_id = ? AND wynik = 'ruszyl'"
-                " AND koniec IS NULL AND start >= ?",
+                "SELECT 1 FROM przebieg WHERE automat_id = ? AND pochodzenie = 'nakladka'"
+                " AND wynik = 'ruszyl' AND koniec IS NULL AND start >= ?",
                 (przebieg.automat_id, _iso(trwa_od)),
             ).fetchone()
-            numer = None if trwa else self._wstaw_przebieg(przebieg)
+            numer = (
+                None if trwa else self._wstaw_przebieg(replace(przebieg, pochodzenie="nakladka"))
+            )
             c.commit()
         except BaseException:
             c.rollback()
@@ -166,7 +181,9 @@ class Baza:
                         nowe.setdefault((a_id, klucz), p)
                     elif w[1] != _wartosci_przebiegu(p):
                         c.execute(ZAKONCZ, (*_wartosci_przebiegu(p), w[0]))
-            c.executemany(WSTAW, [(*k, *_wartosci_przebiegu(p)) for k, p in nowe.items()])
+            c.executemany(
+                WSTAW, [(*k, *_wartosci_przebiegu(p), p.pochodzenie) for k, p in nowe.items()]
+            )
         return len(nowe)
 
     def ostatni_start(self, automat_id: str) -> datetime | None:
@@ -248,6 +265,7 @@ class Baza:
                 czas_s=w["czas_s"],
                 powod=w["powod"],
                 koniec_wydruku=w["koniec_wydruku"],
+                pochodzenie=w["pochodzenie"],
             )
             for w in wiersze
         ]
