@@ -97,6 +97,11 @@ def _automat(baza: Baza, a: Automat, teraz: datetime) -> dict[str, Any]:
     ostatni = wszystkie[-1] if wszystkie else None
     terminy = baza.terminy(a.id, teraz - HISTORIA, teraz + NAPRZOD * timedelta(minutes=KUBEL_MIN))
     nastepne = [] if a.wstrzymany else [t for t in terminy if t >= teraz]
+    nastepny = (
+        None
+        if a.wstrzymany or a.rodzaj == "ciagly"
+        else (nastepne[0] if nastepne else baza.nastepny_termin(a.id, teraz))
+    )
     usluga = baza.stan_uslugi(a.id) if a.rodzaj == "ciagly" else None
     if a.rodzaj == "ciagly":
         stan = stan_ciagly(usluga)
@@ -113,7 +118,7 @@ def _automat(baza: Baza, a: Automat, teraz: datetime) -> dict[str, Any]:
         "stan": stan,
         "kafel": KAFEL.get(stan, stan),
         "ostatni": {"t": ostatni.start.isoformat(), "wynik": ostatni.wynik} if ostatni else None,
-        "nastepny": nastepne[0].isoformat() if nastepne else None,
+        "nastepny": nastepny.isoformat() if nastepny else None,
         "ok7": sum(p.wynik == "udany" for p in tydzien),
         "bledy7": sum(p.wynik in BLEDY for p in tydzien),
         "razem7": len(tydzien),

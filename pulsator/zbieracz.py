@@ -60,14 +60,15 @@ def _uzupelnij_grupe(automat: Automat) -> Automat:
     return przypisz_grupe(automat)
 
 
-def _terminy_zrodla(
-    zrodlo: ZrodloAutomatow, automat: Automat, od: datetime, do: datetime
-) -> list[datetime]:
-    """Terminy z okna; źródło bez metody `terminy` podaje samo `nastepny`."""
-    if isinstance(zrodlo, ZrodloTerminow):
-        return zrodlo.terminy(automat, od, do)
-    nastepny = zrodlo.nastepny(automat)
-    return [nastepny] if nastepny is not None and od <= nastepny < do else []
+def _terminy_zrodla(zrodlo: ZrodloAutomatow, automat: Automat, teraz: datetime) -> list[datetime]:
+    """Terminy z okna osi oraz najbliższy termin ze źródła bez ograniczenia oknem osi."""
+    od, do = teraz - TERMINY_WSTECZ, teraz + TERMINY_NAPRZOD
+    terminy = zrodlo.terminy(automat, od, do) if isinstance(zrodlo, ZrodloTerminow) else []
+    if not any(t > teraz for t in terminy):
+        nastepny = zrodlo.nastepny(automat)
+        if nastepny is not None and nastepny >= od and nastepny not in terminy:
+            return sorted([*terminy, nastepny])
+    return terminy
 
 
 def _automat_pulsatora(automat: Automat, pulsatora: set[str]) -> str | None:
@@ -96,7 +97,7 @@ def _przenies_zrodlo(
         if wlasny is None:
             lista.append(automat)
             continue
-        terminy = _terminy_zrodla(zrodlo, automat, teraz - TERMINY_WSTECZ, teraz + TERMINY_NAPRZOD)
+        terminy = _terminy_zrodla(zrodlo, automat, teraz)
         baza.zapisz_terminy(wlasny, terminy, teraz)
     for automat in lista:
         stary = znane.pop(automat.id, None)
@@ -116,7 +117,7 @@ def _przenies_zrodlo(
         od = max(granica, baza.ostatni_start(automat.id) or granica)
         przebiegi = [p for p in zrodlo.przebiegi(automat, od) if p.start >= granica]
         raport.przebiegi += baza.dopisz_przebiegi(przebiegi)
-        terminy = _terminy_zrodla(zrodlo, automat, teraz - TERMINY_WSTECZ, teraz + TERMINY_NAPRZOD)
+        terminy = _terminy_zrodla(zrodlo, automat, teraz)
         baza.zapisz_terminy(automat.id, terminy, teraz)
         if automat.rodzaj == "ciagly" and isinstance(zrodlo, ZrodloUslug):
             baza.zapisz_stan_uslugi(automat.id, zrodlo.stan_uslugi(automat))

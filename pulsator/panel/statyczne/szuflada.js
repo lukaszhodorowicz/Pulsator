@@ -3,7 +3,10 @@
 // albo wywołanie window.otworzSzuflade(id).
 (() => {
   let N = {};
-  const gotoweNapisy = fetch('/api/napisy').then(o => o.json()).then(n => { N = n; });
+  const gotoweNapisy = fetch('/api/napisy').then(o => o.json()).then(n => {
+    N = n;
+    if (!Object.keys(NAPISY).length) NAPISY = n;
+  });
   let biezacy = null;
 
   const IKONY = { dziala: '✓', udany: '✓', padlo: '✕', blad: '✕', zablokowany: '✕', spozniony: '!', bez_wyniku: '?', ruszyl: '?', czeka: '◷', chodzi: '✓', stoi: '✕' };
@@ -27,13 +30,6 @@
     if (r < 1) return N.czas_przed_chwila;
     if (r < 60) return wstaw(N.czas_min_temu, { n: Math.round(r) });
     if (r < 60 * 12) return wstaw(N.czas_godz_temu, { n: Math.round(r / 60) });
-    return fData.format(ms);
-  }
-  function kiedyZa(t) {
-    if (!t) return N.brak_wartosci;
-    const ms = new Date(t).getTime(), r = (ms - Date.now()) / 60000;
-    if (r < 0.5) return N.czas_teraz;
-    if (r < 60) return wstaw(N.czas_za_min, { n: Math.ceil(r) });
     return fData.format(ms);
   }
   function czasTrwania(s) {
@@ -113,7 +109,7 @@
       <b>${esc(N.szuflada_wykres)}${a.przebiegi.some(x => x.czas_s != null) ? ' ' + esc(N.szuflada_wykres_wysokosc) : ''}</b>
       <svg class="wykres" preserveAspectRatio="none">${wykres(a.przebiegi)}</svg>
       <div class="os-wykresu"><span>${esc(N.szuflada_starsze)}</span><span>${esc(N.szuflada_najnowszy)}</span></div>
-      <b>${esc(N.szuflada_nastepny)}</b> ${esc(kiedyZa(a.nastepny))}
+      <b>${esc(N.szuflada_nastepny)}</b> ${esc(kiedyZa(a.nastepny, a.teraz ? new Date(a.teraz).getTime() : teraz(), a.strefa))}
       <ul class="lista-p">${lista(a.przebiegi)}</ul>
       <details><summary>${esc(N.szuflada_techniczne)}</summary>
         ${kody.map(k => `<code>${esc(k)}</code>`).join('')}

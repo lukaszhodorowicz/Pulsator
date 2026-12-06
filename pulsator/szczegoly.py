@@ -69,6 +69,7 @@ def szczegoly_automatu(baza: Baza, automat_id: str, teraz: datetime) -> dict[str
         "schowany": a.schowany,
         "stan": wiersz["stan"],
         "nastepny": wiersz["nastepny"],
+        "teraz": teraz.isoformat(),
         "strefa": strefa.strefa_komputera(teraz),
         "liczby7": _liczby7(wiersz),
         "przebiegi": [_przebieg(p) for p in przebiegi],

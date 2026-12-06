@@ -44,11 +44,14 @@ function formatWStrefie(jezyk, opcje, strefa) {
   try { return new Intl.DateTimeFormat(jezyk, { ...opcje, timeZone: strefa || undefined }); } catch { return new Intl.DateTimeFormat(jezyk, opcje); }
 }
 const OPCJE_GODZ = { hour: '2-digit', minute: '2-digit' };
-let fGodz, fDzienD, fDataKlucz;
+let fGodz, fDzienD, fDataKlucz, aktualnaStrefa = undefined;
 function ustawStrefe(strefa) {
-  fGodz = formatWStrefie('pl-PL', OPCJE_GODZ, strefa);
-  fDzienD = formatWStrefie('pl-PL', { day: 'numeric', month: 'numeric' }, strefa);
-  fDataKlucz = formatWStrefie('sv-SE', { year: 'numeric', month: '2-digit', day: '2-digit' }, strefa);
+  const cel = strefa || null;
+  if (cel === aktualnaStrefa && fGodz) return;
+  aktualnaStrefa = cel;
+  fGodz = formatWStrefie('pl-PL', OPCJE_GODZ, cel);
+  fDzienD = formatWStrefie('pl-PL', { day: 'numeric', month: 'numeric' }, cel);
+  fDataKlucz = formatWStrefie('sv-SE', { year: 'numeric', month: '2-digit', day: '2-digit' }, cel);
 }
 ustawStrefe(null);
 const godz = ms => fGodz.format(new Date(ms));
@@ -66,15 +69,24 @@ function kiedyTemu(t) {
   if (dzienKlucz(ms) === dzienKlucz(teraz() - 864e5)) return N('wczoraj_o', { godzina: godz(ms) });
   return dzienGodz(ms);
 }
-function kiedyZa(t) {
+function roznicaDni(odMs, doMs) {
+  const a = new Date(dzienKlucz(odMs) + 'T00:00:00Z');
+  const b = new Date(dzienKlucz(doMs) + 'T00:00:00Z');
+  return Math.round((b - a) / 864e5);
+}
+function kiedyZa(t, terazMs = teraz(), strefa = null) {
+  if (strefa) ustawStrefe(strefa);
   if (!t) return N('brak_terminu');
-  const ms = new Date(t).getTime(), r = (ms - teraz()) / 60000;
+  const ms = new Date(t).getTime(), r = (ms - terazMs) / 60000;
   if (r < 0.5) return N('teraz');
   if (r < 60) return N('za_min', { n: Math.ceil(r) });
-  if (r < 60 * 10) return N('za_godz', { n: Math.round(r / 60) });
-  if (dzienKlucz(ms) === dzienKlucz(teraz())) return N('dzis_o', { godzina: godz(ms) });
-  if (dzienKlucz(ms) === dzienKlucz(teraz() + 864e5)) return N('jutro_o', { godzina: godz(ms) });
-  return dzienGodz(ms);
+  if (r < 60 * 12) return N('za_godz', { n: Math.round(r / 60) });
+  const dni = roznicaDni(terazMs, ms);
+  if (dni === 0) return N('dzis_o', { godzina: godz(ms) });
+  if (dni === 1) return N('jutro_o', { godzina: godz(ms) });
+  if (dni > 1 && dni <= 7) return N('nastepny_dzien_' + dzienTygodnia(ms), { godzina: godz(ms) });
+  const [, mies, dz] = dzienKlucz(ms).split('-').map(Number);
+  return N('data_o', { dzien: dz, miesiac: N('miesiac_' + mies), godzina: godz(ms) });
 }
 /* Chwila „od kiedy” dla usług: sama godzina dziś, „wczoraj” albo dzień z datą. */
 function odKiedy(t) {

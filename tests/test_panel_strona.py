@@ -76,6 +76,8 @@ def test_kazdy_klucz_uzyty_w_panelu_jest_w_pl_json() -> None:
     ("przedrostek", "konce"),
     [
         ("dzien_krotki_", [str(i) for i in range(7)]),
+        ("nastepny_dzien_", [str(i) for i in range(7)]),
+        ("miesiac_", [str(i) for i in range(1, 13)]),
         ("kafel_", ["dziala", "padlo", "spozniony", "bez_wyniku"]),
         ("kafel_tip_", ["dziala", "padlo", "spozniony", "bez_wyniku"]),
         ("stan_", ["dziala", "padlo", "spozniony", "bez_wyniku", "czeka", "chodzi", "stoi"]),

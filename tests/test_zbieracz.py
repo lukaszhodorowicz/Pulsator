@@ -197,13 +197,13 @@ def test_zrodlo_bez_metody_terminy_uzywa_nastepny(baza: Baza) -> None:
             return True
 
     w_oknie = TERAZ + timedelta(hours=2)
-    za_daleko = TERAZ + timedelta(hours=20)
+    za_oknem = TERAZ + timedelta(hours=20)
     a1, a2, a3 = automat("a1"), automat("a2"), automat("a3")
-    zrodlo: ZrodloAutomatow = ProsteZrodlo([a1, a2, a3], {"a1": w_oknie, "a2": za_daleko})
+    zrodlo: ZrodloAutomatow = ProsteZrodlo([a1, a2, a3], {"a1": w_oknie, "a2": za_oknem})
     zbierz(baza, {"cron": zrodlo}, TERAZ)
     okno_do = TERAZ + timedelta(days=2)
     assert baza.terminy("a1", TERAZ, okno_do) == [w_oknie]
-    assert baza.terminy("a2", TERAZ, okno_do) == []
+    assert baza.terminy("a2", TERAZ, okno_do) == [za_oknem]
     assert baza.terminy("a3", TERAZ, okno_do) == []
 
 

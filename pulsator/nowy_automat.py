@@ -2,6 +2,7 @@
 
 import platform
 import uuid
+from datetime import datetime, timedelta, tzinfo
 from typing import Any
 
 from pulsator.baza import Baza
@@ -9,6 +10,8 @@ from pulsator.grupy import dobierz_grupe
 from pulsator.harmonogram import Harmonogram
 from pulsator.model import Automat
 from pulsator.pora import BladPory, rozbierz_pore
+from pulsator.zbieracz import TERMINY_NAPRZOD
+from pulsator.zrodla.wzor_crona import WzorCrona
 
 POZIOMY_ZGODY = ("auto", "dontAsk", "acceptEdits", "bypassPermissions")
 
@@ -68,7 +71,33 @@ def _grupa(dane: dict[str, Any], automat_probny: Automat) -> str:
     return surowa.strip()
 
 
-def utworz_automat_ze_skilla(baza: Baza, harmonogram: Harmonogram, dane: Any) -> dict[str, Any]:
+def _poczatkowe_terminy(
+    wzor_tekst: str, teraz: datetime, strefa: tzinfo | None = None
+) -> list[datetime]:
+    """Terminy z okna osi oraz najbliższy termin, nawet gdy wypada dalej niż 12 godzin."""
+    wzor = WzorCrona.z_tekstu(wzor_tekst)
+    do = teraz + TERMINY_NAPRZOD
+    wynik: list[datetime] = []
+    t = wzor.nastepny(teraz - timedelta(minutes=1), strefa)
+    while t is not None and t < do:
+        if t >= teraz:
+            wynik.append(t)
+        t = wzor.nastepny(t, strefa)
+    if not any(x > teraz for x in wynik):
+        nastepny = wzor.nastepny(teraz, strefa)
+        if nastepny is not None and nastepny >= teraz and nastepny not in wynik:
+            wynik.append(nastepny)
+            wynik.sort()
+    return wynik
+
+
+def utworz_automat_ze_skilla(
+    baza: Baza,
+    harmonogram: Harmonogram,
+    dane: Any,
+    teraz: datetime | None = None,
+    strefa: tzinfo | None = None,
+) -> dict[str, Any]:
     """Waliduje dane nowego automatu, zapisuje go w bazie i wywołuje Harmonogram.zapisz."""
     if not isinstance(dane, dict):
         raise BladNowegoAutomatu("nieprawidlowe_dane")
@@ -102,6 +131,8 @@ def utworz_automat_ze_skilla(baza: Baza, harmonogram: Harmonogram, dane: Any) ->
     baza.dodaj_grupe(grupa)
     baza.zapisz_automat(probny)
     harmonogram.zapisz(probny)
+    if teraz is not None:
+        baza.zapisz_terminy(probny.id, _poczatkowe_terminy(pora.wzor, teraz, strefa), teraz)
 
     return {
         "id": probny.id,

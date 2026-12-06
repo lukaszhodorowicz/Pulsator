@@ -164,7 +164,9 @@ def utworz_aplikacje(
         except ValueError:
             return _blad("nieprawidlowe_dane", 400)
         try:
-            wynik = utworz_automat_ze_skilla(baza_panelu, harmonogram_panelu, dane)
+            wynik = utworz_automat_ze_skilla(
+                baza_panelu, harmonogram_panelu, dane, zegar_panelu.teraz()
+            )
         except BladNowegoAutomatu as blad:
             return _blad(blad.klucz, 400)
         return JSONResponse(wynik, status_code=201)

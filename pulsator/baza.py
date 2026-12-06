@@ -224,6 +224,15 @@ class Baza:
         )
         return [datetime.fromisoformat(w["chwila"]) for w in wiersze]
 
+    def nastepny_termin(self, automat_id: str, od: datetime) -> datetime | None:
+        """Najbliższy zapisany termin od chwili `od` (włącznie), bez górnej granicy."""
+        w = self.polaczenie.execute(
+            "SELECT chwila FROM termin WHERE automat_id = ? AND chwila >= ?"
+            " ORDER BY chwila LIMIT 1",
+            (automat_id, _iso(od)),
+        ).fetchone()
+        return datetime.fromisoformat(w["chwila"]) if w else None
+
     def zapisz_stan_uslugi(self, automat_id: str, stan: StanUslugi | None) -> None:
         with self.polaczenie:
             self.polaczenie.execute("DELETE FROM stan_uslugi WHERE automat_id = ?", (automat_id,))

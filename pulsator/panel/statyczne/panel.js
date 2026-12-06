@@ -2,6 +2,7 @@
 'use strict';
 
 const ODSWIEZANIE_MS = 30000;
+const DOBA_MS = 864e5;
 const SERIA = 30;
 let filtr = null, szukane = '', wleczony = null;
 const zwiniete = new Set(), rozwinieteDoba = new Set();
@@ -10,12 +11,15 @@ const $ = id => document.getElementById(id);
 
 function pierscien(a) {
   const R = 11, O = 2 * Math.PI * R;
+  const terazMs = teraz();
   const nast = a.nastepny ? new Date(a.nastepny).getTime() : null;
   const ost = a.ostatni ? new Date(a.ostatni.t).getTime() : null;
-  const frakcja = nast && ost && nast > ost ? Math.min(1, Math.max(0, (teraz() - ost) / (nast - ost))) : 0;
+  const daleko = !nast || nast - terazMs > DOBA_MS;
+  const frakcja = !daleko && ost && nast > ost ? Math.min(1, Math.max(0, (terazMs - ost) / (nast - ost))) : 0;
   const kolor = a.stan === 'spozniony' ? 'var(--spoz)' : 'var(--plan)';
+  const zakonczenie = frakcja > 0 ? ' stroke-linecap="round"' : '';
   return `<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="${R}" fill="none" stroke="var(--plan-jasny)" stroke-width="4"/>` +
-    `<circle cx="14" cy="14" r="${R}" fill="none" stroke="${kolor}" stroke-width="4" stroke-dasharray="${O * frakcja} ${O}" transform="rotate(-90 14 14)" stroke-linecap="round"/></svg>`;
+    `<circle cx="14" cy="14" r="${R}" fill="none" stroke="${kolor}" stroke-width="4" stroke-dasharray="${O * frakcja} ${O}" transform="rotate(-90 14 14)"${zakonczenie}/></svg>`;
 }
 function seria(a) {
   const lista = (a.seria || []).slice(-SERIA);
