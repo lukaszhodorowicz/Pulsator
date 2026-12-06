@@ -1,4 +1,4 @@
-"""Test README: polecenie instalacji ma prawdziwy adres repozytorium Pulsatora (S34)."""
+"""Test README: polecenia instalacji i aktualizacji Pulsatora (S34)."""
 
 from pathlib import Path
 
@@ -16,3 +16,15 @@ def test_readme_polecenia_instalacji_z_adresem_repozytorium() -> None:
     tekst = README.read_text(encoding="utf-8")
     assert f"uv tool install {ADRES} && pulsator zainstaluj" in tekst
     assert f"pipx install {ADRES} && pulsator zainstaluj" in tekst
+
+
+def test_readme_sekcja_aktualizacja_z_oboma_poleceniami() -> None:
+    """S34: sekcja Aktualizacja stoi między Instalacją a Odinstalowaniem i ma oba polecenia."""
+    tekst = README.read_text(encoding="utf-8")
+    instalacja = tekst.index("## Instalacja")
+    aktualizacja = tekst.index("## Aktualizacja")
+    odinstalowanie = tekst.index("## Odinstalowanie")
+    assert instalacja < aktualizacja < odinstalowanie
+    sekcja = tekst[aktualizacja:odinstalowanie]
+    assert "uv tool upgrade pulsator && pulsator zainstaluj" in sekcja
+    assert "pipx upgrade pulsator && pulsator zainstaluj" in sekcja

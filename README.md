@@ -22,6 +22,16 @@ Pulsator startuje razem z komputerem:
 
 Instalację możesz powtórzyć: zastępuje poprzednią usługę i zostawia hasło.
 
+## Aktualizacja
+
+```sh
+uv tool upgrade pulsator && pulsator zainstaluj
+```
+
+Zamiast uv możesz użyć pipx: `pipx upgrade pulsator && pulsator zainstaluj`.
+
+Ponowna instalacja uruchamia panel od nowa na nowej wersji, zostawia hasło i historię, a panel po starcie sam naprawia wpisy crontaba założone przez starsze wersje.
+
 ## Odinstalowanie
 
 ```sh

@@ -124,6 +124,27 @@ def test_linux_odinstaluj_zostawia_cudzy_linger(tmp_path: Path, baza: Baza) -> N
     assert all(w[0] != "loginctl" for w in polecenia.wywolania)
 
 
+def test_linux_ponowna_instalacja_restartuje_dzialajacy_panel(tmp_path: Path, baza: Baza) -> None:
+    """S34: ponowna instalacja na Linuksie podmienia jednostkę, restartuje panel i zostawia dane."""
+    kontekst = _z_haslem(_kontekst(tmp_path, "Linux"))
+    zainstaluj(kontekst, _udawane(*LINUX_OK), baza, _bez_pytania)
+    nowy_program = ["/home/ola/.local/share/uv/tools/pulsator-2/bin/python", "-m", "pulsator"]
+    nowy = _kontekst(tmp_path, "Linux", program=nowy_program)
+    linger_jest = (LINUX_OK[0][0], WynikPolecenia(0, "yes\n", ""))
+    polecenia = _udawane(*LINUX_OK[2:], linger_jest)
+    zainstaluj(nowy, polecenia, baza, _bez_pytania)
+    assert polecenia.wywolania == [
+        list(LINUX_OK[0][0]),
+        ["systemctl", "--user", "daemon-reload"],
+        ["systemctl", "--user", "enable", "pulsator.service"],
+        ["systemctl", "--user", "restart", "pulsator.service"],
+    ]
+    plik = tmp_path / "dom" / ".config" / "systemd" / "user" / "pulsator.service"
+    assert nowy_program[0] in plik.read_text(encoding="utf-8")
+    assert ma_haslo(sciezka_ustawien(kontekst.dane))
+    assert baza.sciezka.exists()
+
+
 def test_nieznany_system(tmp_path: Path, baza: Baza) -> None:
     with pytest.raises(BladInstalacji, match="nie jest obsługiwany"):
         zainstaluj(_z_haslem(_kontekst(tmp_path, "Plan9")), _udawane(), baza, _bez_pytania)

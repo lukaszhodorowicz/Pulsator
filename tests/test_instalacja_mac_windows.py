@@ -36,6 +36,34 @@ def test_mac_launchagent_runatload_keepalive(tmp_path: Path, baza: Baza) -> None
     ]
 
 
+def test_mac_ponowna_instalacja_przeladowuje_dzialajacego_agenta(
+    tmp_path: Path, baza: Baza
+) -> None:
+    """S34: ponowna instalacja na Macu wyładowuje starego agenta przed startem nowej wersji."""
+    kontekst = _z_haslem(_kontekst(tmp_path, "Darwin"))
+    plik = tmp_path / "dom" / "Library" / "LaunchAgents" / PLIST
+    zainstaluj(
+        kontekst,
+        _udawane((("launchctl", "bootstrap", "gui/501", str(plik)), OK)),
+        baza,
+        _bez_pytania,
+    )
+    nowy_program = ["/Users/ola/.local/share/uv/tools/pulsator-2/bin/python", "-m", "pulsator"]
+    nowy = _kontekst(tmp_path, "Darwin", program=nowy_program)
+    polecenia = _udawane(
+        (("launchctl", "bootout", "gui/501/pl.pulsator.panel"), OK),
+        (("launchctl", "bootstrap", "gui/501", str(plik)), OK),
+    )
+    zainstaluj(nowy, polecenia, baza, _bez_pytania)
+    assert polecenia.wywolania == [
+        ["launchctl", "bootout", "gui/501/pl.pulsator.panel"],
+        ["launchctl", "bootstrap", "gui/501", str(plik)],
+    ]
+    dane = plistlib.loads(plik.read_bytes())
+    assert dane["ProgramArguments"][:3] == nowy_program
+    assert baza.sciezka.exists()
+
+
 def test_mac_blad_bootstrap(tmp_path: Path, baza: Baza) -> None:
     with pytest.raises(BladInstalacji, match="launchctl bootstrap"):
         zainstaluj(_z_haslem(_kontekst(tmp_path, "Darwin")), _udawane(), baza, _bez_pytania)
@@ -84,6 +112,7 @@ def test_windows_zadanie_przy_starcie_systemu(tmp_path: Path, baza: Baza) -> Non
     xml_plik = str(tmp_path / "dane" / "zadanie-pulsator.xml")
     assert polecenia.wywolania == [
         [*SCHTASKS_CREATE, xml_plik, "/F"],
+        ["schtasks", "/End", "/TN", "Pulsator"],
         ["schtasks", "/Run", "/TN", "Pulsator"],
     ]
     assert not Path(xml_plik).exists(), "plik XML sprzątnięty po założeniu zadania"
@@ -110,6 +139,34 @@ def test_windows_bez_uprawnien_radzi_administratora(tmp_path: Path, baza: Baza) 
     with pytest.raises(BladInstalacji, match="administrator"):
         zainstaluj(kontekst, _udawane(), baza, _bez_pytania)
     assert not (tmp_path / "dane" / "zadanie-pulsator.xml").exists()
+
+
+def test_windows_ponowna_instalacja_zatrzymuje_zadanie_przed_uruchomieniem(
+    tmp_path: Path, baza: Baza
+) -> None:
+    """S34: ponowna instalacja na Windowsie zatrzymuje działające zadanie przed /Run."""
+    kontekst = _z_haslem(_kontekst(tmp_path, "Windows", uzytkownik="DOM\\ola", uid=None))
+    pierwsze = ZapisXml({("schtasks", "/Run", "/TN", "Pulsator"): OK})
+    zainstaluj(kontekst, pierwsze, baza, _bez_pytania)
+
+    nowy_program = ["C:\\Users\\ola\\pulsator-2\\python.exe", "-m", "pulsator"]
+    nowy = _kontekst(tmp_path, "Windows", uzytkownik="DOM\\ola", uid=None, program=nowy_program)
+    drugie = ZapisXml(
+        {
+            ("schtasks", "/End", "/TN", "Pulsator"): OK,
+            ("schtasks", "/Run", "/TN", "Pulsator"): OK,
+        }
+    )
+    zainstaluj(nowy, drugie, baza, _bez_pytania)
+    xml_plik = str(tmp_path / "dane" / "zadanie-pulsator.xml")
+    assert drugie.wywolania == [
+        [*SCHTASKS_CREATE, xml_plik, "/F"],
+        ["schtasks", "/End", "/TN", "Pulsator"],
+        ["schtasks", "/Run", "/TN", "Pulsator"],
+    ]
+    zadanie = ElementTree.fromstring(drugie.xml.split("?>", 1)[1])
+    assert zadanie.findtext(f"{MIT}Actions/{MIT}Exec/{MIT}Command") == nowy_program[0]
+    assert baza.sciezka.exists()
 
 
 def test_windows_odinstaluj(tmp_path: Path, baza: Baza) -> None:

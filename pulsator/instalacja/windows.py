@@ -67,7 +67,7 @@ def tresc_zadania(kontekst: Kontekst) -> str:
 
 
 def zainstaluj(kontekst: Kontekst, polecenia: Polecenia, baza: Baza) -> str:
-    """Zakłada (albo podmienia) zadanie z pliku XML i od razu je uruchamia."""
+    """Zakłada (albo podmienia) zadanie z pliku XML, zatrzymuje stare i uruchamia je od nowa."""
     plik = plik_zadania(kontekst)
     plik.parent.mkdir(parents=True, exist_ok=True)
     plik.write_text(tresc_zadania(kontekst), encoding="utf-16")
@@ -75,6 +75,7 @@ def zainstaluj(kontekst: Kontekst, polecenia: Polecenia, baza: Baza) -> str:
         wymagaj(polecenia, ["schtasks", "/Create", "/TN", ZADANIE, "/XML", str(plik), "/F"], RADA)
     finally:
         os.remove(plik)
+    polecenia.uruchom(["schtasks", "/End", "/TN", ZADANIE])
     wymagaj(polecenia, ["schtasks", "/Run", "/TN", ZADANIE])
     return f"zadanie Harmonogramu {ZADANIE}"
 
