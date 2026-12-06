@@ -183,7 +183,7 @@ class WzorCrona:
         return _strefowo(t, strefa) if t else None
 
     def slowami(self) -> str:
-        """Harmonogram po polsku do panelu; sam wzór, gdy nie ma prostej formy."""
+        """Harmonogram po polsku do panelu; »wg crona: <wzór>«, gdy nie ma prostej formy."""
         n = napisy()
         if self.przy_starcie:
             return n["kiedy_przy_starcie"]
@@ -197,7 +197,7 @@ class WzorCrona:
         if kazdy_dzien and wszystkie_godziny and (od_min := _co_ile_od(self.minuty, 59)):
             return n["kiedy_co_n_min_od"].format(od=od_min[0], n=od_min[1])
         if len(self.minuty) != 1:
-            return self.tekst
+            return self._wg_crona(n)
         (minuta,) = self.minuty
         co_godz = _co_ile(self.godziny, 23)
         if kazdy_dzien and co_godz == 1:
@@ -205,23 +205,55 @@ class WzorCrona:
         if kazdy_dzien and co_godz:
             return n[_godzin(co_godz)].format(n=co_godz)
         if len(self.godziny) > 4:
-            return self.tekst
+            return self._wg_crona(n)
+        if len(self.miesiace) != 12:
+            return self._w_miesiacu_slowami(n, minuta)
         godzina = ", ".join(f"{g:02d}:{minuta:02d}" for g in sorted(self.godziny))
         return self._dni_slowami(n, kazdy_dzien, godzina)
+
+    def _wg_crona(self, n: dict[str, str]) -> str:
+        return n["kiedy_wg_crona"].format(wzor=self.tekst)
+
+    def _w_miesiacu_slowami(self, n: dict[str, str], minuta: int) -> str:
+        """Opis wzoru z jednym miesiącem: dni miesiąca, codziennie albo dni tygodnia w miesiącu."""
+        if len(self.miesiace) != 1:
+            return self._wg_crona(n)
+        (miesiac,) = self.miesiace
+        godzina = ", ".join(f"{g}:{minuta:02d}" for g in sorted(self.godziny))
+        caly_miesiac = self.dzien_dowolny and len(self.dni) == 31
+        caly_tydzien = self.tydzien_dowolny and len(self.dni_tygodnia) == 7
+        w_miesiacu = n[f"kiedy_w_miesiacu_{miesiac}"]
+        if caly_miesiac and caly_tydzien:
+            return n["kiedy_codziennie_w_miesiacu"].format(w_miesiacu=w_miesiacu, godzina=godzina)
+        if caly_miesiac and not self.tydzien_dowolny:
+            dni = self._dni_tygodnia_slowami(n)
+            return n["kiedy_w_dni_w_miesiacu"].format(
+                dni=dni, w_miesiacu=w_miesiacu, godzina=godzina
+            )
+        if caly_tydzien and not self.dzien_dowolny and len(self.dni) <= 4:
+            numery = [str(d) for d in sorted(self.dni)]
+            dni = (
+                numery[0]
+                if len(numery) == 1
+                else n["kiedy_lista_i"].format(poczatek=", ".join(numery[:-1]), ostatni=numery[-1])
+            )
+            miesiaca = n[f"kiedy_miesiaca_{miesiac}"]
+            return n["kiedy_dni_miesiaca"].format(dni=dni, miesiaca=miesiaca, godzina=godzina)
+        return self._wg_crona(n)
+
+    def _dni_tygodnia_slowami(self, n: dict[str, str]) -> str:
+        if self.dni_tygodnia == frozenset(range(1, 6)):
+            return n["kiedy_dni_robocze"]
+        kolejnosc = sorted(self.dni_tygodnia, key=lambda d: (d + 6) % 7)
+        return ", ".join(n[f"kiedy_dzien_{d}"] for d in kolejnosc)
 
     def _dni_slowami(self, n: dict[str, str], kazdy_dzien: bool, godzina: str) -> str:
         if kazdy_dzien:
             return n["kiedy_codziennie"].format(godzina=godzina)
-        if len(self.miesiace) != 12:
-            return self.tekst
         if self.dzien_dowolny and not self.tydzien_dowolny:
-            if self.dni_tygodnia == frozenset(range(1, 6)):
-                dni = n["kiedy_dni_robocze"]
-            else:
-                kolejnosc = sorted(self.dni_tygodnia, key=lambda d: (d + 6) % 7)
-                dni = ", ".join(n[f"kiedy_dzien_{d}"] for d in kolejnosc)
+            dni = self._dni_tygodnia_slowami(n)
             return n["kiedy_w_dni"].format(dni=dni, godzina=godzina)
         if self.tydzien_dowolny and not self.dzien_dowolny and len(self.dni) == 1:
             (dzien,) = self.dni
             return n["kiedy_dzien_miesiaca"].format(dzien=dzien, godzina=godzina)
-        return self.tekst
+        return self._wg_crona(n)

@@ -113,9 +113,42 @@ def test_skroty() -> None:
         ("13 6 1 * *", "1. dnia miesiąca 06:13"),
         ("@reboot", "przy starcie"),
         ("7 1-3 * * *", "codziennie 01:07, 02:07, 03:07"),
-        ("*/20 8-10 * * *", "*/20 8-10 * * *"),
-        ("0 8 1 6 *", "0 8 1 6 *"),
+        ("*/20 8-10 * * *", "wg crona: */20 8-10 * * *"),
+        ("0 8 1 6 *", "1 czerwca o 8:00"),
     ],
 )
 def test_harmonogram_slowami(tekst: str, slowami: str) -> None:
     assert WzorCrona.z_tekstu(tekst).slowami() == slowami
+
+
+@pytest.mark.parametrize(
+    ("tekst", "slowami"),
+    [
+        ("0 7 11 12 *", "11 grudnia o 7:00"),
+        ("0 7 1,15 12 *", "1 i 15 grudnia o 7:00"),
+        ("30 6 1,10,20 dec *", "1, 10 i 20 grudnia o 6:30"),
+        ("0 7 * 12 *", "codziennie w grudniu o 7:00"),
+        ("0 7 * 12 1", "w poniedziałki w grudniu o 7:00"),
+        ("0 7 * 9 1-5", "w dni robocze we wrześniu o 7:00"),
+        ("0 7,19 11 12 *", "11 grudnia o 7:00, 19:00"),
+        ("@yearly", "1 stycznia o 0:00"),
+    ],
+)
+def test_pora_slowami_z_dniem_i_miesiacem(tekst: str, slowami: str) -> None:
+    assert WzorCrona.z_tekstu(tekst).slowami() == slowami
+
+
+@pytest.mark.parametrize(
+    "tekst",
+    [
+        "0 7 11 1,12 *",
+        "0 7 11 12 mon",
+        "0 7 */2 12 *",
+        "0 7 * 12 */2",
+        "0 7 1-5 12 *",
+        "*/20 8-10 11 12 *",
+        "0 8 1,15 * *",
+    ],
+)
+def test_wzor_bez_opisu_pokazany_jako_wg_crona(tekst: str) -> None:
+    assert WzorCrona.z_tekstu(tekst).slowami() == f"wg crona: {tekst}"
