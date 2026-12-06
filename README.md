@@ -7,10 +7,10 @@ Pulsator pokazuje w jednym panelu w przeglądarce wszystkie automaty, które cho
 Potrzebujesz [uv](https://docs.astral.sh/uv/getting-started/installation/). Pulsator instaluje się jednym poleceniem, takim samym na Linuksie, Macu i Windowsie:
 
 ```sh
-uv tool install git+https://github.com/WLASCICIEL/pulsator && pulsator zainstaluj
+uv tool install git+https://github.com/lukaszhodorowicz/Pulsator && pulsator zainstaluj
 ```
 
-W miejsce `WLASCICIEL/pulsator` wpisz adres repozytorium Pulsatora. Zamiast uv możesz użyć pipx: `pipx install git+https://github.com/WLASCICIEL/pulsator && pulsator zainstaluj`.
+Zamiast uv możesz użyć pipx: `pipx install git+https://github.com/lukaszhodorowicz/Pulsator && pulsator zainstaluj`.
 
 Przy pierwszej instalacji `pulsator zainstaluj` pyta o hasło panelu (zmienisz je później poleceniem `pulsator haslo`); tym hasłem logujesz się do panelu. Potem panel otwiera się z każdego urządzenia w Twojej sieci pod adresem `http://<adres komputera>:8790`. Inny port ustawisz poleceniem `pulsator zainstaluj --port 9000`.
 
