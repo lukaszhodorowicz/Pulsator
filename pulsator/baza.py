@@ -10,12 +10,8 @@ from typing import Any
 from pulsator.model import Automat, Przebieg, StanUslugi
 
 SCHEMAT = """
-CREATE TABLE IF NOT EXISTS maszyna (
-    nazwa TEXT PRIMARY KEY, system TEXT NOT NULL DEFAULT ''
-);
-CREATE TABLE IF NOT EXISTS grupa (
-    nazwa TEXT PRIMARY KEY, kolejnosc INTEGER NOT NULL DEFAULT 0
-);
+CREATE TABLE IF NOT EXISTS maszyna (nazwa TEXT PRIMARY KEY, system TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS grupa (nazwa TEXT PRIMARY KEY, kolejnosc INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS automat (
     id TEXT PRIMARY KEY, maszyna TEXT NOT NULL, zrodlo TEXT NOT NULL, nazwa TEXT NOT NULL,
     polecenie TEXT NOT NULL, harmonogram_slowami TEXT NOT NULL DEFAULT '',
@@ -37,9 +33,7 @@ CREATE TABLE IF NOT EXISTS termin (
 CREATE TABLE IF NOT EXISTS stan_uslugi (
     automat_id TEXT PRIMARY KEY, stan TEXT NOT NULL, od TEXT, restarty INTEGER NOT NULL DEFAULT 0
 );
-CREATE TABLE IF NOT EXISTS ustawienia (
-    klucz TEXT PRIMARY KEY, wartosc TEXT NOT NULL
-);
+CREATE TABLE IF NOT EXISTS ustawienia (klucz TEXT PRIMARY KEY, wartosc TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sledzenie_cron (
     automat_id TEXT PRIMARY KEY, oryginalny_wiersz TEXT NOT NULL
 );
@@ -135,12 +129,17 @@ class Baza:
         return self.automat(automat_id)
 
     def ustaw_schowany(self, automat_id: str, schowany: bool) -> Automat | None:
-        if self.automat(automat_id) is None:
+        return self._ustaw_logiczne(automat_id, "schowany", schowany)
+
+    def ustaw_wstrzymany(self, automat_id: str, wstrzymany: bool) -> Automat | None:
+        return self._ustaw_logiczne(automat_id, "wstrzymany", wstrzymany)
+
+    def _ustaw_logiczne(self, automat_id: str, pole: str, wartosc: bool) -> Automat | None:
+        if pole not in LOGICZNE or self.automat(automat_id) is None:
             return None
         with self.polaczenie:
             self.polaczenie.execute(
-                "UPDATE automat SET schowany = ? WHERE id = ?",
-                (int(schowany), automat_id),
+                f"UPDATE automat SET {pole} = ? WHERE id = ?", (int(wartosc), automat_id)
             )
         return self.automat(automat_id)
 

@@ -117,7 +117,8 @@ function koncowkaCiagla(a) {
 }
 function wierszAutomatu(a) {
   const w = wygladStanu(a.stan), slowo = N('stan_' + a.stan);
-  const znak = a.skill ? `<span class="znak skill" data-tip="${esc(N('skill_tip'))}">✦ ${esc(N('skill'))}</span>` : '';
+  const znak = (a.skill ? `<span class="znak skill" data-tip="${esc(N('skill_tip'))}">✦ ${esc(N('skill'))}</span>` : '')
+    + (a.wstrzymany ? `<span class="znak wstrzymany" data-tip="${esc(N('wiersz_wstrzymany_tip'))}">⏸ ${esc(N('wiersz_wstrzymany'))}</span>` : '');
   return `<div class="wiersz${ciagly(a) ? ' ciagly' : ''}" draggable="true" data-id="${esc(a.id)}" tabindex="0" aria-label="${esc(a.nazwa + ': ' + slowo)}">
     <span class="uchwyt" data-tip="${esc(N('przeciagnij'))}">⋮⋮</span>
     <span class="stan s-${w}" data-tip="${esc(slowo)}">${IKONY[w]}</span>

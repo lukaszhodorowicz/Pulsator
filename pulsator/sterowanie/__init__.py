@@ -1,0 +1,68 @@
+"""Przyciski Uruchom teraz, Wstrzymaj i Wznów: interfejs sterownika i wybór sterownika po źródle."""
+
+from collections.abc import Mapping
+from typing import Protocol
+
+from pulsator.harmonogram import Harmonogram
+from pulsator.model import Automat
+from pulsator.napisy import napisy
+from pulsator.system import Polecenia, WynikPolecenia
+from pulsator.zegar import Zegar
+
+
+class BladSterowania(Exception):
+    """Polecenie systemu nie zmieniło automatu; treść trafia do panelu."""
+
+
+class Sterownik(Protocol):
+    def uruchom(self, automat: Automat) -> None: ...
+    def wstrzymaj(self, automat: Automat) -> None: ...
+    def wznow(self, automat: Automat) -> None: ...
+
+
+def wykonaj(
+    polecenia: Polecenia, polecenie: list[str], kodowanie: str | None = None
+) -> WynikPolecenia:
+    """Uruchamia polecenie; kod inny niż 0 daje BladSterowania z wydrukiem błędu."""
+    wynik = polecenia.uruchom(polecenie, kodowanie)
+    if wynik.kod != 0:
+        blad = (wynik.blad or wynik.wyjscie).strip() or str(wynik.kod)
+        tekst = napisy()["sterowanie_blad"].format(polecenie=" ".join(polecenie), blad=blad)
+        raise BladSterowania(tekst)
+    return wynik
+
+
+class SterownikPulsatora:
+    """Automaty założone w panelu: wszystko robi Harmonogram, który je zapisał."""
+
+    def __init__(self, harmonogram: Harmonogram) -> None:
+        self.harmonogram = harmonogram
+
+    def uruchom(self, automat: Automat) -> None:
+        self.harmonogram.uruchom_teraz(automat.id)
+
+    def wstrzymaj(self, automat: Automat) -> None:
+        self.harmonogram.wstrzymaj(automat.id)
+
+    def wznow(self, automat: Automat) -> None:
+        self.harmonogram.wznow(automat.id)
+
+
+def domyslne_sterowniki(
+    polecenia: Polecenia, zegar: Zegar, harmonogram: Harmonogram | None = None
+) -> Mapping[str, Sterownik]:
+    """Sterownik dla każdego źródła; bez Harmonogramu automaty Pulsatora nie mają sterownika."""
+    from pulsator.sterowanie.cron import SterownikCron
+    from pulsator.sterowanie.launchd import SterownikLaunchd
+    from pulsator.sterowanie.systemd import SterownikSystemd
+    from pulsator.sterowanie.windows import SterownikWindows
+
+    sterowniki: dict[str, Sterownik] = {
+        "cron": SterownikCron(polecenia, zegar),
+        "systemd": SterownikSystemd(polecenia),
+        "launchd": SterownikLaunchd(polecenia),
+        "harmonogram": SterownikWindows(polecenia),
+    }
+    if harmonogram is not None:
+        sterowniki["pulsator"] = SterownikPulsatora(harmonogram)
+    return sterowniki

@@ -1,11 +1,11 @@
-"""Aplikacja starlette panelu: strona, stan, zbieracz, szczegóły, skille, nowy automat, grupy."""
+"""Aplikacja starlette panelu: strona, stan, zbieracz, szczegóły, skille, grupy, sterowanie."""
 
 import asyncio
 import contextlib
 import json
 import platform
 import re
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Mapping
 from html import escape
 from pathlib import Path
 
@@ -21,6 +21,7 @@ from pulsator.napisy import napisy
 from pulsator.nowy_automat import BladNowegoAutomatu, utworz_automat_ze_skilla
 from pulsator.skille import wykryj_skille
 from pulsator.sledzenie import BladSledzenia, wlacz_sledzenie, wylacz_sledzenie
+from pulsator.sterowanie import BladSterowania, Sterownik, domyslne_sterowniki
 from pulsator.system import Polecenia, SystemowePolecenia
 from pulsator.szczegoly import szczegoly_automatu
 from pulsator.widok import stan_panelu
@@ -35,9 +36,6 @@ STATYCZNE = Path(__file__).parent / "statyczne"
 KLUCZ_NAPISU = re.compile(r"{{(\w+)}}")
 
 AKCJE_ZASLEPKI = [
-    "uruchom",
-    "wstrzymaj",
-    "wznow",
     "poziom-zgody",
 ]
 
@@ -78,6 +76,7 @@ def utworz_aplikacje(
     baza: Baza | None = None,
     zegar: Zegar | None = None,
     zrodla: Callable[[], Zrodla] | None = None,
+    sterowniki: Mapping[str, Sterownik] | None = None,
     polecenia: Polecenia | None = None,
     harmonogram: Harmonogram | None = None,
     katalog_claude: Path | None = None,
@@ -88,6 +87,9 @@ def utworz_aplikacje(
     zrodla_panelu = zrodla or domyslne_zrodla(zegar_panelu, polecenia_panelu)
     harmonogram_panelu: Harmonogram = (
         harmonogram if harmonogram is not None else UdawanyHarmonogram()
+    )
+    sterowniki_panelu = sterowniki or domyslne_sterowniki(
+        polecenia_panelu, zegar_panelu, harmonogram
     )
 
     @contextlib.asynccontextmanager
@@ -159,6 +161,33 @@ def utworz_aplikacje(
     async def odkryj(zadanie: Request) -> Response:
         return await ustaw_widocznosc(zadanie, False)
 
+    async def steruj(zadanie: Request, akcja: str) -> Response:
+        """Przycisk w szczegółach: polecenie dla źródła automatu (S30, S31), po kliknięciu."""
+        automat_id = str(zadanie.path_params["id"])
+        a = baza_panelu.automat(automat_id)
+        if a is None:
+            return _blad("nie_znaleziono_automatu", 404)
+        sterownik = sterowniki_panelu.get(a.zrodlo)
+        if sterownik is None:
+            return _blad("nie_zaimplementowane", 501)
+        try:
+            await asyncio.to_thread(getattr(sterownik, akcja), a)
+        except BladSterowania as e:
+            return JSONResponse({"blad": str(e)}, status_code=502)
+        if akcja == "uruchom":
+            return JSONResponse({"id": a.id, "uruchomiony": True})
+        zmieniony = baza_panelu.ustaw_wstrzymany(a.id, akcja == "wstrzymaj")
+        return JSONResponse({"id": a.id, "wstrzymany": bool(zmieniony and zmieniony.wstrzymany)})
+
+    async def uruchom(zadanie: Request) -> Response:
+        return await steruj(zadanie, "uruchom")
+
+    async def wstrzymaj(zadanie: Request) -> Response:
+        return await steruj(zadanie, "wstrzymaj")
+
+    async def wznow(zadanie: Request) -> Response:
+        return await steruj(zadanie, "wznow")
+
     async def sledz(zadanie: Request) -> Response:
         surowe = await zadanie.body()
         wylacz = False
@@ -204,6 +233,9 @@ def utworz_aplikacje(
         Route("/api/automat/{id}/grupa", zmien_grupe, methods=["POST"]),
         Route("/api/automat/{id}/schowaj", schowaj, methods=["POST"]),
         Route("/api/automat/{id}/odkryj", odkryj, methods=["POST"]),
+        Route("/api/automat/{id}/uruchom", uruchom, methods=["POST"]),
+        Route("/api/automat/{id}/wstrzymaj", wstrzymaj, methods=["POST"]),
+        Route("/api/automat/{id}/wznow", wznow, methods=["POST"]),
         Route("/api/automat/{id}/sledz", sledz, methods=["POST"]),
         Route("/api/skille", lista_skilli),
         Route("/api/automaty", dodaj_automat, methods=["POST"]),

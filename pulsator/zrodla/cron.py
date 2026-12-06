@@ -188,6 +188,11 @@ class ZrodloCron:
         )
         return _Wpis(automat, r.wzor, r.nakladka)
 
+    def automat_z_wiersza(self, wiersz: str) -> Automat | None:
+        """Automat, którym byłby ten wiersz crontaba (to samo id co przy odczycie)."""
+        wpis = self._wpis(wiersz)
+        return wpis.automat if wpis else None
+
     def _wpis_automatu(self, automat: Automat) -> _Wpis | None:
         return next((w for w in self._lista_wpisow() if w.automat.id == automat.id), None)
 

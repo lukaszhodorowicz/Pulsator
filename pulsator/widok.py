@@ -84,7 +84,7 @@ def _automat(baza: Baza, a: Automat, teraz: datetime) -> dict[str, Any]:
     czasy = [p.czas_s for p in tydzien if p.czas_s is not None]
     ostatni = wszystkie[-1] if wszystkie else None
     terminy = baza.terminy(a.id, teraz - HISTORIA, teraz + NAPRZOD * timedelta(minutes=KUBEL_MIN))
-    nastepne = [t for t in terminy if t >= teraz]
+    nastepne = [] if a.wstrzymany else [t for t in terminy if t >= teraz]
     usluga = baza.stan_uslugi(a.id) if a.rodzaj == "ciagly" else None
     if a.rodzaj == "ciagly":
         stan = stan_ciagly(usluga)
@@ -118,6 +118,7 @@ def _automat(baza: Baza, a: Automat, teraz: datetime) -> dict[str, Any]:
         "wzor": None,
         "poziom_zgody": a.poziom_zgody,
         "rodzaj": a.rodzaj,
+        "wstrzymany": a.wstrzymany,
     }
 
 

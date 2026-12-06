@@ -67,7 +67,9 @@ def _przenies_zrodlo(
         elif (scalony := _scal(automat, stary)) != stary:
             baza.zapisz_automat(scalony)
             raport.zmienione += 1
-    for automat_id in znane:
+    for automat_id, stary in znane.items():
+        if stary.wstrzymany:
+            continue  # zakomentowany wpis albo wyłączony timer czeka w bazie na »Wznów«
         baza.usun_automat(automat_id)
         raport.znikniete += 1
     granica = teraz - HISTORIA
