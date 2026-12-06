@@ -96,7 +96,6 @@ def test_api_schowaj_i_odkryj_404_dla_nieznanego(klient: TestClient) -> None:
 
 
 ZASLEPKI = [
-    ("GET", "/api/automat/a1"),
     ("GET", "/api/skille"),
     ("POST", "/api/automaty"),
 ] + [

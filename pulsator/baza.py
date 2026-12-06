@@ -171,3 +171,7 @@ class Baza:
             "SELECT wartosc FROM ustawienia WHERE klucz = ?", (klucz,)
         ).fetchone()
         return w["wartosc"] if w else domyslnie
+
+    def ostatnie_przebiegi(self, automat_id: str, ile: int) -> list[Przebieg]:
+        """Najnowsze przebiegi automatu, od najnowszego."""
+        return self.przebiegi(automat_id)[::-1][:ile]

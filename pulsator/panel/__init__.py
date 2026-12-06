@@ -1,16 +1,21 @@
-"""Aplikacja starlette panelu: strona, stan w /api/stan, grupy, chowanie i zaślepki 501."""
+"""Aplikacja starlette panelu: strona, stan, szczegóły automatu, grupy, chowanie i zaślepki 501."""
 
 from html import escape
+from pathlib import Path
 
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse, Response
-from starlette.routing import Route
+from starlette.routing import Mount, Route
+from starlette.staticfiles import StaticFiles
 
 from pulsator.baza import Baza
 from pulsator.napisy import napisy
+from pulsator.szczegoly import szczegoly_automatu
 from pulsator.widok import stan_panelu
 from pulsator.zegar import SystemowyZegar, Zegar
+
+STATYCZNE = Path(__file__).parent / "statyczne"
 
 AKCJE_ZASLEPKI = [
     "uruchom",
@@ -31,13 +36,27 @@ def utworz_aplikacje(baza: Baza | None = None, zegar: Zegar | None = None) -> St
 
     async def strona(_: Request) -> Response:
         tytul = escape(napisy()["tytul"])
+        etykieta = escape(napisy()["szuflada_etykieta"])
         return HTMLResponse(
             f'<!doctype html><html lang="pl"><head><meta charset="utf-8">'
-            f"<title>{tytul}</title></head><body><h1>{tytul}</h1></body></html>"
+            f'<title>{tytul}</title><link rel="stylesheet" href="/statyczne/szuflada.css">'
+            f"</head><body><h1>{tytul}</h1>"
+            f'<aside class="szuflada" id="szuflada" aria-label="{etykieta}"></aside>'
+            f'<div class="komunikat" id="komunikat" role="status"></div>'
+            f'<script src="/statyczne/szuflada.js"></script></body></html>'
         )
 
     async def stan(_: Request) -> Response:
         return JSONResponse(stan_panelu(baza_panelu, zegar_panelu.teraz()))
+
+    async def automat(zapytanie: Request) -> Response:
+        dane = szczegoly_automatu(baza_panelu, zapytanie.path_params["id"], zegar_panelu.teraz())
+        if dane is None:
+            return JSONResponse({"blad": napisy()["automat_nieznany"]}, status_code=404)
+        return JSONResponse(dane)
+
+    async def napisy_panelu(_: Request) -> Response:
+        return JSONResponse(napisy())
 
     async def zmien_grupe(zadanie: Request) -> Response:
         try:
@@ -74,7 +93,9 @@ def utworz_aplikacje(baza: Baza | None = None, zegar: Zegar | None = None) -> St
     trasy = [
         Route("/", strona),
         Route("/api/stan", stan),
-        Route("/api/automat/{id}", zaslepka),
+        Route("/api/automat/{id}", automat),
+        Route("/api/napisy", napisy_panelu),
+        Mount("/statyczne", StaticFiles(directory=STATYCZNE), name="statyczne"),
         Route("/api/automat/{id}/grupa", zmien_grupe, methods=["POST"]),
         Route("/api/automat/{id}/schowaj", schowaj, methods=["POST"]),
         Route("/api/automat/{id}/odkryj", odkryj, methods=["POST"]),
