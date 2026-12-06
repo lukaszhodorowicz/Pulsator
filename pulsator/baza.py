@@ -145,12 +145,46 @@ class Baza:
     def _pola_automatu(w: sqlite3.Row) -> dict[str, Any]:
         return {k: bool(w[k]) if k in LOGICZNE else w[k] for k in POLA_AUTOMATU}
 
-    def dodaj_przebieg(self, przebieg: Przebieg) -> None:
+    def dodaj_przebieg(self, przebieg: Przebieg) -> int:
+        with self.polaczenie:
+            return self._wstaw_przebieg(przebieg)
+
+    def _wstaw_przebieg(self, przebieg: Przebieg) -> int:
+        kursor = self.polaczenie.execute(
+            f"INSERT INTO przebieg (automat_id, start, wynik, {POLA_PRZEBIEGU})"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (przebieg.automat_id, _iso(przebieg.start), *_wartosci_przebiegu(przebieg)),
+        )
+        return int(kursor.lastrowid or 0)
+
+    def zacznij_przebieg(self, przebieg: Przebieg, trwa_od: datetime) -> int | None:
+        """Zapisuje start, chyba że przebieg tego automatu rozpoczęty od `trwa_od` jeszcze trwa.
+
+        Sprawdzenie i zapis idą w jednej blokującej transakcji, więc dwa równoczesne starty
+        nie przejdą oba. Zwraca numer zapisanego przebiegu albo None, gdy poprzedni trwa.
+        """
+        c = self.polaczenie
+        c.execute("BEGIN IMMEDIATE")
+        try:
+            trwa = c.execute(
+                "SELECT 1 FROM przebieg WHERE automat_id = ? AND wynik = 'ruszyl'"
+                " AND koniec IS NULL AND start >= ?",
+                (przebieg.automat_id, _iso(trwa_od)),
+            ).fetchone()
+            numer = None if trwa else self._wstaw_przebieg(przebieg)
+            c.commit()
+        except BaseException:
+            c.rollback()
+            raise
+        return numer
+
+    def zakoncz_przebieg(self, numer: int, przebieg: Przebieg) -> None:
+        """Uzupełnia zapisany przebieg o wynik, koniec, kod, czas, powód i koniec wydruku."""
         with self.polaczenie:
             self.polaczenie.execute(
-                f"INSERT INTO przebieg (automat_id, start, wynik, {POLA_PRZEBIEGU})"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (przebieg.automat_id, _iso(przebieg.start), *_wartosci_przebiegu(przebieg)),
+                "UPDATE przebieg SET wynik = ?, koniec = ?, kod = ?, czas_s = ?, powod = ?,"
+                " koniec_wydruku = ? WHERE id = ?",
+                (*_wartosci_przebiegu(przebieg), numer),
             )
 
     def zapisz_przebieg(self, przebieg: Przebieg) -> bool:
@@ -163,14 +197,8 @@ class Baza:
         if w is None:
             self.dodaj_przebieg(przebieg)
             return True
-        wartosci = _wartosci_przebiegu(przebieg)
-        if tuple(w)[1:] != wartosci:
-            with self.polaczenie:
-                self.polaczenie.execute(
-                    "UPDATE przebieg SET wynik = ?, koniec = ?, kod = ?, czas_s = ?, powod = ?,"
-                    " koniec_wydruku = ? WHERE id = ?",
-                    (*wartosci, w["id"]),
-                )
+        if tuple(w)[1:] != _wartosci_przebiegu(przebieg):
+            self.zakoncz_przebieg(w["id"], przebieg)
         return False
 
     def ostatni_start(self, automat_id: str) -> datetime | None:

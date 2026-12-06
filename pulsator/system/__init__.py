@@ -1,6 +1,8 @@
 """Jedyna droga Pulsatora do systemu: interfejs Polecenia, prawdziwa i udawana wersja."""
 
 import locale
+import os
+import signal
 import subprocess
 from dataclasses import dataclass, field
 from typing import Protocol
@@ -11,23 +13,55 @@ class WynikPolecenia:
     kod: int
     wyjscie: str
     blad: str
+    przekroczony_czas: bool = False
 
 
 class Polecenia(Protocol):
-    def uruchom(self, polecenie: list[str], kodowanie: str | None = None) -> WynikPolecenia:
-        """Uruchamia polecenie; `kodowanie` (np. "oem" dla konsoli Windows) dekoduje wydruk."""
+    def uruchom(
+        self, polecenie: list[str], kodowanie: str | None = None, limit_s: float | None = None
+    ) -> WynikPolecenia:
+        """Uruchamia polecenie; `kodowanie` (np. "oem" dla konsoli Windows) dekoduje wydruk.
+
+        Po `limit_s` sekundach proces z dziećmi jest zabijany, a wynik ma `przekroczony_czas`.
+        """
         ...
 
 
 class SystemowePolecenia:
-    def uruchom(self, polecenie: list[str], kodowanie: str | None = None) -> WynikPolecenia:
+    def uruchom(
+        self, polecenie: list[str], kodowanie: str | None = None, limit_s: float | None = None
+    ) -> WynikPolecenia:
         try:
-            p = subprocess.run(polecenie, capture_output=True, check=False)
+            p = subprocess.Popen(
+                polecenie,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                start_new_session=os.name != "nt",
+            )
         except FileNotFoundError as e:
             return WynikPolecenia(127, "", str(e))
+        przekroczony = False
+        try:
+            wyjscie, blad = p.communicate(timeout=limit_s)
+        except subprocess.TimeoutExpired:
+            przekroczony = True
+            _zabij(p)
+            wyjscie, blad = p.communicate()
         return WynikPolecenia(
-            p.returncode, _tekst(p.stdout, kodowanie), _tekst(p.stderr, kodowanie)
+            p.returncode, _tekst(wyjscie, kodowanie), _tekst(blad, kodowanie), przekroczony
         )
+
+
+def _zabij(p: "subprocess.Popen[bytes]") -> None:
+    """Zabija proces razem z procesami potomnymi, które trzymają wydruk."""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)
+        p.kill()
+        return
+    try:
+        os.killpg(p.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
 
 
 def _tekst(dane: bytes, kodowanie: str | None) -> str:
@@ -46,7 +80,11 @@ class UdawanePolecenia:
 
     wyniki: dict[tuple[str, ...], WynikPolecenia] = field(default_factory=dict)
     wywolania: list[list[str]] = field(default_factory=list)
+    limity: list[float | None] = field(default_factory=list)
 
-    def uruchom(self, polecenie: list[str], kodowanie: str | None = None) -> WynikPolecenia:
+    def uruchom(
+        self, polecenie: list[str], kodowanie: str | None = None, limit_s: float | None = None
+    ) -> WynikPolecenia:
         self.wywolania.append(list(polecenie))
+        self.limity.append(limit_s)
         return self.wyniki.get(tuple(polecenie), WynikPolecenia(127, "", "nieznane polecenie"))
