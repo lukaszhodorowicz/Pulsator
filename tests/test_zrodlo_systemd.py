@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from pulsator.model import Automat
 from pulsator.system import UdawanePolecenia, WynikPolecenia
 from pulsator.zrodla import ZrodloAutomatow
-from pulsator.zrodla.systemd import POLA_SHOW, ZrodloSystemd
+from pulsator.zrodla.systemd import POLA_SHOW, ZrodloSystemd, krotka_nazwa
 from tests.conftest import TERAZ
 
 DOM = "/home/jan/.config/systemd/user"
@@ -195,3 +195,34 @@ def test_terminy_timera_to_najblizszy_termin_w_oknie() -> None:
     z.automaty()
     assert z.terminy(kopia(), NASTEPNY, NASTEPNY + timedelta(hours=1)) == [NASTEPNY]
     assert z.terminy(kopia(), NASTEPNY + timedelta(seconds=1), NASTEPNY + timedelta(hours=1)) == []
+
+
+POCZTA = (
+    "Wysyła zaplanowane maile z kolejki wysylka.py (bufor z oknem cofnięcia), co minutę"
+    " (automat z laptopa, D-1)"
+)
+
+
+def test_S9_krotka_nazwa_z_opisu_jednostki() -> None:
+    """S9: nazwa automatu to opis jednostki obcięty przed nawiasem i dwukropkiem."""
+    assert krotka_nazwa("Odświeżanie indeksu: co 5 min odświeża indeks", "puls.service") == "Odświeżanie indeksu"
+    assert krotka_nazwa(POCZTA, "automat-poczta.service") == (
+        "Wysyła zaplanowane maile z kolejki wysylka.py"
+    )
+    assert krotka_nazwa("Kopia zapasowa.  ", "kopia.service") == "Kopia zapasowa"
+
+
+def test_S9_pusty_krotki_albo_dlugi_opis_daje_nazwe_jednostki() -> None:
+    """S9: poniżej 3 albo powyżej 60 znaków zostaje nazwa jednostki bez ».service«."""
+    assert krotka_nazwa("", "automat-poczta.service") == "automat-poczta"
+    assert krotka_nazwa("Ab: reszta", "ab.service") == "ab"
+    assert krotka_nazwa("x" * 61 + " (uwaga)", "dlugi.service") == "dlugi"
+    assert krotka_nazwa("x" * 60, "rowno.service") == "x" * 60
+
+
+def test_S9_automat_ma_krotka_nazwe_i_pelny_opis() -> None:
+    """S9: automat z systemd niesie krótką nazwę, a pełny Description w polu opis."""
+    p = system()
+    p.wyniki[show("kopia.service")] = jednostka(f"{DOM}/kopia.service", POCZTA)
+    a = next(a for a in zrodlo(p).automaty() if a.id == "systemd:kopia.service")
+    assert (a.nazwa, a.opis) == ("Wysyła zaplanowane maile z kolejki wysylka.py", POCZTA)

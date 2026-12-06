@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS automat (
     grupa_uzytkownika INTEGER NOT NULL DEFAULT 0,
     schowany INTEGER NOT NULL DEFAULT 0, wstrzymany INTEGER NOT NULL DEFAULT 0,
     sledzony INTEGER NOT NULL DEFAULT 0, poziom_zgody TEXT NOT NULL DEFAULT 'auto',
-    skill TEXT, co_ma_zrobic TEXT
+    skill TEXT, co_ma_zrobic TEXT, opis TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS przebieg (
     id INTEGER PRIMARY KEY AUTOINCREMENT, automat_id TEXT NOT NULL REFERENCES automat(id),

@@ -14,6 +14,15 @@ SYSTEMCTL = ["systemctl", "--user"]
 POLA_SHOW = "Description,FragmentPath,ExecStart,ActiveState,ActiveEnterTimestamp,NRestarts"
 KATALOGI_SYSTEMU = ("/usr/", "/lib/")
 _ARGV = re.compile(r"argv\[\]=(.*?) ;")
+NAZWA_OD, NAZWA_DO = 3, 60
+
+
+def krotka_nazwa(opis: str, usluga: str) -> str:
+    """Opis jednostki do pierwszego »(« i »:« bez kropki na końcu; poza 3..60 znaków jednostka."""
+    nazwa = opis.split("(", 1)[0].split(":", 1)[0].strip().rstrip(" .")
+    if NAZWA_OD <= len(nazwa) <= NAZWA_DO:
+        return nazwa
+    return usluga.removesuffix(".service")
 
 
 def _chwila_usec(wartosc: Any) -> datetime | None:
@@ -81,13 +90,15 @@ class ZrodloSystemd:
     ) -> Automat:
         automat_id = f"systemd:{usluga}"
         self._jednostki[automat_id] = usluga
+        opis = wl.get("Description", "")
         return Automat(
             id=automat_id,
             maszyna=self.maszyna,
             zrodlo="systemd",
-            nazwa=wl.get("Description") or usluga.removesuffix(".service"),
+            nazwa=krotka_nazwa(opis, usluga),
             polecenie=_polecenie(wl.get("ExecStart", "")),
             rodzaj=rodzaj,
+            opis=opis,
         )
 
     def automaty(self) -> list[Automat]:

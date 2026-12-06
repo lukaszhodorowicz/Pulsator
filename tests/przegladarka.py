@@ -106,15 +106,15 @@ def otworz(przegladarka: Any, baza: Baza) -> Iterator[Otworz]:
 
 
 def dodaj(baza: Baza, ident: str, grupa: str, wyniki: list[str], **pola: Any) -> None:
+    dane: dict[str, Any] = {"nazwa": f"Automat {ident}"} | pola
     baza.zapisz_automat(
         Automat(
             id=ident,
             maszyna="m",
             zrodlo="cron",
-            nazwa=f"Automat {ident}",
             polecenie="x",
             grupa=grupa,
-            **pola,
+            **dane,
         )
     )
     for i, w in enumerate(wyniki):

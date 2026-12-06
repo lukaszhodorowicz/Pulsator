@@ -115,6 +115,10 @@ function koncowkaCiagla(a) {
   if (a.usluga?.restarty) tekst += ' · ' + N('restarty', { n: a.usluga.restarty });
   return `<span class="usluga ${stoi ? 'stoi' : 'chodzi'}" data-tip="${esc(N('usluga_tip'))}">${esc(tekst)}</span>`;
 }
+// Nazwa w jednej linii; nadmiar ucina wielokropek z CSS, pełna nazwa jest w podpowiedzi.
+function nazwaJednejLinii(nazwa) {
+  return `<span class="nazwa-tekst" data-tip="${esc(nazwa)}">${esc(nazwa)}</span>`;
+}
 function wierszAutomatu(a) {
   const w = wygladStanu(a.stan), slowo = N('stan_' + a.stan);
   const znak = (a.skill ? `<span class="znak skill" data-tip="${esc(N('skill_tip'))}">✦ ${esc(N('skill'))}</span>` : '')
@@ -122,7 +126,7 @@ function wierszAutomatu(a) {
   return `<div class="wiersz${ciagly(a) ? ' ciagly' : ''}" draggable="true" data-id="${esc(a.id)}" tabindex="0" aria-label="${esc(a.nazwa + ': ' + slowo)}">
     <span class="uchwyt" data-tip="${esc(N('przeciagnij'))}">⋮⋮</span>
     <span class="stan s-${w}" data-tip="${esc(slowo)}">${IKONY[w]}</span>
-    <span class="nazwa-a"><span class="n">${esc(a.nazwa)} ${znak}${tarcza(a)}</span><span class="k">${esc(a.kiedy)}</span></span>
+    <span class="nazwa-a"><span class="n">${nazwaJednejLinii(a.nazwa)} ${znak}${tarcza(a)}</span><span class="k">${esc(a.kiedy)}</span></span>
     ${ciagly(a) ? koncowkaCiagla(a) : koncowkaPorowa(a)}
   </div>`;
 }
@@ -145,7 +149,7 @@ function rysujGrupy() {
 }
 function rysujBok() {
   const nast = automaty().filter(a => a.nastepny).sort((x, y) => new Date(x.nastepny) - new Date(y.nastepny)).slice(0, 8);
-  $('najblizej').innerHTML = nast.map(a => `<li data-otworz="${esc(a.id)}">${pierscien(a)}<span>${esc(a.nazwa)}</span><span class="za">${esc(kiedyZa(a.nastepny))}</span></li>`).join('') ||
+  $('najblizej').innerHTML = nast.map(a => `<li data-otworz="${esc(a.id)}">${pierscien(a)}${nazwaJednejLinii(a.nazwa)}<span class="za">${esc(kiedyZa(a.nastepny))}</span></li>`).join('') ||
     `<li><span></span><span>${esc(N('nic_zaplanowanego'))}</span><span></span></li>`;
   const zd = [];
   for (const a of automaty()) {
@@ -154,7 +158,7 @@ function rysujBok() {
   }
   zd.sort((x, y) => new Date(y.t) - new Date(x.t));
   $('zdarzenia').innerHTML = zd.slice(0, 8).map(z => `<li data-otworz="${esc(z.a.id)}"><span class="stan s-${z.rodzaj}">${IKONY[z.rodzaj]}</span>` +
-    `<span>${esc(z.a.nazwa)}<br><span class="kiedy-z">${esc(N(z.rodzaj === 'blad' ? 'zdarzenie_blad' : 'zdarzenie_spozniony'))}</span></span><span class="kiedy-z">${esc(kiedyTemu(z.t))}</span></li>`).join('') ||
+    `<span class="z-tresc">${nazwaJednejLinii(z.a.nazwa)}<span class="kiedy-z">${esc(N(z.rodzaj === 'blad' ? 'zdarzenie_blad' : 'zdarzenie_spozniony'))}</span></span><span class="kiedy-z">${esc(kiedyTemu(z.t))}</span></li>`).join('') ||
     `<li><span></span><span>${esc(N('bez_bledow'))}</span><span></span></li>`;
 }
 function rysujNaglowek() {

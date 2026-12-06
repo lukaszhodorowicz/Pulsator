@@ -35,6 +35,20 @@ def test_domyslny_plik_w_katalogu_danych(monkeypatch, tmp_path: Path) -> None:
     assert modul_bazy.domyslna_sciezka() == tmp_path / "pulsator" / "pulsator.sqlite"
 
 
+def test_stara_baza_dostaje_kolumne_opisu(tmp_path: Path) -> None:
+    """Baza sprzed pola »opis« dostaje kolumnę przy otwarciu, a automaty mają pusty opis."""
+    sciezka = tmp_path / "b.sqlite"
+    pierwsza = Baza(sciezka)
+    automat = Automat(id="a", maszyna="m", zrodlo="cron", nazwa="K", polecenie="x")
+    pierwsza.zapisz_automat(automat)
+    pierwsza.polaczenie.execute("ALTER TABLE automat DROP COLUMN opis")
+    pierwsza.polaczenie.commit()
+    pierwsza.zamknij()
+    druga = Baza(sciezka)
+    assert druga.automat("a") == automat
+    druga.zamknij()
+
+
 def test_stara_baza_bez_kolumny_pochodzenie_migruje_i_nie_blokuje_nakladki(tmp_path: Path) -> None:
     """Istniejąca baza bez kolumny pochodzenie dostaje ją z domyślnym »zrodlo«."""
     sciezka = tmp_path / "stara.sqlite"

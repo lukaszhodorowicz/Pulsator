@@ -88,6 +88,10 @@ header { display: flex; align-items: center; gap: 14px; padding: 12px 20px; back
 .s-czeka { background: var(--plan-jasny); color: var(--plan); }
 .nazwa-a { min-width: 0; }
 .nazwa-a .n { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
+.nazwa-tekst { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nazwa-a .n .nazwa-tekst { flex: 0 1 auto; }
+.najblizej li > *, .zdarzenia li > * { min-width: 0; }
+.zdarzenia .z-tresc .kiedy-z { display: block; }
 .nazwa-a .k { color: var(--cichy); font-size: 12px; }
 .znak { font-size: 11px; border-radius: 4px; padding: 0 5px; font-weight: 600; flex: none; }
 .znak.skill { background: #efe7fd; color: #6b3fd1; }

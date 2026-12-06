@@ -100,6 +100,7 @@
       <button class="zamknij" id="zamknij" aria-label="${esc(N.zamknij)}">×</button>
       ${ikona(a.stan)}
       <h3>${esc(a.nazwa)}</h3>
+      ${a.opis && a.opis !== a.nazwa ? `<div class="opis-pelny">${esc(a.opis)}</div>` : ''}
       <div class="cichy">${esc(a.grupa)} · ${esc(a.kiedy)} · ${esc(opisRodzaju(a))}${a.wstrzymany ? ' · ' + esc(N.szuflada_wstrzymany) : ''}</div>
       <div class="przyciski">${przyciski(a)}</div>
       ${a.przyciski.zgoda_wyrozniona ? `<div class="ostrzezenie">${esc(N.zgoda_podpowiedz)}</div>` : ''}

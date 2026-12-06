@@ -12,6 +12,11 @@ from pulsator.model import Automat, Przebieg, StanUslugi
 from pulsator.schemat import NOWA_GRUPA, SCHEMAT, WSTAW, ZAKONCZ, ZNANE_STARTY
 
 POLA_AUTOMATU = [p.name for p in fields(Automat)]
+DOPISANE_KOLUMNY = (
+    ("automat", "grupa_uzytkownika", "INTEGER NOT NULL DEFAULT 0"),
+    ("automat", "opis", "TEXT NOT NULL DEFAULT ''"),
+    ("przebieg", "pochodzenie", "TEXT NOT NULL DEFAULT 'zrodlo'"),
+)
 LOGICZNE = {"schowany", "wstrzymany", "sledzony", "grupa_uzytkownika"}
 
 
@@ -45,11 +50,7 @@ class Baza:
         self._uzupelnij_kolumny()
 
     def _uzupelnij_kolumny(self) -> None:
-        dodatki = (
-            ("automat", "grupa_uzytkownika", "INTEGER NOT NULL DEFAULT 0"),
-            ("przebieg", "pochodzenie", "TEXT NOT NULL DEFAULT 'zrodlo'"),
-        )
-        for tabela, kolumna, definicja in dodatki:
+        for tabela, kolumna, definicja in DOPISANE_KOLUMNY:
             istniejace = {
                 w["name"] for w in self.polaczenie.execute(f"PRAGMA table_info({tabela})")
             }

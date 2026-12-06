@@ -62,6 +62,7 @@ def szczegoly_automatu(baza: Baza, automat_id: str, teraz: datetime) -> dict[str
         "rodzaj": a.rodzaj,
         "skill": a.skill,
         "co_ma_zrobic": a.co_ma_zrobic,
+        "opis": a.opis,
         "poziom_zgody": a.poziom_zgody,
         "wstrzymany": a.wstrzymany,
         "sledzony": a.sledzony,

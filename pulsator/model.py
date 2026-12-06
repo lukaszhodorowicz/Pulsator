@@ -30,6 +30,7 @@ class Automat:
     poziom_zgody: str = "auto"
     skill: str | None = None
     co_ma_zrobic: str | None = None
+    opis: str = ""
 
 
 @dataclass
