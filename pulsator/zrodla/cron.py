@@ -11,18 +11,14 @@ from datetime import datetime, timedelta, tzinfo
 from pulsator.model import Automat, Przebieg
 from pulsator.system import Polecenia
 from pulsator.zegar import Zegar
+from pulsator.zrodla.dziennik_crona import DziennikCrona, OdczytDziennika
 from pulsator.zrodla.wzor_crona import BladWzoru, WzorCrona
 
 OKNO_DZIENNIKA = timedelta(days=7)
 SPOZNIENIE = timedelta(minutes=2)
-SYSLOG = "/var/log/syslog"
 ZMIENNA = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*\s*=")
 KOMENTARZ = re.compile(r"\s#\s*(.*?)\s*$")
 NAKLADKA = re.compile(r"(?:^|[\s/])pulsator\s+uruchom\s+(\S+)(?:\s+--)?\s*")
-WIERSZ_CMD = re.compile(r"\((?P<u>[^)]+)\)\s+CMD\s+\((?P<cmd>.*)\)\s*$")
-CZAS_ISO = re.compile(r"^(\d{4}-\d\d-\d\dT\S+)\s")
-CZAS_SYSLOG = re.compile(r"^([A-Z][a-z]{2})\s+(\d{1,2})\s+(\d\d):(\d\d):(\d\d)\s")
-MIESIACE = [str(x) for x in "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()]
 ROZSZERZENIA = {"py", "sh", "bash", "zsh", "js", "mjs", "ts", "rb", "pl", "php"}
 POMIJANE = {
     "cd", "env", "nice", "ionice", "nohup", "flock", "timeout", "exec", "sudo", "time",
@@ -86,7 +82,8 @@ class ZrodloCron:
         self.maszyna = maszyna or platform.node()
         self.uzytkownik = uzytkownik or getpass.getuser()
         self._wpisy: list[_Wpis] | None = None
-        self._starty: dict[datetime, list[tuple[datetime, str]] | None] = {}
+        self._odczyt: tuple[datetime, OdczytDziennika] | None = None
+        self._dziennik = DziennikCrona(polecenia, zegar, strefa, self.uzytkownik)
 
     def dostepne(self) -> bool:
         w = self.polecenia.uruchom(["crontab", "-l"])
@@ -154,7 +151,7 @@ class ZrodloCron:
         wzor = wpis.wzor if wpis and len(blizniacze) > 1 else None
         return [
             Przebieg(automat_id=automat.id, start=start, wynik="ruszyl")
-            for start, cmd in self._starty_od(od) or []
+            for start, cmd in self._starty_od(od).starty
             if start >= od
             and _bez_komentarza(cmd) == polecenie
             and (wzor is None or wzor.pasuje(start, self.strefa))
@@ -170,64 +167,19 @@ class ZrodloCron:
         return wpis.wzor.poprzedni(self.zegar.teraz(), self.strefa) if wpis else None
 
     def spozniony(self, automat: Automat) -> bool:
-        """Pora z harmonogramu minęła ponad 2 minuty temu, a dziennik nie ma startu od tej pory."""
+        """Pora minęła ponad 2 minuty temu, dziennik do niej sięga, a startu od niej nie ma."""
         wpis = self._wpis_automatu(automat)
         teraz = self.zegar.teraz()
         if not wpis or wpis.nakladka:
             return False
         pora = wpis.wzor.poprzedni(teraz - SPOZNIENIE, self.strefa)
-        if pora is None or self._starty_od(pora) is None:
-            return False
+        if pora is None or not self._starty_od(pora).obejmuje(pora):
+            return False  # dziennik nie sięga pory: nie wiadomo, czy ruszył
         return not self.przebiegi(automat, pora)
 
-    def _starty_od(self, od: datetime) -> list[tuple[datetime, str]] | None:
-        """Starty użytkownika z dziennika (od `od`, najmniej 7 dni); None = brak dziennika."""
-        od = min(od, self.zegar.teraz() - OKNO_DZIENNIKA)
-        if od not in self._starty:
-            starty = self._z_journala(od) or self._z_sysloga(od)
-            self._starty[od] = sorted(starty) if starty is not None else None
-        return self._starty[od]
-
-    def _wiersze_cmd(self, tekst: str) -> list[tuple[str, str]]:
-        wynik = []
-        for wiersz in tekst.splitlines():
-            m = WIERSZ_CMD.search(wiersz)
-            if m and m.group("u") == self.uzytkownik:
-                wynik.append((wiersz, m.group("cmd")))
-        return wynik
-
-    def _z_journala(self, od: datetime) -> list[tuple[datetime, str]] | None:
-        polecenie = ["journalctl", "-u", "cron", "--since", f"@{int(od.timestamp())}"]
-        w = self.polecenia.uruchom([*polecenie, "-o", "short-iso", "--no-pager"])
-        if w.kod != 0:
-            return None
-        return [
-            (t, cmd) for wiersz, cmd in self._wiersze_cmd(w.wyjscie) if (t := self._czas(wiersz))
-        ]
-
-    def _z_sysloga(self, od: datetime) -> list[tuple[datetime, str]] | None:
-        w = self.polecenia.uruchom(["grep", "-a", " CMD (", SYSLOG])
-        if w.kod not in (0, 1):
-            return None
-        starty = [(self._czas(wiersz), cmd) for wiersz, cmd in self._wiersze_cmd(w.wyjscie)]
-        return [(t, cmd) for t, cmd in starty if t and t >= od]
-
-    def _czas(self, wiersz: str) -> datetime | None:
-        """Czas z wiersza dziennika: ISO ze strefą albo syslog bez roku w strefie komputera."""
-        if m := CZAS_ISO.match(wiersz):
-            try:
-                t = datetime.fromisoformat(m.group(1))
-            except ValueError:
-                return None
-            return t if t.tzinfo else self._strefowo(t)
-        if (m := CZAS_SYSLOG.match(wiersz)) and m.group(1) in MIESIACE:
-            teraz = self.zegar.teraz().astimezone(self.strefa)
-            dzien, g, mi, s = (int(x) for x in m.groups()[1:])
-            t = datetime(teraz.year, MIESIACE.index(str(m.group(1))) + 1, dzien, g, mi, s)
-            if self._strefowo(t) > teraz + timedelta(days=1):
-                t = t.replace(year=t.year - 1)
-            return self._strefowo(t)
-        return None
-
-    def _strefowo(self, t: datetime) -> datetime:
-        return t.replace(tzinfo=self.strefa) if self.strefa else t.astimezone()
+    def _starty_od(self, od: datetime) -> OdczytDziennika:
+        """Odczyt dziennika od `od` (najmniej 7 dni wstecz); jeden odczyt służy późniejszym `od`."""
+        if self._odczyt is None or self._odczyt[0] > od:
+            od = min(od, self.zegar.teraz() - OKNO_DZIENNIKA)
+            self._odczyt = (od, self._dziennik.odczyt(od))
+        return self._odczyt[1]

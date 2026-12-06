@@ -72,6 +72,26 @@ def _co_ile(zbior: frozenset[int], gora: int) -> int | None:
     return None
 
 
+def _co_ile_od(zbior: frozenset[int], gora: int) -> tuple[int, int] | None:
+    """Początek i krok, gdy zbiór to dokładnie p, p+n, p+2n, ... do granicy, przy 0 < p < n."""
+    if len(zbior) < 2:
+        return None
+    poczatek = min(zbior)
+    krok = sorted(zbior)[1] - poczatek
+    if 0 < poczatek < krok and zbior == frozenset(range(poczatek, gora + 1, krok)):
+        return poczatek, krok
+    return None
+
+
+def _godzin(n: int) -> str:
+    """Klucz napisu »co n godziny/godzin« według polskiej odmiany liczebnika."""
+    return (
+        "kiedy_co_n_godziny"
+        if n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14)
+        else ("kiedy_co_n_godzin")
+    )
+
+
 @dataclass(frozen=True)
 class WzorCrona:
     tekst: str
@@ -168,6 +188,8 @@ class WzorCrona:
             if co_min == 1:
                 return n["kiedy_co_minute"]
             return n["kiedy_co_n_min"].format(n=co_min)
+        if kazdy_dzien and wszystkie_godziny and (od_min := _co_ile_od(self.minuty, 59)):
+            return n["kiedy_co_n_min_od"].format(od=od_min[0], n=od_min[1])
         if len(self.minuty) != 1:
             return self.tekst
         (minuta,) = self.minuty
@@ -175,8 +197,7 @@ class WzorCrona:
         if kazdy_dzien and co_godz == 1:
             return n["kiedy_co_godzine"]
         if kazdy_dzien and co_godz:
-            klucz = "kiedy_co_n_godziny" if co_godz < 5 else "kiedy_co_n_godzin"
-            return n[klucz].format(n=co_godz)
+            return n[_godzin(co_godz)].format(n=co_godz)
         if len(self.godziny) > 4:
             return self.tekst
         godzina = ", ".join(f"{g:02d}:{minuta:02d}" for g in sorted(self.godziny))

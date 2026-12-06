@@ -29,7 +29,18 @@ PATH = /usr/bin:/bin
 
 def journal(teraz: datetime) -> tuple[str, ...]:
     od = int((teraz - timedelta(days=7)).timestamp())
-    return ("journalctl", "-u", "cron", "--since", f"@{od}", "-o", "short-iso", "--no-pager")
+    return (
+        "journalctl",
+        "-t",
+        "CRON",
+        "-t",
+        "CROND",
+        "--since",
+        f"@{od}",
+        "-o",
+        "short-iso",
+        "--no-pager",
+    )
 
 
 DZIENNIK = """\

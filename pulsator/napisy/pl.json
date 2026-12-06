@@ -4,6 +4,7 @@
   "kiedy_przy_starcie": "przy starcie",
   "kiedy_co_minute": "co minutę",
   "kiedy_co_n_min": "co {n} min",
+  "kiedy_co_n_min_od": "co {n} min od {od}. minuty",
   "kiedy_co_godzine": "co godzinę",
   "kiedy_co_n_godziny": "co {n} godziny",
   "kiedy_co_n_godzin": "co {n} godzin",
