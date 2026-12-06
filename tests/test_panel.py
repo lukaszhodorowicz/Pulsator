@@ -101,7 +101,6 @@ ZASLEPKI = [
         "uruchom",
         "wstrzymaj",
         "wznow",
-        "sledz",
         "poziom-zgody",
     ]
 ]

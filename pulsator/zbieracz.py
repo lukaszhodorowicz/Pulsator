@@ -10,6 +10,7 @@ from pulsator.baza import Baza
 from pulsator.model import Automat
 from pulsator.zegar import Zegar
 from pulsator.zrodla import ZrodloAutomatow, ZrodloTerminow, ZrodloUslug
+from pulsator.zrodla.cron import czy_sama_nakladka
 
 HISTORIA = timedelta(days=30)
 TERMINY_WSTECZ = timedelta(days=1)
@@ -33,8 +34,14 @@ class Raport:
 
 
 def _scal(nowy: Automat, stary: Automat) -> Automat:
-    """Pola ze źródła biorę od nowa, a ustawienia użytkownika (grupa, schowanie) zostają."""
-    return replace(nowy, **{p: getattr(stary, p) for p in POLA_UZYTKOWNIKA})
+    """Pola ze źródła biorę od nowa, a ustawienia użytkownika i oryginał nakładki zostają."""
+    zachowane: dict[str, object] = {p: getattr(stary, p) for p in POLA_UZYTKOWNIKA}
+    if nowy.sledzony and czy_sama_nakladka(nowy.polecenie):
+        if not czy_sama_nakladka(stary.polecenie):
+            zachowane["polecenie"] = stary.polecenie
+        if stary.nazwa and nowy.nazwa == nowy.id:
+            zachowane["nazwa"] = stary.nazwa
+    return replace(nowy, **zachowane)  # type: ignore[arg-type]
 
 
 def _terminy_zrodla(

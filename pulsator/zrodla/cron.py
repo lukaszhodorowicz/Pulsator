@@ -17,8 +17,12 @@ from pulsator.zrodla.wzor_crona import BladWzoru, WzorCrona
 OKNO_DZIENNIKA = timedelta(days=7)
 SPOZNIENIE = timedelta(minutes=2)
 ZMIENNA = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*\s*=")
+WZOR_MAKRO = re.compile(r"^(\s*)(@\S+)(\s+)(.*)$")
+WZOR_PIEC = re.compile(r"^(\s*)(\S+\s+\S+\s+\S+\s+\S+\s+\S+)(\s+)(.*)$")
 KOMENTARZ = re.compile(r"\s#\s*(.*?)\s*$")
+KOMENTARZ_SUFIKS = re.compile(r"\s+#\s*.*$")
 NAKLADKA = re.compile(r"(?:^|[\s/])pulsator\s+uruchom\s+(\S+)(?:\s+--)?\s*")
+SAMA_NAKLADKA = re.compile(r"(?:\S*/)?pulsator\s+uruchom\s+\S+")
 ROZSZERZENIA = {"py", "sh", "bash", "zsh", "js", "mjs", "ts", "rb", "pl", "php"}
 POMIJANE = {
     "cd", "env", "nice", "ionice", "nohup", "flock", "timeout", "exec", "sudo", "time",
@@ -56,6 +60,70 @@ def _nazwa_ze_skryptu(polecenie: str) -> str:
         if baza and not re.fullmatch(r"python3(\.\d+)?|.*\.lock", baza) and baza not in POMIJANE:
             kandydaci.append(baza)
     return kandydaci[0] if kandydaci else polecenie[:40]
+
+
+@dataclass(frozen=True)
+class RozbityWiersz:
+    """Wiersz crontaba rozbity na wzór czasu, polecenie i opcjonalny komentarz."""
+
+    prefiks: str
+    wzor: WzorCrona
+    polecenie: str
+    komentarz: str | None
+    komentarz_sufiks: str
+    id: str
+    nakladka: bool
+    reszta_po_nakladce: str
+
+
+def czy_sama_nakladka(polecenie: str) -> bool:
+    """Prawda, gdy polecenie to samo `pulsator uruchom <id>` bez oryginału po `--`."""
+    return SAMA_NAKLADKA.fullmatch(polecenie.strip()) is not None
+
+
+def rozbierz_wiersz_crona(wiersz: str) -> RozbityWiersz | None:
+    """Rozbija pojedynczy wiersz crontaba; dla komentarzy, zmiennych i błędnych wzorów daje None."""
+    czysty = wiersz.strip()
+    if not czysty or czysty.startswith("#") or ZMIENNA.match(czysty):
+        return None
+    if czysty.startswith("@"):
+        m = WZOR_MAKRO.match(wiersz)
+        if not m:
+            return None
+        tekst_wzoru = m.group(2)
+    else:
+        m = WZOR_PIEC.match(wiersz)
+        if not m:
+            return None
+        tekst_wzoru = " ".join(m.group(2).split())
+    prefiks, reszta = m.group(1) + m.group(2) + m.group(3), m.group(4)
+    try:
+        wzor = WzorCrona.z_tekstu(tekst_wzoru)
+    except BladWzoru:
+        return None
+    kom_m = KOMENTARZ.search(reszta)
+    suf_m = KOMENTARZ_SUFIKS.search(reszta)
+    polecenie = _bez_komentarza(reszta)
+    if not polecenie:
+        return None
+    nakladka = NAKLADKA.search(polecenie)
+    if nakladka:
+        id_ = nakladka.group(1)
+        reszta_po = polecenie[nakladka.end() :].strip()
+    else:
+        skrot = hashlib.sha1(f"{wzor.tekst}\n{polecenie}".encode()).hexdigest()[:12]
+        id_, reszta_po = f"cron:{skrot}", ""
+    komentarz = kom_m.group(1) if kom_m and kom_m.group(1) else None
+    return RozbityWiersz(
+        prefiks=prefiks,
+        wzor=wzor,
+        polecenie=polecenie,
+        komentarz=komentarz,
+        komentarz_sufiks=suf_m.group(0) if suf_m else "",
+        id=id_,
+        nakladka=bool(nakladka),
+        reszta_po_nakladce=reszta_po,
+    )
 
 
 @dataclass
@@ -100,41 +168,25 @@ class ZrodloCron:
         return self._wpisy
 
     def _wpis(self, wiersz: str) -> _Wpis | None:
-        wiersz = wiersz.strip()
-        if not wiersz or wiersz.startswith("#") or ZMIENNA.match(wiersz):
+        r = rozbierz_wiersz_crona(wiersz)
+        if r is None:
             return None
-        if wiersz.startswith("@"):
-            czesci = wiersz.split(None, 1)
-            tekst_wzoru, reszta = czesci[0], czesci[1] if len(czesci) > 1 else ""
+        if r.nakladka:
+            domyslna_nazwa = (
+                _nazwa_ze_skryptu(r.reszta_po_nakladce) if r.reszta_po_nakladce else r.id
+            )
         else:
-            czesci = wiersz.split(None, 5)
-            if len(czesci) < 6:
-                return None
-            tekst_wzoru, reszta = " ".join(czesci[:5]), czesci[5]
-        try:
-            wzor = WzorCrona.z_tekstu(tekst_wzoru)
-        except BladWzoru:
-            return None
-        komentarz = KOMENTARZ.search(reszta)
-        polecenie = _bez_komentarza(reszta)
-        nakladka = NAKLADKA.search(polecenie)
-        if nakladka:
-            id_ = nakladka.group(1)
-            nazwa_z = polecenie[nakladka.end() :] or polecenie
-        else:
-            skrot = hashlib.sha1(f"{wzor.tekst}\n{polecenie}".encode()).hexdigest()[:12]
-            id_, nazwa_z = f"cron:{skrot}", polecenie
-        nazwa = komentarz.group(1) if komentarz and komentarz.group(1) else None
+            domyslna_nazwa = _nazwa_ze_skryptu(r.polecenie)
         automat = Automat(
-            id=id_,
+            id=r.id,
             maszyna=self.maszyna,
             zrodlo="cron",
-            nazwa=nazwa or _nazwa_ze_skryptu(nazwa_z),
-            polecenie=polecenie,
-            harmonogram_slowami=wzor.slowami(),
-            sledzony=bool(nakladka),
+            nazwa=r.komentarz or domyslna_nazwa,
+            polecenie=r.polecenie,
+            harmonogram_slowami=r.wzor.slowami(),
+            sledzony=r.nakladka,
         )
-        return _Wpis(automat, wzor, bool(nakladka))
+        return _Wpis(automat, r.wzor, r.nakladka)
 
     def _wpis_automatu(self, automat: Automat) -> _Wpis | None:
         return next((w for w in self._lista_wpisow() if w.automat.id == automat.id), None)

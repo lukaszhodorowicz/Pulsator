@@ -2,6 +2,7 @@
 
 import asyncio
 import contextlib
+import json
 import platform
 import re
 from collections.abc import AsyncIterator, Callable
@@ -19,6 +20,7 @@ from pulsator.harmonogram import Harmonogram, UdawanyHarmonogram
 from pulsator.napisy import napisy
 from pulsator.nowy_automat import BladNowegoAutomatu, utworz_automat_ze_skilla
 from pulsator.skille import wykryj_skille
+from pulsator.sledzenie import BladSledzenia, wlacz_sledzenie, wylacz_sledzenie
 from pulsator.system import Polecenia, SystemowePolecenia
 from pulsator.szczegoly import szczegoly_automatu
 from pulsator.widok import stan_panelu
@@ -36,7 +38,6 @@ AKCJE_ZASLEPKI = [
     "uruchom",
     "wstrzymaj",
     "wznow",
-    "sledz",
     "poziom-zgody",
 ]
 
@@ -77,12 +78,14 @@ def utworz_aplikacje(
     baza: Baza | None = None,
     zegar: Zegar | None = None,
     zrodla: Callable[[], Zrodla] | None = None,
+    polecenia: Polecenia | None = None,
     harmonogram: Harmonogram | None = None,
     katalog_claude: Path | None = None,
 ) -> Starlette:
     baza_panelu = baza or Baza()
     zegar_panelu = zegar or SystemowyZegar()
-    zrodla_panelu = zrodla or domyslne_zrodla(zegar_panelu)
+    polecenia_panelu = polecenia or SystemowePolecenia()
+    zrodla_panelu = zrodla or domyslne_zrodla(zegar_panelu, polecenia_panelu)
     harmonogram_panelu: Harmonogram = (
         harmonogram if harmonogram is not None else UdawanyHarmonogram()
     )
@@ -156,6 +159,39 @@ def utworz_aplikacje(
     async def odkryj(zadanie: Request) -> Response:
         return await ustaw_widocznosc(zadanie, False)
 
+    async def sledz(zadanie: Request) -> Response:
+        surowe = await zadanie.body()
+        wylacz = False
+        if surowe.strip():
+            try:
+                dane = json.loads(surowe)
+            except ValueError:
+                return _blad("nieprawidlowe_dane", 400)
+            if not isinstance(dane, dict):
+                return _blad("nieprawidlowe_dane", 400)
+            flaga = dane.get("wylacz", False)
+            if not isinstance(flaga, bool):
+                return _blad("nieprawidlowe_dane", 400)
+            wylacz = flaga
+        elif zadanie.query_params.get("wylacz", "").lower() in ("1", "true", "tak"):
+            wylacz = True
+        automat_id = str(zadanie.path_params["id"])
+        try:
+            wynik = (
+                wylacz_sledzenie(baza_panelu, polecenia_panelu, zegar_panelu, automat_id)
+                if wylacz
+                else wlacz_sledzenie(baza_panelu, polecenia_panelu, zegar_panelu, automat_id)
+            )
+        except BladSledzenia as blad:
+            return _blad(blad.klucz, blad.kod_http)
+        return JSONResponse(
+            {
+                "id": wynik.id,
+                "sledzony": wynik.sledzony,
+                "kopia": str(wynik.kopia) if wynik.kopia else None,
+            }
+        )
+
     async def zaslepka(_: Request) -> Response:
         return _blad("nie_zaimplementowane", 501)
 
@@ -168,6 +204,7 @@ def utworz_aplikacje(
         Route("/api/automat/{id}/grupa", zmien_grupe, methods=["POST"]),
         Route("/api/automat/{id}/schowaj", schowaj, methods=["POST"]),
         Route("/api/automat/{id}/odkryj", odkryj, methods=["POST"]),
+        Route("/api/automat/{id}/sledz", sledz, methods=["POST"]),
         Route("/api/skille", lista_skilli),
         Route("/api/automaty", dodaj_automat, methods=["POST"]),
     ] + [

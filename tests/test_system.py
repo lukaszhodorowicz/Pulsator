@@ -18,8 +18,12 @@ class UdawanyProces:
         self.przekroczy = przekroczy
         self.returncode = 0
         self.limity: list[float | None] = []
+        self.wejscia: list[bytes | None] = []
 
-    def communicate(self, timeout: float | None = None) -> tuple[bytes, bytes]:
+    def communicate(
+        self, input: bytes | None = None, timeout: float | None = None
+    ) -> tuple[bytes, bytes]:
+        self.wejscia.append(input)
         self.limity.append(timeout)
         if self.przekroczy and timeout is not None:
             raise subprocess.TimeoutExpired("x", timeout)
@@ -69,3 +73,16 @@ def test_systemowe_polecenia_brak_programu(monkeypatch: MonkeyPatch) -> None:
 
     monkeypatch.setattr(subprocess, "Popen", brak)
     assert SystemowePolecenia().uruchom(["claude"]).kod == 127
+
+
+def test_polecenia_przekazuja_wejscie_na_stdin(monkeypatch: MonkeyPatch) -> None:
+    """Argument `wejscie` trafia na stdin procesu, a w UdawanePolecenia na listę `wejscia`."""
+    proces = UdawanyProces(b"")
+    monkeypatch.setattr(subprocess, "Popen", lambda *_a, **_k: proces)
+    wynik = SystemowePolecenia().uruchom(["crontab", "-"], wejscie="0 3 * * * kopia\n")
+    assert wynik.kod == 0
+    assert proces.wejscia == [b"0 3 * * * kopia\n"]
+
+    udawane = UdawanePolecenia({("crontab", "-"): WynikPolecenia(0, "", "")})
+    assert udawane.uruchom(["crontab", "-"], wejscie="abc\n").kod == 0
+    assert udawane.wejscia == ["abc\n"]

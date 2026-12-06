@@ -7,6 +7,7 @@ from pulsator.baza import Baza
 from pulsator.model import Automat
 from pulsator.napisy import slownik_grup
 from pulsator.zrodla import ZrodloAutomatow
+from pulsator.zrodla.cron import czy_sama_nakladka
 
 
 def dobierz_grupe(
@@ -47,8 +48,21 @@ def zapisz_wykryty(baza: Baza, automat: Automat) -> Automat:
         co_ma = (
             automat.co_ma_zrobic if automat.co_ma_zrobic is not None else istniejacy.co_ma_zrobic
         )
+        nakladka = automat.sledzony and czy_sama_nakladka(automat.polecenie)
+        polecenie = (
+            istniejacy.polecenie
+            if nakladka and not czy_sama_nakladka(istniejacy.polecenie)
+            else automat.polecenie
+        )
+        nazwa = (
+            istniejacy.nazwa
+            if nakladka and istniejacy.nazwa and automat.nazwa == automat.id
+            else automat.nazwa
+        )
         do_zapisu = replace(
             automat,
+            nazwa=nazwa,
+            polecenie=polecenie,
             grupa=istniejacy.grupa,
             grupa_uzytkownika=istniejacy.grupa_uzytkownika,
             schowany=istniejacy.schowany,

@@ -40,6 +40,9 @@ CREATE TABLE IF NOT EXISTS stan_uslugi (
 CREATE TABLE IF NOT EXISTS ustawienia (
     klucz TEXT PRIMARY KEY, wartosc TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS sledzenie_cron (
+    automat_id TEXT PRIMARY KEY, oryginalny_wiersz TEXT NOT NULL
+);
 """
 
 POLA_AUTOMATU = [p.name for p in fields(Automat)]
@@ -214,6 +217,7 @@ class Baza:
                 ("przebieg", "automat_id"),
                 ("termin", "automat_id"),
                 ("stan_uslugi", "automat_id"),
+                ("sledzenie_cron", "automat_id"),
                 ("automat", "id"),
             ):
                 self.polaczenie.execute(f"DELETE FROM {tabela} WHERE {pole} = ?", (automat_id,))

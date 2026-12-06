@@ -18,22 +18,33 @@ class WynikPolecenia:
 
 class Polecenia(Protocol):
     def uruchom(
-        self, polecenie: list[str], kodowanie: str | None = None, limit_s: float | None = None
+        self,
+        polecenie: list[str],
+        kodowanie: str | None = None,
+        limit_s: float | None = None,
+        wejscie: str | None = None,
     ) -> WynikPolecenia:
         """Uruchamia polecenie; `kodowanie` (np. "oem" dla konsoli Windows) dekoduje wydruk.
 
         Po `limit_s` sekundach proces z dziećmi jest zabijany, a wynik ma `przekroczony_czas`.
+        Gdy podano `wejscie`, trafia na standardowe wejście procesu.
         """
         ...
 
 
 class SystemowePolecenia:
     def uruchom(
-        self, polecenie: list[str], kodowanie: str | None = None, limit_s: float | None = None
+        self,
+        polecenie: list[str],
+        kodowanie: str | None = None,
+        limit_s: float | None = None,
+        wejscie: str | None = None,
     ) -> WynikPolecenia:
+        dane = wejscie.encode(kodowanie or "utf-8") if wejscie is not None else None
         try:
             p = subprocess.Popen(
                 polecenie,
+                stdin=subprocess.PIPE if dane is not None else None,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 start_new_session=os.name != "nt",
@@ -42,7 +53,11 @@ class SystemowePolecenia:
             return WynikPolecenia(127, "", str(e))
         przekroczony = False
         try:
-            wyjscie, blad = p.communicate(timeout=limit_s)
+            wyjscie, blad = (
+                p.communicate(input=dane, timeout=limit_s)
+                if dane is not None
+                else p.communicate(timeout=limit_s)
+            )
         except subprocess.TimeoutExpired:
             przekroczony = True
             _zabij(p)
@@ -81,10 +96,16 @@ class UdawanePolecenia:
     wyniki: dict[tuple[str, ...], WynikPolecenia] = field(default_factory=dict)
     wywolania: list[list[str]] = field(default_factory=list)
     limity: list[float | None] = field(default_factory=list)
+    wejscia: list[str | None] = field(default_factory=list)
 
     def uruchom(
-        self, polecenie: list[str], kodowanie: str | None = None, limit_s: float | None = None
+        self,
+        polecenie: list[str],
+        kodowanie: str | None = None,
+        limit_s: float | None = None,
+        wejscie: str | None = None,
     ) -> WynikPolecenia:
         self.wywolania.append(list(polecenie))
         self.limity.append(limit_s)
+        self.wejscia.append(wejscie)
         return self.wyniki.get(tuple(polecenie), WynikPolecenia(127, "", "nieznane polecenie"))

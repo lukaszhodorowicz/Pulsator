@@ -171,10 +171,14 @@ def test_uzytkownik_z_whoami_i_kodowanie_konsoli() -> None:
 
     class Szpieg(UdawanePolecenia):
         def uruchom(
-            self, polecenie: list[str], kodowanie: str | None = None, limit_s: float | None = None
+            self,
+            polecenie: list[str],
+            kodowanie: str | None = None,
+            limit_s: float | None = None,
+            wejscie: str | None = None,
         ) -> WynikPolecenia:
             wywolania.append((list(polecenie), kodowanie))
-            return super().uruchom(polecenie, kodowanie, limit_s)
+            return super().uruchom(polecenie, kodowanie, limit_s, wejscie)
 
     polecenia = Szpieg(
         {
