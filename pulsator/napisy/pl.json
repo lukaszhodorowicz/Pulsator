@@ -283,5 +283,9 @@
   "logowanie_przerwa": "Za dużo złych haseł. Spróbuj ponownie za minutę.",
   "dostep_wymagane_logowanie": "Zaloguj się do panelu",
   "dostep_zly_token": "Nieprawidłowy token żądania, odśwież panel",
-  "dostep_zle_zrodlo": "Żądanie z obcej strony odrzucone"
+  "dostep_zle_zrodlo": "Żądanie z obcej strony odrzucone",
+  "wersja_pulsator": "Pulsator {numer}",
+  "wersja_z": "z {kiedy}",
+  "wersja_panel_od": "panel działa od {kiedy}",
+  "wersja_commit_nieznany": "commit nieznany"
 }

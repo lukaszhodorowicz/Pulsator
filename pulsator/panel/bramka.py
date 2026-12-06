@@ -12,6 +12,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from pulsator.dostep import CZAS_SESJI, Dostep
 from pulsator.napisy import napisy
+from pulsator.wersja import Wersja, pasek_html
 
 CIASTKO_SESJI = "pulsator_sesja"
 CIASTKO_CSRF = "pulsator_csrf"
@@ -26,10 +27,13 @@ def _blad(klucz: str, kod: int) -> JSONResponse:
     return JSONResponse({"blad": napisy()[klucz]}, status_code=kod)
 
 
-def strona_logowania(komunikat: str = "", kod: int = 200) -> HTMLResponse:
-    """Okno logowania z napisami z pl.json; komunikat to klucz napisu albo pusty."""
+def strona_logowania(
+    komunikat: str = "", kod: int = 200, wersja: Wersja | None = None
+) -> HTMLResponse:
+    """Okno logowania z napisami z pl.json i paskiem wersji; komunikat: klucz napisu albo pusty."""
     wartosci = {**napisy(), "komunikat": napisy()[komunikat] if komunikat else ""}
-    szablon = SZABLON.read_text(encoding="utf-8")
+    pasek = pasek_html(wersja) if wersja else ""
+    szablon = SZABLON.read_text(encoding="utf-8").replace("{{pasek_wersji}}", pasek)
     tresc = KLUCZ_NAPISU.sub(lambda m: escape(wartosci[m.group(1)]), szablon)
     return HTMLResponse(tresc, status_code=kod, headers={"cache-control": "no-store"})
 
@@ -78,11 +82,11 @@ class Bramka:
         return None
 
 
-def trasy_logowania(dostep: Dostep) -> list[Route]:
+def trasy_logowania(dostep: Dostep, wersja: Wersja | None = None) -> list[Route]:
     async def pokaz(zapytanie: Request) -> Response:
         if dostep.sesja_wazna(zapytanie.cookies.get(CIASTKO_SESJI)):
             return RedirectResponse("/", status_code=303)
-        return strona_logowania()
+        return strona_logowania(wersja=wersja)
 
     async def zaloguj(zapytanie: Request) -> Response:
         pola = parse_qs((await zapytanie.body()).decode("utf-8", "replace"))
@@ -90,9 +94,9 @@ def trasy_logowania(dostep: Dostep) -> list[Route]:
         adres = zapytanie.client.host if zapytanie.client else "?"
         wynik = dostep.sprawdz_haslo(adres, haslo)
         if wynik == "przerwa":
-            return strona_logowania("logowanie_przerwa", 429)
+            return strona_logowania("logowanie_przerwa", 429, wersja)
         if wynik == "zle":
-            return strona_logowania("logowanie_zle_haslo", 401)
+            return strona_logowania("logowanie_zle_haslo", 401, wersja)
         sesja = dostep.nowa_sesja()
         odp = RedirectResponse("/", status_code=303)
         wiek = int(CZAS_SESJI.total_seconds())

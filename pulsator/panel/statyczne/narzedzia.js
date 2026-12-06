@@ -60,6 +60,8 @@ const dzienTygodnia = ms => new Date(dzienKlucz(ms) + 'T00:00:00Z').getUTCDay();
 const dzien = ms => N('dzien_krotki_' + dzienTygodnia(ms)) + ' ' + fDzienD.format(new Date(ms));
 const dzienKlucz = ms => fDataKlucz.format(new Date(ms));
 const dzienGodz = ms => dzien(ms) + ' ' + godz(ms);
+/* „6.12 19:32” w strefie komputera (data commita w pasku wersji). */
+const dataGodz = t => fDzienD.format(new Date(t)) + ' ' + godz(new Date(t).getTime());
 
 function kiedyTemu(t) {
   const ms = new Date(t).getTime(), r = (teraz() - ms) / 60000;

@@ -21,6 +21,8 @@ header { display: flex; align-items: center; gap: 14px; padding: 12px 20px; back
 .szukaj { flex: 1; max-width: 320px; margin-left: auto; padding: 7px 12px; border: 1px solid var(--linia); border-radius: 8px; font: inherit; }
 .glowny { background: var(--plan); color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 600; white-space: nowrap; }
 
+.pasek-wersji { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; padding: 3px 20px; background: var(--tlo); border-top: 1px solid var(--linia); color: var(--szary); font-size: 11px; line-height: 1.4; }
+.pasek-wersji a { color: inherit; }
 .strona { padding: 16px 20px 40px; max-width: 1500px; margin: 0 auto; }
 
 .kafle { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }

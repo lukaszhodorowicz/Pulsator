@@ -170,7 +170,17 @@ function rysujNaglowek() {
   $('system-maszyny').textContent = '· ' + D.system + ' · ' + liczbaAutomatow(automaty().length);
   $('strefa-maszyny').textContent = '· ' + napisStrefy(D.strefa);
 }
-function rysuj() { rysujNaglowek(); rysujKafle(); rysujDobe(); rysujGrupy(); rysujBok(); }
+/* Pasek wersji na dole: numer, commit (odnośnik do repozytorium), data commita, start panelu. */
+function rysujPasekWersji() {
+  const w = D.wersja; if (!w) return;
+  const commit = !w.commit ? esc(N('wersja_commit_nieznany'))
+    : w.adres ? `<a href="${esc(w.adres)}" target="_blank" rel="noopener">${esc(w.commit)}</a>` : esc(w.commit);
+  const czesci = [esc(N('wersja_pulsator', { numer: w.numer })), commit];
+  if (w.data) czesci.push(esc(N('wersja_z', { kiedy: dataGodz(w.data) })));
+  if (w.start_panelu) czesci.push(esc(N('wersja_panel_od', { kiedy: odKiedy(w.start_panelu) })));
+  $('pasek-wersji').innerHTML = czesci.join(' · ');
+}
+function rysuj() { rysujNaglowek(); rysujPasekWersji(); rysujKafle(); rysujDobe(); rysujGrupy(); rysujBok(); }
 
 async function pobierzStan() {
   const odp = await fetch('/api/stan', { cache: 'no-store' });

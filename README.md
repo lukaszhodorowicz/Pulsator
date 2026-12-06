@@ -32,6 +32,8 @@ Zamiast uv możesz użyć pipx: `pipx upgrade pulsator && pulsator zainstaluj`.
 
 Ponowna instalacja uruchamia panel od nowa na nowej wersji, zostawia hasło i historię, a panel po starcie sam naprawia wpisy crontaba założone przez starsze wersje.
 
+Po aktualizacji commit w pasku na dole panelu (i na stronie logowania) ma się zmienić na nowy; tę samą wersję wypisuje `pulsator --version`.
+
 ## Odinstalowanie
 
 ```sh

@@ -11,11 +11,18 @@ from starlette.testclient import TestClient
 from pulsator.baza import Baza
 from pulsator.dostep import Dostep, skrot_hasla
 from pulsator.system import SystemowePolecenia
+from pulsator.wersja import Wersja
 from pulsator.zegar import StalyZegar
 
 TERAZ = datetime(2026, 12, 6, 11, 0, tzinfo=UTC)
 HASLO = "dobre-haslo-123"
 KLUCZ = bytes(range(32))
+TESTOWA_WERSJA = Wersja(
+    numer="0.1.0",
+    commit="936404c",
+    data="2026-12-06T18:32:40+00:00",
+    adres="https://github.com/lukaszhodorowicz/Pulsator/commit/936404c0123456789",
+)
 
 
 @cache
@@ -36,6 +43,9 @@ def bez_prawdziwych_polecen(
 
     Wyjątek: testy samej warstwy systemu, które podstawiają subprocess.Popen.
     """
+    # Panel i `pulsator --version` dostają stałą wersję zamiast pytać prawdziwego gita.
+    for modul in ("pulsator.panel", "pulsator.cli"):
+        monkeypatch.setattr(f"{modul}.ustal_wersje", lambda *_a, **_k: TESTOWA_WERSJA)
     if request.module.__name__ == "tests.test_system":
         return
 

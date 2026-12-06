@@ -21,6 +21,7 @@ from pulsator.harmonogram import Harmonogram, domyslny_harmonogram, sciezka_puls
 from pulsator.nakladka import limit_s, uruchom_automat
 from pulsator.panel import utworz_aplikacje
 from pulsator.system import Polecenia, SystemowePolecenia
+from pulsator.wersja import opis_wersji, ustal_wersje
 from pulsator.zegar import SystemowyZegar
 
 uruchom_serwer = uvicorn.run
@@ -48,10 +49,28 @@ def harmonogram_systemu(polecenia: Polecenia) -> Harmonogram:
     )
 
 
+class PokazWersje(argparse.Action):
+    """--version: wersję ustala dopiero po podaniu opcji, żeby inne polecenia nie wołały gita."""
+
+    def __init__(self, option_strings: list[str], dest: str, **_: object) -> None:
+        super().__init__(
+            option_strings,
+            dest,
+            nargs=0,
+            default=argparse.SUPPRESS,
+            help="wypisuje wersję Pulsatora (numer, commit, data commita) i kończy",
+        )
+
+    def __call__(self, parser: argparse.ArgumentParser, *_: object) -> None:
+        print(opis_wersji(ustal_wersje(polecenia_systemu())))
+        parser.exit()
+
+
 def parser_polecen() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="pulsator", description="Monitor automatów w tle i automaty ze skilli Claude Code."
     )
+    parser.add_argument("--version", action=PokazWersje)
     pod = parser.add_subparsers(dest="polecenie", required=True)
     panel = pod.add_parser("panel", help="uruchamia serwer panelu")
     panel.add_argument(

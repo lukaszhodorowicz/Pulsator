@@ -34,6 +34,7 @@ from pulsator.sledzenie import (
 from pulsator.sterowanie import BladSterowania, Sterownik, domyslne_sterowniki
 from pulsator.system import Polecenia, SystemowePolecenia
 from pulsator.szczegoly import szczegoly_automatu
+from pulsator.wersja import ustal_wersje
 from pulsator.widok import stan_panelu
 from pulsator.zbieracz import Zrodla, petla_zbieracza
 from pulsator.zegar import SystemowyZegar, Zegar
@@ -97,12 +98,15 @@ def utworz_aplikacje(
     """Panel za bramką logowania; bez podanego dostępu hasło z pliku ustawień (brak = BrakHasla).
 
     `program` to ścieżka `pulsator` do wierszy crona (domyślnie obok bieżącego Pythona).
+    Wersję (pasek na dole panelu i okna logowania) panel ustala raz, przy starcie.
     """
     zegar_panelu = zegar or SystemowyZegar()
     dostep_panelu = dostep or Dostep.z_pliku(zegar_panelu)
     baza_panelu = baza or Baza()
     polecenia_panelu = polecenia or SystemowePolecenia()
     program_panelu = program or sciezka_pulsatora()
+    wersja = ustal_wersje(polecenia_panelu)
+    pole_wersji = wersja.do_slownika(zegar_panelu.teraz())
     zrodla_panelu = zrodla or domyslne_zrodla(zegar_panelu, polecenia_panelu)
     harmonogram_panelu: Harmonogram = (
         harmonogram
@@ -143,7 +147,8 @@ def utworz_aplikacje(
         return HTMLResponse(strona_z_napisami())
 
     async def stan(_: Request) -> Response:
-        return JSONResponse(stan_panelu(baza_panelu, zegar_panelu.teraz()))
+        dane = stan_panelu(baza_panelu, zegar_panelu.teraz())
+        return JSONResponse({**dane, "wersja": pole_wersji})
 
     async def automat(zapytanie: Request) -> Response:
         dane = szczegoly_automatu(baza_panelu, zapytanie.path_params["id"], zegar_panelu.teraz())
@@ -266,7 +271,7 @@ def utworz_aplikacje(
         return _blad("nie_zaimplementowane", 501)
 
     trasy = (
-        trasy_logowania(dostep_panelu)
+        trasy_logowania(dostep_panelu, wersja)
         + [
             Route("/", strona),
             Route("/api/stan", stan),
