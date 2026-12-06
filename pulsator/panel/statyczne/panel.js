@@ -160,6 +160,7 @@ function rysujBok() {
 function rysujNaglowek() {
   $('nazwa-maszyny').textContent = D.maszyna;
   $('system-maszyny').textContent = '· ' + D.system + ' · ' + liczbaAutomatow(automaty().length);
+  $('strefa-maszyny').textContent = '· ' + napisStrefy(D.strefa);
 }
 function rysuj() { rysujNaglowek(); rysujKafle(); rysujDobe(); rysujGrupy(); rysujBok(); }
 

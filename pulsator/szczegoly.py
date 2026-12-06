@@ -3,6 +3,7 @@
 from datetime import datetime
 from typing import Any
 
+from pulsator import strefa
 from pulsator.baza import Baza
 from pulsator.model import Automat, Przebieg
 from pulsator.widok import _automat as dane_wiersza
@@ -67,6 +68,7 @@ def szczegoly_automatu(baza: Baza, automat_id: str, teraz: datetime) -> dict[str
         "schowany": a.schowany,
         "stan": wiersz["stan"],
         "nastepny": wiersz["nastepny"],
+        "strefa": strefa.strefa_komputera(teraz),
         "liczby7": _liczby7(wiersz),
         "przebiegi": [_przebieg(p) for p in przebiegi],
         "koniec_wydruku": ostatni.koniec_wydruku if ostatni else None,

@@ -8,6 +8,7 @@
   const NOWA_GRUPA = '__nowa__';
 
   let skille = [];
+  let strefa = null;
   let wybranySkill = '';
   let tryb = 'dzien';
   let dniWybrane = new Set(['pn', 'wt', 'sr', 'cz', 'pt']);
@@ -120,6 +121,7 @@
             <button type="button" data-tryb="dni" aria-pressed="false">${esc(N.nowy_tryb_dni)}</button>
           </div>
           <div class="pola" id="pola-kiedy"></div>
+          <div class="cichy" id="strefa-pory">${esc(napisStrefy(strefa))}</div>
         </div>
         <div class="krok">
           <b>${esc(N.nowy_krok_grupa)}</b>
@@ -157,6 +159,7 @@
     const daneStanu = odpStan.ok ? await odpStan.json() : { grupy: [] };
     skille = Array.isArray(daneSkilli.skille) ? daneSkilli.skille : [];
     const grupy = Array.isArray(daneStanu.grupy) ? daneStanu.grupy : [];
+    strefa = daneStanu.strefa ?? null;
     rysujOkno(grupy);
     tlo().classList.add('otwarte');
   }

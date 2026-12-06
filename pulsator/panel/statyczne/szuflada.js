@@ -10,8 +10,13 @@
   const KLASY = { dziala: 'ok', udany: 'ok', chodzi: 'ok', padlo: 'blad', blad: 'blad', zablokowany: 'blad', stoi: 'blad', spozniony: 'spozniony', bez_wyniku: 'bez_wyniku', ruszyl: 'bez_wyniku', czeka: 'czeka' };
   const KOLORY = { ok: 'var(--ok)', blad: 'var(--blad)' };
   const POZIOMY = ['auto', 'dontAsk', 'acceptEdits', 'bypassPermissions'];
-  const fGodz = new Intl.DateTimeFormat('pl-PL', { hour: '2-digit', minute: '2-digit' });
-  const fData = new Intl.DateTimeFormat('pl-PL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+  // Godziny w strefie komputera z odpowiedzi /api/automat (formatWStrefie z narzedzia.js).
+  let fGodz, fData;
+  function ustawStrefe(strefa) {
+    fGodz = formatWStrefie('pl-PL', { hour: '2-digit', minute: '2-digit' }, strefa);
+    fData = formatWStrefie('pl-PL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }, strefa);
+  }
+  ustawStrefe(null);
 
   const el = () => document.getElementById('szuflada');
   const wstaw = (wzor, wartosci) => String(wzor ?? '').replace(/\{(\w+)\}/g, (_, k) => wartosci[k] ?? '');
@@ -88,6 +93,7 @@
   }
 
   function rysuj(a) {
+    ustawStrefe(a.strefa);
     const l = a.liczby7, t = a.techniczne;
     const kody = [t.polecenie, t.wzor && wstaw(N.szuflada_wzor_crona, { wzor: t.wzor }), t.opis_systemu].filter(Boolean);
     el().innerHTML = `

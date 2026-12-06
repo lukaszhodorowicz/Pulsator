@@ -34,6 +34,8 @@
   "powod_przekroczony_czas": "przekroczony czas",
   "powod_pominiety": "pominięty, poprzedni trwa",
   "powod_brak_automatu": "nie ma automatu {id}",
+  "czas_komputera": "czas komputera: {strefa}",
+  "u_ciebie_teraz": "u Ciebie teraz {godzina}",
   "maszyna_tip": "Ta maszyna. Kolejne maszyny dojdą do tego samego panelu później.",
   "szukaj": "Szukaj automatu",
   "stan_automatow": "Stan automatów",

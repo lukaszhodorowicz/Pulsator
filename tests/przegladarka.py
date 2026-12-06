@@ -61,8 +61,14 @@ def otworz(przegladarka: Any, baza: Baza) -> Iterator[Otworz]:
     )
     strony: list[Any] = []
 
-    def _otworz(stan: dict[str, Any] | None = None, zegar: bool = False) -> Strona:
-        strona = przegladarka.new_page(viewport={"width": 1400, "height": 1000})
+    def _otworz(
+        stan: dict[str, Any] | None = None,
+        zegar: bool = False,
+        strefa_przegladarki: str | None = None,
+    ) -> Strona:
+        strona = przegladarka.new_page(
+            viewport={"width": 1400, "height": 1000}, timezone_id=strefa_przegladarki
+        )
         strona.licznik_stanu = 0
 
         def obsluz(route: Any) -> None:
@@ -149,6 +155,7 @@ def automat(ident: str, grupa: str, stan: str, **pola: Any) -> dict[str, Any]:
 def udawany_stan(*automaty: dict[str, Any]) -> dict[str, Any]:
     return {
         "teraz": TERAZ.isoformat(),
+        "strefa": "Etc/UTC",
         "maszyna": "laptop",
         "system": "Linux",
         "automaty": list(automaty),

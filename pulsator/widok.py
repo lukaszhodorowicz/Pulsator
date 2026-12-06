@@ -4,6 +4,7 @@ import platform
 from datetime import datetime, timedelta
 from typing import Any
 
+from pulsator import strefa
 from pulsator.baza import Baza
 from pulsator.grupy import uporzadkuj_grupy
 from pulsator.model import Automat, Przebieg, Stan, StanUslugi
@@ -150,6 +151,7 @@ def stan_panelu(baza: Baza, teraz: datetime) -> dict[str, Any]:
     grupy = uporzadkuj_grupy([*(a.grupa for a in widoczne), *baza.grupy()])
     return {
         "teraz": teraz.isoformat(),
+        "strefa": strefa.strefa_komputera(teraz),
         "maszyna": platform.node(),
         "system": platform.system(),
         "automaty": [_automat(baza, a, teraz) for a in widoczne],

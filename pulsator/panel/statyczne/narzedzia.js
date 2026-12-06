@@ -33,15 +33,28 @@ function ustawStan(stan) {
   D = stan;
   START = Date.now();
   TERAZ0 = new Date(D.teraz).getTime();
+  ustawStrefe(D.strefa);
 }
 const teraz = () => TERAZ0 + (Date.now() - START);
 const kubel = () => D.kubel_min * 60000;
 
-const fGodz = new Intl.DateTimeFormat('pl-PL', { hour: '2-digit', minute: '2-digit' });
-const fDzienD = new Intl.DateTimeFormat('pl-PL', { day: 'numeric', month: 'numeric' });
-const fDataKlucz = new Intl.DateTimeFormat('sv-SE');
+/* Formater dat w strefie komputera (pory crona liczą się w niej), nigdy w strefie przeglądarki;
+   nieznana przeglądarce nazwa strefy zostawia jej własną. */
+function formatWStrefie(jezyk, opcje, strefa) {
+  try { return new Intl.DateTimeFormat(jezyk, { ...opcje, timeZone: strefa || undefined }); } catch { return new Intl.DateTimeFormat(jezyk, opcje); }
+}
+const OPCJE_GODZ = { hour: '2-digit', minute: '2-digit' };
+let fGodz, fDzienD, fDataKlucz;
+function ustawStrefe(strefa) {
+  fGodz = formatWStrefie('pl-PL', OPCJE_GODZ, strefa);
+  fDzienD = formatWStrefie('pl-PL', { day: 'numeric', month: 'numeric' }, strefa);
+  fDataKlucz = formatWStrefie('sv-SE', { year: 'numeric', month: '2-digit', day: '2-digit' }, strefa);
+}
+ustawStrefe(null);
 const godz = ms => fGodz.format(new Date(ms));
-const dzien = ms => N('dzien_krotki_' + new Date(ms).getDay()) + ' ' + fDzienD.format(new Date(ms));
+/* Dzień tygodnia (0 = niedziela) liczony z daty w strefie komputera. */
+const dzienTygodnia = ms => new Date(dzienKlucz(ms) + 'T00:00:00Z').getUTCDay();
+const dzien = ms => N('dzien_krotki_' + dzienTygodnia(ms)) + ' ' + fDzienD.format(new Date(ms));
 const dzienKlucz = ms => fDataKlucz.format(new Date(ms));
 const dzienGodz = ms => dzien(ms) + ' ' + godz(ms);
 
@@ -69,6 +82,16 @@ function odKiedy(t) {
   if (dzienKlucz(ms) === dzienKlucz(teraz())) return godz(ms);
   if (dzienKlucz(ms) === dzienKlucz(teraz() - 864e5)) return N('wczoraj_o', { godzina: godz(ms) });
   return dzienGodz(ms);
+}
+/* „czas komputera: <strefa>”, a gdy przeglądarka żyje w innej strefie, także „u Ciebie teraz HH:MM”. */
+function napisStrefy(strefa) {
+  const teraz = Date.now(), pelny = { ...OPCJE_GODZ, year: 'numeric', month: '2-digit', day: '2-digit' };
+  let tekst = N('czas_komputera', { strefa: strefa || '?' });
+  const tu = formatWStrefie('sv-SE', pelny, null).format(teraz);
+  if (strefa && formatWStrefie('sv-SE', pelny, strefa).format(teraz) !== tu) {
+    tekst += ' · ' + N('u_ciebie_teraz', { godzina: formatWStrefie('pl-PL', OPCJE_GODZ, null).format(teraz) });
+  }
+  return tekst;
 }
 function liczba(x) { return String(x).replace('.', ','); }
 function czasTrwania(s) {
