@@ -4,46 +4,18 @@ import os
 import sqlite3
 from dataclasses import astuple, fields
 from datetime import UTC, datetime
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 from pulsator.model import Automat, Przebieg, StanUslugi
-
-SCHEMAT = """
-CREATE TABLE IF NOT EXISTS maszyna (nazwa TEXT PRIMARY KEY, system TEXT NOT NULL DEFAULT '');
-CREATE TABLE IF NOT EXISTS grupa (nazwa TEXT PRIMARY KEY, kolejnosc INTEGER NOT NULL DEFAULT 0);
-CREATE TABLE IF NOT EXISTS automat (
-    id TEXT PRIMARY KEY, maszyna TEXT NOT NULL, zrodlo TEXT NOT NULL, nazwa TEXT NOT NULL,
-    polecenie TEXT NOT NULL, harmonogram_slowami TEXT NOT NULL DEFAULT '',
-    rodzaj TEXT NOT NULL DEFAULT 'porowy', grupa TEXT NOT NULL DEFAULT 'Inne',
-    grupa_uzytkownika INTEGER NOT NULL DEFAULT 0,
-    schowany INTEGER NOT NULL DEFAULT 0, wstrzymany INTEGER NOT NULL DEFAULT 0,
-    sledzony INTEGER NOT NULL DEFAULT 0, poziom_zgody TEXT NOT NULL DEFAULT 'auto',
-    skill TEXT, co_ma_zrobic TEXT
-);
-CREATE TABLE IF NOT EXISTS przebieg (
-    id INTEGER PRIMARY KEY AUTOINCREMENT, automat_id TEXT NOT NULL REFERENCES automat(id),
-    start TEXT NOT NULL, wynik TEXT NOT NULL, koniec TEXT, kod INTEGER, czas_s REAL,
-    powod TEXT, koniec_wydruku TEXT
-);
-CREATE INDEX IF NOT EXISTS przebieg_automat_start ON przebieg(automat_id, start);
-CREATE TABLE IF NOT EXISTS termin (
-    automat_id TEXT NOT NULL, chwila TEXT NOT NULL, PRIMARY KEY (automat_id, chwila)
-);
-CREATE TABLE IF NOT EXISTS stan_uslugi (
-    automat_id TEXT PRIMARY KEY, stan TEXT NOT NULL, od TEXT, restarty INTEGER NOT NULL DEFAULT 0
-);
-CREATE TABLE IF NOT EXISTS ustawienia (klucz TEXT PRIMARY KEY, wartosc TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS sledzenie_cron (
-    automat_id TEXT PRIMARY KEY, oryginalny_wiersz TEXT NOT NULL
-);
-"""
+from pulsator.schemat import NOWA_GRUPA, SCHEMAT, WSTAW, ZAKONCZ, ZNANE_STARTY
 
 POLA_AUTOMATU = [p.name for p in fields(Automat)]
 LOGICZNE = {"schowany", "wstrzymany", "sledzony", "grupa_uzytkownika"}
-POLA_PRZEBIEGU = "koniec, kod, czas_s, powod, koniec_wydruku"
 
 
+@lru_cache(maxsize=1 << 16)
 def _iso(chwila: datetime) -> str:
     """Chwila w UTC, żeby porównania tekstów w SQLite szły zgodnie z czasem."""
     return chwila.astimezone(UTC).isoformat() if chwila.tzinfo else chwila.isoformat()
@@ -67,6 +39,8 @@ class Baza:
         self.sciezka.parent.mkdir(parents=True, exist_ok=True)
         self.polaczenie = sqlite3.connect(self.sciezka, check_same_thread=False)
         self.polaczenie.row_factory = sqlite3.Row
+        # Pierwszy obieg dopisuje setki tysięcy startów w jednej transakcji: większa pamięć stron.
+        self.polaczenie.execute("PRAGMA cache_size = -65536")
         self.polaczenie.executescript(SCHEMAT)
         self._uzupelnij_kolumny()
 
@@ -103,11 +77,7 @@ class Baza:
 
     def dodaj_grupe(self, nazwa: str) -> None:
         with self.polaczenie:
-            self.polaczenie.execute(
-                "INSERT OR IGNORE INTO grupa (nazwa, kolejnosc) "
-                "VALUES (?, (SELECT COALESCE(MAX(kolejnosc), 0) + 1 FROM grupa))",
-                (nazwa,),
-            )
+            self.polaczenie.execute(NOWA_GRUPA, (nazwa,))
 
     def grupy(self) -> list[str]:
         wiersze = self.polaczenie.execute("SELECT nazwa FROM grupa ORDER BY kolejnosc, nazwa")
@@ -117,11 +87,7 @@ class Baza:
         if self.automat(automat_id) is None:
             return None
         with self.polaczenie:
-            self.polaczenie.execute(
-                "INSERT OR IGNORE INTO grupa (nazwa, kolejnosc) "
-                "VALUES (?, (SELECT COALESCE(MAX(kolejnosc), 0) + 1 FROM grupa))",
-                (grupa,),
-            )
+            self.polaczenie.execute(NOWA_GRUPA, (grupa,))
             self.polaczenie.execute(
                 "UPDATE automat SET grupa = ?, grupa_uzytkownika = 1 WHERE id = ?",
                 (grupa, automat_id),
@@ -152,11 +118,8 @@ class Baza:
             return self._wstaw_przebieg(przebieg)
 
     def _wstaw_przebieg(self, przebieg: Przebieg) -> int:
-        kursor = self.polaczenie.execute(
-            f"INSERT INTO przebieg (automat_id, start, wynik, {POLA_PRZEBIEGU})"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (przebieg.automat_id, _iso(przebieg.start), *_wartosci_przebiegu(przebieg)),
-        )
+        wartosci = (przebieg.automat_id, _iso(przebieg.start), *_wartosci_przebiegu(przebieg))
+        kursor = self.polaczenie.execute(WSTAW, wartosci)
         return int(kursor.lastrowid or 0)
 
     def zacznij_przebieg(self, przebieg: Przebieg, trwa_od: datetime) -> int | None:
@@ -183,25 +146,28 @@ class Baza:
     def zakoncz_przebieg(self, numer: int, przebieg: Przebieg) -> None:
         """Uzupełnia zapisany przebieg o wynik, koniec, kod, czas, powód i koniec wydruku."""
         with self.polaczenie:
-            self.polaczenie.execute(
-                "UPDATE przebieg SET wynik = ?, koniec = ?, kod = ?, czas_s = ?, powod = ?,"
-                " koniec_wydruku = ? WHERE id = ?",
-                (*_wartosci_przebiegu(przebieg), numer),
-            )
+            self.polaczenie.execute(ZAKONCZ, (*_wartosci_przebiegu(przebieg), numer))
 
     def zapisz_przebieg(self, przebieg: Przebieg) -> bool:
         """Dopisuje przebieg albo poprawia ten z tym samym startem; True = nowy przebieg."""
-        klucz = (przebieg.automat_id, _iso(przebieg.start))
-        w = self.polaczenie.execute(
-            f"SELECT id, wynik, {POLA_PRZEBIEGU} FROM przebieg WHERE automat_id = ? AND start = ?",
-            klucz,
-        ).fetchone()
-        if w is None:
-            self.dodaj_przebieg(przebieg)
-            return True
-        if tuple(w)[1:] != _wartosci_przebiegu(przebieg):
-            self.zakoncz_przebieg(w["id"], przebieg)
-        return False
+        return self.dopisz_przebiegi([przebieg]) == 1
+
+    def dopisz_przebiegi(self, przebiegi: list[Przebieg]) -> int:
+        """Jak `zapisz_przebieg` dla wielu naraz, w jednej transakcji; zwraca liczbę nowych."""
+        c, nowe = self.polaczenie, dict[tuple[str, str], Przebieg]()
+        with c:
+            for a_id in dict.fromkeys(p.automat_id for p in przebiegi):
+                od = _iso(min(p.start for p in przebiegi if p.automat_id == a_id))
+                wiersze = c.execute(ZNANE_STARTY, (a_id, od))
+                znane = {w["start"]: (w["id"], tuple(w)[2:]) for w in wiersze}
+                for p in (p for p in przebiegi if p.automat_id == a_id):
+                    w = znane.get(klucz := _iso(p.start))
+                    if w is None:
+                        nowe.setdefault((a_id, klucz), p)
+                    elif w[1] != _wartosci_przebiegu(p):
+                        c.execute(ZAKONCZ, (*_wartosci_przebiegu(p), w[0]))
+            c.executemany(WSTAW, [(*k, *_wartosci_przebiegu(p)) for k, p in nowe.items()])
+        return len(nowe)
 
     def ostatni_start(self, automat_id: str) -> datetime | None:
         w = self.polaczenie.execute(
@@ -291,6 +257,10 @@ class Baza:
             "SELECT wartosc FROM ustawienia WHERE klucz = ?", (klucz,)
         ).fetchone()
         return w["wartosc"] if w else domyslnie
+
+    def ustaw(self, klucz: str, wartosc: str) -> None:
+        with self.polaczenie:
+            self.polaczenie.execute("REPLACE INTO ustawienia VALUES (?, ?)", (klucz, wartosc))
 
     def ostatnie_przebiegi(self, automat_id: str, ile: int) -> list[Przebieg]:
         """Najnowsze przebiegi automatu, od najnowszego."""

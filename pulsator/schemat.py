@@ -1,0 +1,44 @@
+"""Schemat bazy SQLite Pulsatora i zapytania, których Baza używa w kilku miejscach."""
+
+SCHEMAT = """
+CREATE TABLE IF NOT EXISTS maszyna (nazwa TEXT PRIMARY KEY, system TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS grupa (nazwa TEXT PRIMARY KEY, kolejnosc INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS automat (
+    id TEXT PRIMARY KEY, maszyna TEXT NOT NULL, zrodlo TEXT NOT NULL, nazwa TEXT NOT NULL,
+    polecenie TEXT NOT NULL, harmonogram_slowami TEXT NOT NULL DEFAULT '',
+    rodzaj TEXT NOT NULL DEFAULT 'porowy', grupa TEXT NOT NULL DEFAULT 'Inne',
+    grupa_uzytkownika INTEGER NOT NULL DEFAULT 0,
+    schowany INTEGER NOT NULL DEFAULT 0, wstrzymany INTEGER NOT NULL DEFAULT 0,
+    sledzony INTEGER NOT NULL DEFAULT 0, poziom_zgody TEXT NOT NULL DEFAULT 'auto',
+    skill TEXT, co_ma_zrobic TEXT
+);
+CREATE TABLE IF NOT EXISTS przebieg (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, automat_id TEXT NOT NULL REFERENCES automat(id),
+    start TEXT NOT NULL, wynik TEXT NOT NULL, koniec TEXT, kod INTEGER, czas_s REAL,
+    powod TEXT, koniec_wydruku TEXT
+);
+CREATE INDEX IF NOT EXISTS przebieg_automat_start ON przebieg(automat_id, start);
+CREATE TABLE IF NOT EXISTS termin (
+    automat_id TEXT NOT NULL, chwila TEXT NOT NULL, PRIMARY KEY (automat_id, chwila)
+);
+CREATE TABLE IF NOT EXISTS stan_uslugi (
+    automat_id TEXT PRIMARY KEY, stan TEXT NOT NULL, od TEXT, restarty INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS ustawienia (klucz TEXT PRIMARY KEY, wartosc TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS sledzenie_cron (
+    automat_id TEXT PRIMARY KEY, oryginalny_wiersz TEXT NOT NULL
+);
+"""
+
+POLA_PRZEBIEGU = "koniec, kod, czas_s, powod, koniec_wydruku"
+NOWA_GRUPA = (
+    "INSERT OR IGNORE INTO grupa (nazwa, kolejnosc)"
+    " VALUES (?, (SELECT COALESCE(MAX(kolejnosc), 0) + 1 FROM grupa))"
+)
+ZNANE_STARTY = f"SELECT id, start, wynik, {POLA_PRZEBIEGU} FROM przebieg WHERE automat_id = ?"
+ZNANE_STARTY += " AND start >= ?"
+WSTAW = f"INSERT INTO przebieg (automat_id, start, wynik, {POLA_PRZEBIEGU}) VALUES ({'?, ' * 7}?)"
+ZAKONCZ = (
+    "UPDATE przebieg SET wynik = ?, koniec = ?, kod = ?, czas_s = ?, powod = ?,"
+    " koniec_wydruku = ? WHERE id = ?"
+)

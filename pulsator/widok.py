@@ -7,7 +7,7 @@ from typing import Any
 from pulsator.baza import Baza
 from pulsator.grupy import uporzadkuj_grupy
 from pulsator.model import Automat, Przebieg, Stan, StanUslugi
-from pulsator.zbieracz import HISTORIA
+from pulsator.zbieracz import HISTORIA, ostatni_odczyt
 
 KUBEL_MIN = 15
 WSTECZ = 96
@@ -78,6 +78,17 @@ def _usluga(u: StanUslugi | None) -> dict[str, Any] | None:
     return {"od": u.od.isoformat() if u.od else None, "restarty": u.restarty}
 
 
+def _chwila_danych(baza: Baza, a: Automat, teraz: datetime) -> datetime:
+    """Chwila, na którą baza zna starty automatu: ostatni odczyt jego źródła (S18).
+
+    Między obiegami zbieracza starty są w dzienniku, ale jeszcze nie w bazie; spóźnienie liczone
+    od bieżącej chwili pokazywałoby wtedy jako spóźnione automaty, które ruszyły. Automaty bez
+    odczytu źródła (np. własne Pulsatora, których przebiegi zapisuje nakładka) liczę od teraz.
+    """
+    odczyt = ostatni_odczyt(baza, a.zrodlo)
+    return min(odczyt, teraz) if odczyt else teraz
+
+
 def _automat(baza: Baza, a: Automat, teraz: datetime) -> dict[str, Any]:
     wszystkie = baza.przebiegi(a.id, teraz - HISTORIA)
     tydzien = [p for p in wszystkie if p.start >= teraz - TYDZIEN]
@@ -90,7 +101,7 @@ def _automat(baza: Baza, a: Automat, teraz: datetime) -> dict[str, Any]:
         stan = stan_ciagly(usluga)
     else:
         minione = [t for t in terminy if t < teraz]
-        stan = stan_porowy(wszystkie, minione, teraz, a.wstrzymany)
+        stan = stan_porowy(wszystkie, minione, _chwila_danych(baza, a, teraz), a.wstrzymany)
     return {
         "id": a.id,
         "nazwa": a.nazwa,

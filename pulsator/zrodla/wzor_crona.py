@@ -150,12 +150,18 @@ class WzorCrona:
 
     def _terminy(self, od: datetime, krok: int) -> Iterator[datetime]:
         """Terminy wzoru od chwili `od` (włącznie) w przód (krok 1) albo wstecz (krok -1)."""
+        godziny = sorted(self.godziny, reverse=krok < 0)
+        minuty = sorted(self.minuty, reverse=krok < 0)
         for i in range(HORYZONT_DNI):
             d = od.date() + timedelta(days=i * krok)
             if not self.pasuje_dzien(d):
                 continue
-            for g in sorted(self.godziny, reverse=krok < 0):
-                for m in sorted(self.minuty, reverse=krok < 0):
+            for g in godziny:
+                if i == 0 and (g - od.hour) * krok < 0:
+                    continue  # godziny pierwszego dnia przed `od` pomijam bez liczenia minut
+                for m in minuty:
+                    if i == 0 and g == od.hour and (m - od.minute) * krok < 0:
+                        continue
                     t = datetime.combine(d, time(g, m))
                     if (t - od) * krok >= timedelta(0):
                         yield t

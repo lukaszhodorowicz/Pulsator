@@ -5,17 +5,20 @@ import hashlib
 import platform
 import re
 import shlex
+from bisect import bisect_left
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta, tzinfo
 
 from pulsator.model import Automat, Przebieg
 from pulsator.system import Polecenia
 from pulsator.zegar import Zegar
-from pulsator.zrodla.dziennik_crona import DziennikCrona, OdczytDziennika
+from pulsator.zrodla.dziennik_crona import DziennikCrona, OdczytDziennika, PamiecDziennika
 from pulsator.zrodla.wzor_crona import BladWzoru, WzorCrona
 
 OKNO_DZIENNIKA = timedelta(days=7)
 SPOZNIENIE = timedelta(minutes=2)
+ZAPAS = timedelta(minutes=5)  # kolejny odczyt zachodzi na poprzedni: późno dopisane wiersze
 ZMIENNA = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*\s*=")
 WZOR_MAKRO = re.compile(r"^(\s*)(@\S+)(\s+)(.*)$")
 WZOR_PIEC = re.compile(r"^(\s*)(\S+\s+\S+\s+\S+\s+\S+\s+\S+)(\s+)(.*)$")
@@ -143,7 +146,9 @@ class ZrodloCron:
         strefa: tzinfo | None = None,
         maszyna: str | None = None,
         uzytkownik: str | None = None,
+        pamiec: PamiecDziennika | None = None,
     ) -> None:
+        """`pamiec` wspólna dla kolejnych obiegów sprawia, że czytają dziennik od ostatniego."""
         self.polecenia = polecenia
         self.zegar = zegar
         self.strefa = strefa
@@ -151,6 +156,8 @@ class ZrodloCron:
         self.uzytkownik = uzytkownik or getpass.getuser()
         self._wpisy: list[_Wpis] | None = None
         self._odczyt: tuple[datetime, OdczytDziennika] | None = None
+        self._starty_polecen: dict[str, list[datetime]] = {}
+        self.pamiec = pamiec or PamiecDziennika()
         self._dziennik = DziennikCrona(polecenia, zegar, strefa, self.uzytkownik)
 
     def dostepne(self) -> bool:
@@ -206,12 +213,11 @@ class ZrodloCron:
             w for w in self._lista_wpisow() if not w.nakladka and w.automat.polecenie == polecenie
         ]
         wzor = wpis.wzor if wpis and len(blizniacze) > 1 else None
+        starty = self._starty_polecenia(od, polecenie)
         return [
             Przebieg(automat_id=automat.id, start=start, wynik="ruszyl")
-            for start, cmd in self._starty_od(od).starty
-            if start >= od
-            and _bez_komentarza(cmd) == polecenie
-            and (wzor is None or wzor.pasuje(start, self.strefa))
+            for start in starty[bisect_left(starty, od) :]
+            if wzor is None or wzor.pasuje(start, self.strefa)
         ]
 
     def nastepny(self, automat: Automat) -> datetime | None:
@@ -248,8 +254,40 @@ class ZrodloCron:
         return not self.przebiegi(automat, pora)
 
     def _starty_od(self, od: datetime) -> OdczytDziennika:
-        """Odczyt dziennika od `od` (najmniej 7 dni wstecz); jeden odczyt służy późniejszym `od`."""
+        """Odczyt dziennika od `od` (najmniej 7 dni wstecz), jeden na obieg dla wszystkich wpisów.
+
+        Gdy wspólna pamięć sięga `od`, czytam tylko wiersze od jej ostatniego odczytu (z zapasem).
+        """
         if self._odczyt is None or self._odczyt[0] > od:
-            od = min(od, self.zegar.teraz() - OKNO_DZIENNIKA)
-            self._odczyt = (od, self._dziennik.odczyt(od))
+            teraz, p = self.zegar.teraz(), self.pamiec
+            if p.obejmuje_od(od) and p.do is not None:
+                granica = p.do - ZAPAS
+                p.dobierz(self._dziennik.odczyt(granica), granica, teraz)
+            else:
+                od = min(od, teraz - OKNO_DZIENNIKA)
+                p.zastap(self._dziennik.odczyt(od), od, teraz)
+            self._odczyt = (p.od or od, p.odczyt)
+            self._starty_polecen = {}
+            czyste: dict[str, str] = {}
+            for start, cmd in p.odczyt.starty:
+                if cmd not in czyste:
+                    czyste[cmd] = _bez_komentarza(cmd)
+                    self._starty_polecen.setdefault(czyste[cmd], [])
+                self._starty_polecen[czyste[cmd]].append(start)
         return self._odczyt[1]
+
+    def chwila_odczytu(self) -> datetime | None:
+        """Chwila ostatniego udanego odczytu dziennika; None, gdy w tym obiegu go nie było."""
+        return self.pamiec.do if self._odczyt is not None else None
+
+    def _starty_polecenia(self, od: datetime, polecenie: str) -> list[datetime]:
+        """Posortowane starty jednego polecenia z odczytu dziennika."""
+        self._starty_od(od)
+        return self._starty_polecen.get(polecenie, [])
+
+
+def cron_na_obiegi(polecenia: Polecenia, zegar: Zegar) -> Callable[[], ZrodloCron]:
+    """Źródło crona na każdy obieg od nowa (świeży crontab) ze wspólną pamięcią dziennika:
+    pierwszy obieg czyta całą historię raz, kolejne tylko wiersze po poprzednim odczycie."""
+    pamiec = PamiecDziennika()
+    return lambda: ZrodloCron(polecenia, zegar, pamiec=pamiec)

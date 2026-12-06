@@ -31,7 +31,7 @@ from pulsator.szczegoly import szczegoly_automatu
 from pulsator.widok import stan_panelu
 from pulsator.zbieracz import Zrodla, petla_zbieracza
 from pulsator.zegar import SystemowyZegar, Zegar
-from pulsator.zrodla.cron import ZrodloCron
+from pulsator.zrodla.cron import cron_na_obiegi
 from pulsator.zrodla.harmonogram_windows import ZrodloHarmonogramWindows
 from pulsator.zrodla.launchd import ZrodloLaunchd
 from pulsator.zrodla.systemd import ZrodloSystemd
@@ -85,17 +85,18 @@ class _LeniwyHarmonogram:
 def domyslne_zrodla(zegar: Zegar, polecenia: Polecenia | None = None) -> Callable[[], Zrodla]:
     """Źródła tego komputera; niedostępne (np. systemd na Macu) zbieracz pomija.
 
-    Cron i systemd trzymają w pamięci jeden odczyt systemu, więc powstają co obieg od nowa.
+    Cron i systemd powstają co obieg od nowa (cron ze wspólną pamięcią dziennika crona).
     Launchd i Harmonogram Windows składają historię z różnicy kolejnych odczytów, więc żyją
     przez cały czas pracy panelu.
     """
     system = polecenia or SystemowePolecenia()
+    cron = cron_na_obiegi(system, zegar)
     launchd = ZrodloLaunchd(polecenia=system, zegar=zegar)
     windows = ZrodloHarmonogramWindows(system, platform.node())
 
     def zrodla() -> Zrodla:
         return {
-            "cron": ZrodloCron(system, zegar),
+            "cron": cron(),
             "systemd": ZrodloSystemd(system, platform.node()),
             "launchd": launchd,
             "harmonogram": windows,

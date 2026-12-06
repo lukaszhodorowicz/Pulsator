@@ -12,7 +12,7 @@ from pulsator.grupy import przypisz_grupe
 from pulsator.model import Automat
 from pulsator.napisy import slownik_grup
 from pulsator.zegar import Zegar
-from pulsator.zrodla import ZrodloAutomatow, ZrodloTerminow, ZrodloUslug
+from pulsator.zrodla import ZrodloAutomatow, ZrodloOdczytu, ZrodloTerminow, ZrodloUslug
 from pulsator.zrodla.cron import czy_sama_nakladka
 
 HISTORIA = timedelta(days=30)
@@ -114,17 +114,31 @@ def _przenies_zrodlo(
     granica = teraz - HISTORIA
     for automat in lista:
         od = max(granica, baza.ostatni_start(automat.id) or granica)
-        for p in zrodlo.przebiegi(automat, od):
-            if p.start >= granica and baza.zapisz_przebieg(p):
-                raport.przebiegi += 1
+        przebiegi = [p for p in zrodlo.przebiegi(automat, od) if p.start >= granica]
+        raport.przebiegi += baza.dopisz_przebiegi(przebiegi)
         terminy = _terminy_zrodla(zrodlo, automat, teraz - TERMINY_WSTECZ, teraz + TERMINY_NAPRZOD)
         baza.zapisz_terminy(automat.id, terminy, teraz)
         if automat.rodzaj == "ciagly" and isinstance(zrodlo, ZrodloUslug):
             baza.zapisz_stan_uslugi(automat.id, zrodlo.stan_uslugi(automat))
 
 
+def klucz_odczytu(zrodlo: str) -> str:
+    """Klucz ustawienia z chwilą ostatniego udanego odczytu źródła (od niej liczę spóźnienia)."""
+    return f"odczyt:{zrodlo}"
+
+
+def ostatni_odczyt(baza: Baza, zrodlo: str) -> datetime | None:
+    """Chwila ostatniego udanego obiegu źródła; None, gdy zbieracz go jeszcze nie przeczytał."""
+    tekst = baza.ustawienie(klucz_odczytu(zrodlo))
+    return datetime.fromisoformat(tekst) if tekst else None
+
+
 def zbierz(baza: Baza, zrodla: Zrodla, teraz: datetime) -> Raport:
     """Jeden obieg: każde dostępne źródło do bazy, potem czyszczenie historii starszej niż 30 dni.
+
+    Po udanym przeniesieniu źródła zapisuję chwilę jego odczytu (źródło z dziennikiem podaje ją
+    samo, inne dostają `teraz`): dane w bazie są aktualne na tę chwilę, więc panel liczy od niej
+    spóźnienia (S18), a nie od bieżącej chwili.
 
     Klucz słownika `zrodla` to wartość pola `zrodlo` automatów, które źródło podaje; po nim
     zbieracz poznaje automaty, które ze źródła zniknęły.
@@ -134,6 +148,9 @@ def zbierz(baza: Baza, zrodla: Zrodla, teraz: datetime) -> Raport:
         try:
             if zrodlo.dostepne():
                 _przenies_zrodlo(baza, nazwa, zrodlo, teraz, raport)
+                odczyt = zrodlo.chwila_odczytu() if isinstance(zrodlo, ZrodloOdczytu) else teraz
+                if odczyt is not None:
+                    baza.ustaw(klucz_odczytu(nazwa), odczyt.isoformat())
         except Exception:
             log.exception("źródło %s zawiodło w tym obiegu", nazwa)
     raport.usuniete_przebiegi = baza.usun_starsze(teraz - HISTORIA)

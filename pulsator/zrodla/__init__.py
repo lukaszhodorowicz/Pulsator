@@ -22,6 +22,13 @@ class ZrodloTerminow(Protocol):
 
 
 @runtime_checkable
+class ZrodloOdczytu(Protocol):
+    """Źródło, które samo wie, na jaką chwilę zna starty (ostatni udany odczyt dziennika)."""
+
+    def chwila_odczytu(self) -> datetime | None: ...
+
+
+@runtime_checkable
 class ZrodloUslug(Protocol):
     """Źródło, które zna stan usług bez pory (chodzi albo stoi)."""
 
