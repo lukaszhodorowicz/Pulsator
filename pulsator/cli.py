@@ -1,10 +1,12 @@
-"""Punkt wejścia pulsator z podpoleceniami panel i uruchom."""
+"""Punkt wejścia pulsator z podpoleceniami panel, uruchom, zainstaluj i odinstaluj."""
 
 import argparse
+import getpass
 import sys
 
 import uvicorn
 
+from pulsator import instalacja
 from pulsator.baza import Baza
 from pulsator.nakladka import limit_s, uruchom_automat
 from pulsator.panel import utworz_aplikacje
@@ -13,6 +15,8 @@ from pulsator.zegar import SystemowyZegar
 
 uruchom_serwer = uvicorn.run
 otworz_baze = Baza
+kontekst_instalacji = instalacja.kontekst_systemu
+pytaj_o_haslo = getpass.getpass
 
 
 def polecenia_systemu() -> Polecenia:
@@ -35,7 +39,31 @@ def parser_polecen() -> argparse.ArgumentParser:
         default=None,
         help="limit czasu przebiegu w minutach (domyślnie z ustawień, inaczej 60)",
     )
+    zainstaluj = pod.add_parser(
+        "zainstaluj", help="zakłada usługę panelu startującą z maszyną; pyta o hasło panelu"
+    )
+    zainstaluj.add_argument("--host", default=instalacja.DOMYSLNY_HOST)
+    zainstaluj.add_argument("--port", type=int, default=instalacja.DOMYSLNY_PORT)
+    pod.add_parser("odinstaluj", help="usuwa usługę panelu i autostart; dane zostają")
     return parser
+
+
+def _instalacja(arg: argparse.Namespace) -> int:
+    baza = otworz_baze()
+    try:
+        if arg.polecenie == "odinstaluj":
+            instalacja.odinstaluj(kontekst_instalacji(), polecenia_systemu(), baza)
+            print("Pulsator odinstalowany; dane i hasło zostały w " + str(baza.sciezka))
+            return 0
+        kontekst = kontekst_instalacji(arg.host, arg.port)
+        gdzie = instalacja.zainstaluj(kontekst, polecenia_systemu(), baza, pytaj_o_haslo)
+    except instalacja.BladInstalacji as e:
+        print(e, file=sys.stderr)
+        return 1
+    finally:
+        baza.zamknij()
+    print(f"Pulsator zainstalowany ({gdzie}). Panel: http://<adres komputera>:{kontekst.port}")
+    return 0
 
 
 def main(argumenty: list[str] | None = None) -> int:
@@ -43,6 +71,8 @@ def main(argumenty: list[str] | None = None) -> int:
     if arg.polecenie == "panel":
         uruchom_serwer(utworz_aplikacje(), host=arg.host, port=arg.port)
         return 0
+    if arg.polecenie in ("zainstaluj", "odinstaluj"):
+        return _instalacja(arg)
     baza = otworz_baze()
     try:
         zwrot = uruchom_automat(

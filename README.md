@@ -1,0 +1,36 @@
+# Pulsator
+
+Pulsator pokazuje w jednym panelu w przeglądarce wszystkie automaty, które chodzą na Twoim komputerze w tle (cron, systemd, launchd, Harmonogram zadań Windows). Pozwala też zakładać nowe automaty ze skilli Claude Code.
+
+## Instalacja
+
+Potrzebujesz [uv](https://docs.astral.sh/uv/getting-started/installation/). Pulsator instaluje się jednym poleceniem, takim samym na Linuksie, Macu i Windowsie:
+
+```sh
+uv tool install git+https://github.com/WLASCICIEL/pulsator && pulsator zainstaluj
+```
+
+W miejsce `WLASCICIEL/pulsator` wpisz adres repozytorium Pulsatora. Zamiast uv możesz użyć pipx: `pipx install git+https://github.com/WLASCICIEL/pulsator && pulsator zainstaluj`.
+
+Przy pierwszej instalacji `pulsator zainstaluj` pyta o hasło panelu; tym hasłem logujesz się do panelu. Potem panel otwiera się z każdego urządzenia w Twojej sieci pod adresem `http://<adres komputera>:8765`. Inny port ustawisz poleceniem `pulsator zainstaluj --port 9000`.
+
+Pulsator startuje razem z komputerem:
+
+- **Linux:** usługa użytkownika systemd `pulsator.service`. Instalacja włącza `loginctl enable-linger`, dzięki czemu panel działa po restarcie, zanim ktokolwiek się zaloguje. Jeśli system odmówi, uruchom `sudo loginctl enable-linger $USER` i powtórz `pulsator zainstaluj`.
+- **Mac:** agent `~/Library/LaunchAgents/pl.pulsator.panel.plist`. Startuje przy starcie sesji i wraca, gdy panel padnie.
+- **Windows:** zadanie `Pulsator` w Harmonogramie zadań, uruchamiane przy starcie systemu bez logowania. Zakłada je tylko wiersz poleceń otwarty jako administrator.
+
+Instalację możesz powtórzyć: zastępuje poprzednią usługę i zostawia hasło.
+
+## Odinstalowanie
+
+```sh
+pulsator odinstaluj
+uv tool uninstall pulsator
+```
+
+`pulsator odinstaluj` zatrzymuje panel i usuwa autostart. Wyłącza też linger, jeśli włączyła go instalacja. Baza z historią przebiegów i hasło zostają w katalogu danych (`~/.local/share/pulsator` albo `%APPDATA%\pulsator`).
+
+## Dla programistów
+
+Sprawdzenie projektu: `sh skrypty/sprawdz.sh`. Zasady pracy: `AGENTS.md`, wymagania: `docs/wymagania.md`.

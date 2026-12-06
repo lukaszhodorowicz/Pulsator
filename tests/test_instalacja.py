@@ -1,0 +1,132 @@
+"""Testy instalacji na udawanym systemie: jednostka systemd, plist, zadanie schtasks (S34, S35)."""
+
+from pathlib import Path
+
+import pytest
+
+from pulsator.baza import Baza
+from pulsator.haslo import KLUCZ_HASLA
+from pulsator.instalacja import BladInstalacji, Kontekst, odinstaluj, zainstaluj
+from pulsator.instalacja.linux import KLUCZ_LINGER, tresc_jednostki
+from pulsator.system import UdawanePolecenia, WynikPolecenia
+
+OK = WynikPolecenia(0, "", "")
+PROGRAM = ["/home/ola/.local/share/uv/tools/pulsator/bin/python", "-m", "pulsator"]
+PANEL = [*PROGRAM, "panel", "--host", "0.0.0.0", "--port", "8765"]
+
+
+def _kontekst(tmp_path: Path, system: str, **inne: object) -> Kontekst:
+    opcje: dict[str, object] = {
+        "system": system,
+        "dom": tmp_path / "dom",
+        "uzytkownik": "ola",
+        "program": PROGRAM,
+        "dane": tmp_path / "dane",
+        "srodowisko": {"PATH": "/home/ola/.local/bin:/usr/bin"},
+        "uid": 501,
+    }
+    opcje.update(inne)
+    return Kontekst(**opcje)  # type: ignore[arg-type]
+
+
+def _bez_pytania(_: str) -> str:
+    raise AssertionError("instalacja nie powinna pytać o hasło")
+
+
+def _udawane(*wyniki: tuple[tuple[str, ...], WynikPolecenia]) -> UdawanePolecenia:
+    return UdawanePolecenia(dict(wyniki))
+
+
+def _z_haslem(baza: Baza) -> Baza:
+    with baza.polaczenie:
+        baza.polaczenie.execute(
+            "INSERT INTO ustawienia (klucz, wartosc) VALUES (?, 'x')", (KLUCZ_HASLA,)
+        )
+    return baza
+
+
+LINUX_OK = (
+    (
+        ("loginctl", "show-user", "ola", "--property=Linger", "--value"),
+        WynikPolecenia(0, "no\n", ""),
+    ),
+    (("loginctl", "enable-linger", "ola"), OK),
+    (("systemctl", "--user", "daemon-reload"), OK),
+    (("systemctl", "--user", "enable", "pulsator.service"), OK),
+    (("systemctl", "--user", "restart", "pulsator.service"), OK),
+)
+
+
+def test_linux_jednostka_uzytkownika_z_panelem_w_sieci(tmp_path: Path, baza: Baza) -> None:
+    """S34, S35: usługa użytkownika z panelem pod adresem komputera, startująca z menedżerem."""
+    kontekst = _kontekst(tmp_path, "Linux")
+    polecenia = _udawane(*LINUX_OK)
+    gdzie = zainstaluj(kontekst, polecenia, _z_haslem(baza), _bez_pytania)
+    plik = tmp_path / "dom" / ".config" / "systemd" / "user" / "pulsator.service"
+    assert gdzie == str(plik)
+    tresc = plik.read_text(encoding="utf-8")
+    assert "ExecStart=" + " ".join(f'"{s}"' for s in PANEL) in tresc
+    assert 'Environment="PATH=/home/ola/.local/bin:/usr/bin"' in tresc
+    assert "Restart=on-failure" in tresc
+    assert "WantedBy=default.target" in tresc
+
+
+def test_linux_linger_przed_usluga_s35(tmp_path: Path, baza: Baza) -> None:
+    """S35: loginctl enable-linger, żeby usługa ruszała po restarcie bez logowania."""
+    polecenia = _udawane(*LINUX_OK)
+    zainstaluj(_kontekst(tmp_path, "Linux"), polecenia, _z_haslem(baza), _bez_pytania)
+    assert polecenia.wywolania[1:] == [
+        ["loginctl", "enable-linger", "ola"],
+        ["systemctl", "--user", "daemon-reload"],
+        ["systemctl", "--user", "enable", "pulsator.service"],
+        ["systemctl", "--user", "restart", "pulsator.service"],
+    ]
+    assert baza.ustawienie(KLUCZ_LINGER) == "1"
+
+
+def test_linux_wlaczonego_lingera_nie_rusza(tmp_path: Path, baza: Baza) -> None:
+    jest = WynikPolecenia(0, "yes\n", "")
+    polecenia = _udawane(*LINUX_OK[2:], (LINUX_OK[0][0], jest))
+    zainstaluj(_kontekst(tmp_path, "Linux"), polecenia, _z_haslem(baza), _bez_pytania)
+    assert ["loginctl", "enable-linger", "ola"] not in polecenia.wywolania
+    assert baza.ustawienie(KLUCZ_LINGER) == ""
+
+
+def test_linux_odmowa_lingera_daje_rade(tmp_path: Path, baza: Baza) -> None:
+    odmowa = WynikPolecenia(1, "", "Access denied")
+    polecenia = _udawane(LINUX_OK[0], (("loginctl", "enable-linger", "ola"), odmowa))
+    with pytest.raises(BladInstalacji, match="sudo loginctl enable-linger ola"):
+        zainstaluj(_kontekst(tmp_path, "Linux"), polecenia, _z_haslem(baza), _bez_pytania)
+
+
+def test_linux_znaki_specjalne_w_jednostce(tmp_path: Path) -> None:
+    kontekst = _kontekst(tmp_path, "Linux", program=['/opt/my "py"/python 100%', "-m", "x"])
+    assert 'ExecStart="/opt/my \\"py\\"/python 100%%"' in tresc_jednostki(kontekst)
+
+
+def test_linux_odinstaluj_cofa_wszystko_poza_danymi(tmp_path: Path, baza: Baza) -> None:
+    """Odinstalowanie zatrzymuje usługę, kasuje jednostkę i linger; baza z hasłem zostaje."""
+    kontekst = _kontekst(tmp_path, "Linux")
+    zainstaluj(kontekst, _udawane(*LINUX_OK), _z_haslem(baza), _bez_pytania)
+    polecenia = _udawane((("loginctl", "disable-linger", "ola"), OK))
+    odinstaluj(kontekst, polecenia, baza)
+    assert polecenia.wywolania == [
+        ["systemctl", "--user", "disable", "--now", "pulsator.service"],
+        ["systemctl", "--user", "daemon-reload"],
+        ["loginctl", "disable-linger", "ola"],
+    ]
+    assert not (tmp_path / "dom" / ".config" / "systemd" / "user" / "pulsator.service").exists()
+    assert baza.sciezka.exists()
+    assert baza.ustawienie(KLUCZ_HASLA) == "x"
+    assert baza.ustawienie(KLUCZ_LINGER) == ""
+
+
+def test_linux_odinstaluj_zostawia_cudzy_linger(tmp_path: Path, baza: Baza) -> None:
+    polecenia = _udawane()
+    odinstaluj(_kontekst(tmp_path, "Linux"), polecenia, baza)
+    assert all(w[0] != "loginctl" for w in polecenia.wywolania)
+
+
+def test_nieznany_system(tmp_path: Path, baza: Baza) -> None:
+    with pytest.raises(BladInstalacji, match="nie jest obsługiwany"):
+        zainstaluj(_kontekst(tmp_path, "Plan9"), _udawane(), _z_haslem(baza), _bez_pytania)
