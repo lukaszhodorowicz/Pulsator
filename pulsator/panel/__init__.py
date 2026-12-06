@@ -18,7 +18,8 @@ from starlette.staticfiles import StaticFiles
 
 from pulsator.baza import Baza
 from pulsator.dostep import Dostep
-from pulsator.harmonogram import Harmonogram, UdawanyHarmonogram
+from pulsator.harmonogram import Harmonogram, domyslny_harmonogram, sciezka_pulsatora
+from pulsator.model import Automat
 from pulsator.napisy import napisy
 from pulsator.nowy_automat import BladNowegoAutomatu, utworz_automat_ze_skilla
 from pulsator.panel.bramka import Bramka, trasy_logowania
@@ -51,6 +52,34 @@ def strona_z_napisami() -> str:
 
 def _blad(klucz: str, kod: int) -> JSONResponse:
     return JSONResponse({"blad": napisy()[klucz]}, status_code=kod)
+
+
+class _LeniwyHarmonogram:
+    """Tworzy domyślny harmonogram systemu dopiero przy pierwszej akcji, nie przy starcie."""
+
+    def __init__(self, buduj: Callable[[], Harmonogram]) -> None:
+        self._buduj = buduj
+        self._cel: Harmonogram | None = None
+
+    def _daj(self) -> Harmonogram:
+        if self._cel is None:
+            self._cel = self._buduj()
+        return self._cel
+
+    def zapisz(self, automat: Automat) -> None:
+        self._daj().zapisz(automat)
+
+    def usun(self, automat_id: str) -> None:
+        self._daj().usun(automat_id)
+
+    def wstrzymaj(self, automat_id: str) -> None:
+        self._daj().wstrzymaj(automat_id)
+
+    def wznow(self, automat_id: str) -> None:
+        self._daj().wznow(automat_id)
+
+    def uruchom_teraz(self, automat_id: str) -> None:
+        self._daj().uruchom_teraz(automat_id)
 
 
 def domyslne_zrodla(zegar: Zegar, polecenia: Polecenia | None = None) -> Callable[[], Zrodla]:
@@ -92,10 +121,19 @@ def utworz_aplikacje(
     polecenia_panelu = polecenia or SystemowePolecenia()
     zrodla_panelu = zrodla or domyslne_zrodla(zegar_panelu, polecenia_panelu)
     harmonogram_panelu: Harmonogram = (
-        harmonogram if harmonogram is not None else UdawanyHarmonogram()
+        harmonogram
+        if harmonogram is not None
+        else _LeniwyHarmonogram(
+            lambda: domyslny_harmonogram(
+                polecenia=polecenia_panelu,
+                zegar=zegar_panelu,
+                katalog_kopii=baza_panelu.sciezka.parent / "kopie-crontab",
+                polecenie_pulsatora=sciezka_pulsatora(),
+            )
+        )
     )
     sterowniki_panelu = sterowniki or domyslne_sterowniki(
-        polecenia_panelu, zegar_panelu, harmonogram
+        polecenia_panelu, zegar_panelu, harmonogram_panelu
     )
 
     @contextlib.asynccontextmanager

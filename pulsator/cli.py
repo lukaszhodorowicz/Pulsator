@@ -17,6 +17,7 @@ from pulsator.dostep import (
     sciezka_ustawien,
     ustaw_haslo,
 )
+from pulsator.harmonogram import Harmonogram, domyslny_harmonogram, sciezka_pulsatora
 from pulsator.nakladka import limit_s, uruchom_automat
 from pulsator.panel import utworz_aplikacje
 from pulsator.system import Polecenia, SystemowePolecenia
@@ -36,6 +37,15 @@ BRAK_HASLA = (
 
 def polecenia_systemu() -> Polecenia:
     return SystemowePolecenia()
+
+
+def harmonogram_systemu(polecenia: Polecenia) -> Harmonogram:
+    """Harmonogram tego systemu dla automatów zakładanych i sterowanych przez panel."""
+    return domyslny_harmonogram(
+        polecenia=polecenia,
+        zegar=SystemowyZegar(),
+        polecenie_pulsatora=sciezka_pulsatora(),
+    )
 
 
 def parser_polecen() -> argparse.ArgumentParser:
@@ -87,7 +97,14 @@ def uruchom_panel(host: str, port: int) -> int:
     except BrakHasla:
         print(BRAK_HASLA, file=sys.stderr)
         return 1
-    uruchom_serwer(utworz_aplikacje(zegar=zegar, dostep=dostep), host=host, port=port)
+    polecenia = polecenia_systemu()
+    aplikacja = utworz_aplikacje(
+        zegar=zegar,
+        dostep=dostep,
+        polecenia=polecenia,
+        harmonogram=harmonogram_systemu(polecenia),
+    )
+    uruchom_serwer(aplikacja, host=host, port=port)
     return 0
 
 

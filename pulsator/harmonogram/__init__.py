@@ -1,6 +1,8 @@
 """Interfejs harmonogramu automatów zakładanych przez Pulsator oraz implementacje systemowe."""
 
 import platform
+import shutil
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
@@ -23,6 +25,7 @@ __all__ = [
     "Pora",
     "UdawanyHarmonogram",
     "domyslny_harmonogram",
+    "sciezka_pulsatora",
 ]
 
 
@@ -54,6 +57,15 @@ class UdawanyHarmonogram:
 
     def uruchom_teraz(self, automat_id: str) -> None:
         self.wywolania.append(("uruchom_teraz", automat_id))
+
+
+def sciezka_pulsatora(python: str | None = None) -> str:
+    """Ścieżka do `pulsator` w środowisku Pythona, inaczej z PATH, inaczej nazwa `pulsator`."""
+    nazwa = "pulsator.exe" if sys.platform == "win32" else "pulsator"
+    obok = Path(python or sys.executable).with_name(nazwa)
+    if obok.is_file():
+        return str(obok)
+    return shutil.which("pulsator") or "pulsator"
 
 
 def domyslny_harmonogram(

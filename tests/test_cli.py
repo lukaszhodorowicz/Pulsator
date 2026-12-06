@@ -12,6 +12,8 @@ import pytest
 from pulsator import cli
 from pulsator.baza import Baza
 from pulsator.dostep import Dostep, haslo_pasuje, ustaw_haslo
+from pulsator.harmonogram import HarmonogramCron, UdawanyHarmonogram, sciezka_pulsatora
+from pulsator.harmonogram.cron import URUCHOM_W_TLE
 from pulsator.model import Automat
 from pulsator.nakladka import KLUCZ_LIMITU, limit_s
 from pulsator.system import UdawanePolecenia, WynikPolecenia
@@ -80,6 +82,7 @@ def test_S32_panel_slucha_na_wszystkich_adresach_na_porcie_8790(
     ustaw_haslo("dobre-haslo-123")
     wywolania = _udawany_serwer(monkeypatch)
     monkeypatch.setattr(cli, "utworz_aplikacje", lambda **opcje: opcje)
+    monkeypatch.setattr(cli, "polecenia_systemu", lambda: UdawanePolecenia())
     assert cli.main(["panel"]) == 0
     assert wywolania[0]["host"] == "0.0.0.0"
     assert wywolania[0]["port"] == 8790
@@ -91,8 +94,69 @@ def test_S32_port_ustawialny(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) ->
     ustaw_haslo("dobre-haslo-123")
     wywolania = _udawany_serwer(monkeypatch)
     monkeypatch.setattr(cli, "utworz_aplikacje", lambda **opcje: object())
+    monkeypatch.setattr(cli, "polecenia_systemu", lambda: UdawanePolecenia())
     assert cli.main(["panel", "--port", "9999"]) == 0
     assert wywolania[0]["port"] == 9999
+
+
+def test_S30_S31_panel_dostaje_harmonogram_systemu(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Panel z wiersza poleceń steruje automatami Pulsatora przez harmonogram systemu."""
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    ustaw_haslo("dobre-haslo-123")
+    harmonogram = UdawanyHarmonogram()
+    opcje_aplikacji: list[dict[str, object]] = []
+
+    def udawana_aplikacja(**opcje: object) -> object:
+        opcje_aplikacji.append(opcje)
+        return object()
+
+    monkeypatch.setattr(cli, "uruchom_serwer", lambda *_, **__: None)
+    monkeypatch.setattr(cli, "polecenia_systemu", lambda: UdawanePolecenia())
+    monkeypatch.setattr(cli, "harmonogram_systemu", lambda _: harmonogram)
+    monkeypatch.setattr(cli, "utworz_aplikacje", udawana_aplikacja)
+    assert cli.main(["panel"]) == 0
+    assert opcje_aplikacji[0]["harmonogram"] is harmonogram
+
+
+def test_harmonogram_systemu_wybiera_cron_na_linuksie(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("platform.system", lambda: "Linux")
+    assert isinstance(cli.harmonogram_systemu(UdawanePolecenia()), HarmonogramCron)
+
+
+def test_S30_sciezka_pulsatora_wskazuje_plik_obok_pythona(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """S30: `python -m pulsator panel` spoza PATH znajduje `pulsator` w katalogu Pythona."""
+    py = tmp_path / "python"
+    py.write_text("", encoding="utf-8")
+    binarka = tmp_path / ("pulsator.exe" if sys.platform == "win32" else "pulsator")
+    binarka.write_text("", encoding="utf-8")
+    monkeypatch.setattr("shutil.which", lambda _: None)
+    assert sciezka_pulsatora(str(py)) == str(binarka)
+
+
+def test_sciezka_pulsatora_wraca_do_nazwy_gdy_brak_pliku(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    py = tmp_path / "python"
+    py.write_text("", encoding="utf-8")
+    monkeypatch.setattr("shutil.which", lambda _: None)
+    assert sciezka_pulsatora(str(py)) == "pulsator"
+
+
+def test_S30_harmonogram_systemu_przekazuje_sciezke_pulsatora(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("platform.system", lambda: "Linux")
+    monkeypatch.setattr(cli, "sciezka_pulsatora", lambda: "/opt/venv/bin/pulsator")
+    oczekiwane = ("sh", "-c", URUCHOM_W_TLE, "/opt/venv/bin/pulsator", "pulsator:abc")
+    polecenia = UdawanePolecenia({oczekiwane: WynikPolecenia(0, "", "")})
+    h = cli.harmonogram_systemu(polecenia)
+    assert isinstance(h, HarmonogramCron)
+    h.uruchom_teraz("pulsator:abc")
+    assert polecenia.wywolania == [list(oczekiwane)]
 
 
 def test_S33_panel_bez_hasla_nie_startuje_i_mowi_jak_je_ustawic(

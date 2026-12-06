@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
@@ -17,6 +18,7 @@ TERMINY_WSTECZ = timedelta(days=1)
 TERMINY_NAPRZOD = timedelta(hours=12)
 ODSTEP_S = 60.0
 POLA_UZYTKOWNIKA = ("grupa", "schowany", "wstrzymany")
+WPIS_PULSATORA = re.compile(r"uruchom\s+(pulsator:[\w.-]+)")
 
 Zrodla = Mapping[str, ZrodloAutomatow]
 log = logging.getLogger(__name__)
@@ -54,11 +56,34 @@ def _terminy_zrodla(
     return [nastepny] if nastepny is not None and od <= nastepny < do else []
 
 
+def _automat_pulsatora(automat: Automat, pulsatora: set[str]) -> str | None:
+    """ID automatu Pulsatora, którego wpis to jest (zapisał go Harmonogram), inaczej None.
+
+    Taki wpis nie jest cudzym automatem: zostaje przy źródle `pulsator` z jego skillem
+    i ustawieniami, a ze źródła biorę tylko terminy; przebiegi zapisuje nakładka.
+    """
+    if automat.id in pulsatora:
+        return automat.id
+    trafienie = WPIS_PULSATORA.search(automat.polecenie)
+    if trafienie and trafienie.group(1) in pulsatora:
+        return trafienie.group(1)
+    return None
+
+
 def _przenies_zrodlo(
     baza: Baza, nazwa: str, zrodlo: ZrodloAutomatow, teraz: datetime, raport: Raport
 ) -> None:
-    znane = {a.id: a for a in baza.automaty() if a.zrodlo == nazwa}
-    lista = zrodlo.automaty()
+    wszystkie = baza.automaty()
+    znane = {a.id: a for a in wszystkie if a.zrodlo == nazwa}
+    pulsatora = {a.id for a in wszystkie if a.zrodlo == "pulsator"}
+    lista: list[Automat] = []
+    for automat in zrodlo.automaty():
+        wlasny = _automat_pulsatora(automat, pulsatora)
+        if wlasny is None:
+            lista.append(automat)
+            continue
+        terminy = _terminy_zrodla(zrodlo, automat, teraz - TERMINY_WSTECZ, teraz + TERMINY_NAPRZOD)
+        baza.zapisz_terminy(wlasny, terminy, teraz)
     for automat in lista:
         stary = znane.pop(automat.id, None)
         if stary is None:

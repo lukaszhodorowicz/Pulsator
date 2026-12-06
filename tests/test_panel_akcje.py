@@ -7,10 +7,12 @@ import pytest
 from starlette.testclient import TestClient
 
 from pulsator.baza import Baza
-from pulsator.harmonogram import UdawanyHarmonogram
+from pulsator.harmonogram import BladHarmonogramu, UdawanyHarmonogram
+from pulsator.harmonogram.cron import URUCHOM_W_TLE
 from pulsator.model import Automat, Zrodlo
 from pulsator.panel import utworz_aplikacje
 from pulsator.sterowanie import BladSterowania, Sterownik
+from pulsator.system import UdawanePolecenia, WynikPolecenia
 from pulsator.widok import stan_panelu
 from pulsator.zbieracz import zbierz
 from pulsator.zegar import StalyZegar
@@ -98,11 +100,9 @@ def test_akcje_404_dla_nieznanego_automatu(baza: Baza) -> None:
         assert klient.post(f"/api/automat/brak/{akcja}").status_code == 404
 
 
-def test_automat_pulsatora_bez_harmonogramu_daje_501(baza: Baza) -> None:
+def test_automat_pulsatora_bez_sterownika_daje_501(baza: Baza) -> None:
     _dodaj(baza, zrodlo="pulsator")
-    klient = zaloguj(
-        TestClient(utworz_aplikacje(baza=baza, zegar=StalyZegar(TERAZ), dostep=nowy_dostep()))
-    )
+    klient = _klient(baza, {"cron": UdawanySterownik()})
     assert klient.post("/api/automat/a1/uruchom").status_code == 501
 
 
@@ -123,6 +123,53 @@ def test_S30_S31_automat_pulsatora_przez_harmonogram_aplikacji(baza: Baza) -> No
     assert klient.post("/api/automat/a1/uruchom").status_code == 200
     assert klient.post("/api/automat/a1/wstrzymaj").status_code == 200
     assert harmonogram.wywolania == [("uruchom_teraz", "a1"), ("wstrzymaj", "a1")]
+
+
+class OdmawiajacyHarmonogram(UdawanyHarmonogram):
+    def uruchom_teraz(self, automat_id: str) -> None:
+        raise BladHarmonogramu("crontab: odmowa")
+
+
+def test_S30_blad_harmonogramu_pulsatora_daje_komunikat(baza: Baza) -> None:
+    """S30: błąd Harmonogramu wraca do panelu jako 502 z treścią, a nie błąd serwera."""
+    _dodaj(baza, zrodlo="pulsator")
+    harmonogram = OdmawiajacyHarmonogram()
+    klient = zaloguj(
+        TestClient(
+            utworz_aplikacje(
+                baza=baza, zegar=StalyZegar(TERAZ), harmonogram=harmonogram, dostep=nowy_dostep()
+            )
+        )
+    )
+    odp = klient.post("/api/automat/a1/uruchom")
+    assert odp.status_code == 502
+    assert "crontab: odmowa" in odp.json()["blad"]
+
+
+def test_S30_S31_automat_zalozony_w_panelu_sterowany_tym_samym_harmonogramem(
+    baza: Baza,
+) -> None:
+    """Automat z POST /api/automaty ma Uruchom, Wstrzymaj i Wznów przez Harmonogram panelu."""
+    harmonogram = UdawanyHarmonogram()
+    klient = zaloguj(
+        TestClient(
+            utworz_aplikacje(
+                baza=baza, zegar=StalyZegar(TERAZ), harmonogram=harmonogram, dostep=nowy_dostep()
+            )
+        )
+    )
+    nowy = klient.post(
+        "/api/automaty",
+        json={"skill": "inbox", "co_ma_zrobic": "x", "pora": {"tryb": "dzien", "godzina": "07:00"}},
+    ).json()
+    for akcja in ("uruchom", "wstrzymaj", "wznow"):
+        assert klient.post(f"/api/automat/{nowy['id']}/{akcja}").status_code == 200
+    assert [w[0] for w in harmonogram.wywolania] == [
+        "zapisz",
+        "uruchom_teraz",
+        "wstrzymaj",
+        "wznow",
+    ]
 
 
 def test_S31_wstrzymany_nie_ma_nastepnego_przebiegu(baza: Baza) -> None:
@@ -152,3 +199,74 @@ def test_S17_bez_klikniecia_nie_pada_polecenie_zapisu(baza: Baza) -> None:
     klient.get("/api/stan")
     klient.get("/api/automat/a1")
     assert sterownik.wywolania == []
+
+
+def test_S30_S31_panel_bez_harmonogramu_uzywa_domyslnego_harmonogramu(
+    baza: Baza, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """S30, S31: utworz_aplikacje bez harmonogramu deleguje automaty Pulsatora do systemu."""
+    monkeypatch.setattr("platform.system", lambda: "Linux")
+    monkeypatch.setattr("pulsator.panel.sciezka_pulsatora", lambda: "/opt/venv/bin/pulsator")
+    crontab = [""]
+
+    class UdawanyCrontab(UdawanePolecenia):
+        def uruchom(
+            self,
+            polecenie: list[str],
+            kodowanie: str | None = None,
+            limit_s: float | None = None,
+            wejscie: str | None = None,
+        ) -> WynikPolecenia:
+            self.wywolania.append(list(polecenie))
+            if polecenie == ["crontab", "-l"]:
+                return WynikPolecenia(0, crontab[0], "")
+            if polecenie == ["crontab", "-"]:
+                crontab[0] = wejscie or ""
+                return WynikPolecenia(0, "", "")
+            return WynikPolecenia(0, "", "")
+
+    polecenia = UdawanyCrontab()
+    klient = zaloguj(
+        TestClient(
+            utworz_aplikacje(
+                baza=baza, zegar=StalyZegar(TERAZ), polecenia=polecenia, dostep=nowy_dostep()
+            )
+        )
+    )
+    assert polecenia.wywolania == []
+
+    nowy = klient.post(
+        "/api/automaty",
+        json={"skill": "inbox", "co_ma_zrobic": "x", "pora": {"tryb": "dzien", "godzina": "07:00"}},
+    )
+    assert nowy.status_code == 201
+    aid = nowy.json()["id"]
+    assert f"/opt/venv/bin/pulsator uruchom {aid}" in crontab[0]
+
+    assert klient.post(f"/api/automat/{aid}/uruchom").status_code == 200
+    assert ["sh", "-c", URUCHOM_W_TLE, "/opt/venv/bin/pulsator", aid] in polecenia.wywolania
+
+    assert klient.post(f"/api/automat/{aid}/wstrzymaj").status_code == 200
+    assert crontab[0].startswith("# pulsator-wstrzymany: ")
+    assert klient.get("/api/stan").json()["automaty"][0]["wstrzymany"] is True
+
+    assert klient.post(f"/api/automat/{aid}/wznow").status_code == 200
+    assert not crontab[0].startswith("#")
+    assert klient.get("/api/stan").json()["automaty"][0]["wstrzymany"] is False
+
+
+def test_S17_utworz_aplikacje_nie_wola_polecen_na_macu_bez_akcji(
+    baza: Baza, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """S17: samo utworzenie aplikacji i GET /api/stan nie woła launchctl ani crontaba."""
+    monkeypatch.setattr("platform.system", lambda: "Darwin")
+    polecenia = UdawanePolecenia()
+    klient = zaloguj(
+        TestClient(
+            utworz_aplikacje(
+                baza=baza, zegar=StalyZegar(TERAZ), polecenia=polecenia, dostep=nowy_dostep()
+            )
+        )
+    )
+    assert klient.get("/api/stan").status_code == 200
+    assert polecenia.wywolania == []

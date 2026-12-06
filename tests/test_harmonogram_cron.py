@@ -12,6 +12,7 @@ from pulsator.harmonogram import (
     Pora,
     domyslny_harmonogram,
 )
+from pulsator.harmonogram.cron import URUCHOM_W_TLE
 from pulsator.model import Automat
 from pulsator.system import UdawanePolecenia, WynikPolecenia
 from pulsator.zegar import StalyZegar
@@ -43,7 +44,7 @@ def _system(crontab: str = CUDZY_CRONTAB) -> UdawanePolecenia:
         {
             ("crontab", "-l"): WynikPolecenia(0, crontab, ""),
             ("crontab", "-"): WynikPolecenia(0, "", ""),
-            ("pulsator", "uruchom", "raport"): WynikPolecenia(0, "", ""),
+            ("sh", "-c", URUCHOM_W_TLE, "pulsator", "raport"): WynikPolecenia(0, "", ""),
         }
     )
 
@@ -184,13 +185,13 @@ def test_cron_nie_zmienia_crontaba_dla_nieistniejacego_lub_cudzego_wpisu(tmp_pat
 
 
 def test_cron_uruchom_teraz_wola_pulsator_uruchom(tmp_path: Path) -> None:
-    """S30: `uruchom_teraz` wywołuje `pulsator uruchom <id>` natychmiast."""
+    """S30: `uruchom_teraz` wywołuje `pulsator uruchom <id>` natychmiast, w tle."""
     polecenia = _system()
     h = HarmonogramCron(polecenia, StalyZegar(TERAZ), katalog_kopii=tmp_path)
 
     h.uruchom_teraz("raport")
 
-    assert polecenia.wywolania == [["pulsator", "uruchom", "raport"]]
+    assert polecenia.wywolania == [["sh", "-c", URUCHOM_W_TLE, "pulsator", "raport"]]
 
 
 def test_cron_wpis_jest_czytelny_dla_zrodla_cron(tmp_path: Path) -> None:
@@ -239,7 +240,7 @@ def test_cron_obsluguje_realne_id_z_prefiksem_pulsator(tmp_path: Path) -> None:
         {
             ("crontab", "-l"): WynikPolecenia(0, CUDZY_CRONTAB, ""),
             ("crontab", "-"): WynikPolecenia(0, "", ""),
-            ("pulsator", "uruchom", pelne_id): WynikPolecenia(0, "", ""),
+            ("sh", "-c", URUCHOM_W_TLE, "pulsator", pelne_id): WynikPolecenia(0, "", ""),
         }
     )
     h = HarmonogramCron(polecenia, StalyZegar(TERAZ), katalog_kopii=tmp_path)
@@ -279,11 +280,11 @@ def test_cron_obsluguje_realne_id_z_prefiksem_pulsator(tmp_path: Path) -> None:
         {
             ("crontab", "-l"): WynikPolecenia(0, zapisany, ""),
             ("crontab", "-"): WynikPolecenia(0, "", ""),
-            ("pulsator", "uruchom", pelne_id): WynikPolecenia(0, "", ""),
+            ("sh", "-c", URUCHOM_W_TLE, "pulsator", pelne_id): WynikPolecenia(0, "", ""),
         }
     )
     h_koniec = HarmonogramCron(polecenia_usun, StalyZegar(TERAZ), katalog_kopii=tmp_path)
     h_koniec.uruchom_teraz(pelne_id)
     h_koniec.usun(pelne_id)
-    assert polecenia_usun.wywolania[0] == ["pulsator", "uruchom", pelne_id]
+    assert polecenia_usun.wywolania[0] == ["sh", "-c", URUCHOM_W_TLE, "pulsator", pelne_id]
     assert polecenia_usun.wejscia[-1] == CUDZY_CRONTAB

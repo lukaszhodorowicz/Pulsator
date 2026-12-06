@@ -37,6 +37,10 @@ def _zbuduj_wiersz(wzor: str, automat_id: str, pulsator: str, wstrzymany: bool) 
     return f"{PREFIKS_WSTRZYMANIA}{aktywny}" if wstrzymany else aktywny
 
 
+# Przebieg trwa do godziny, więc idzie w tle i nie trzyma zapytania panelu.
+URUCHOM_W_TLE = 'nohup "$0" uruchom "$1" >/dev/null 2>&1 &'
+
+
 class HarmonogramCron:
     """Zapisuje automaty Pulsatora w crontabie przez kopię i podmianę tylko własnych wierszy."""
 
@@ -158,6 +162,8 @@ class HarmonogramCron:
 
     def uruchom_teraz(self, automat_id: str) -> None:
         sprawdz_id_automatu(automat_id)
-        wynik = self._polecenia.uruchom([self._polecenie_pulsatora, "uruchom", automat_id])
+        wynik = self._polecenia.uruchom(
+            ["sh", "-c", URUCHOM_W_TLE, self._polecenie_pulsatora, automat_id]
+        )
         if wynik.kod != 0:
             raise BladHarmonogramu(wynik.blad or f"uruchomienie zwróciło kod {wynik.kod}")

@@ -1,9 +1,9 @@
 """Przyciski Uruchom teraz, Wstrzymaj i Wznów: interfejs sterownika i wybór sterownika po źródle."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Protocol
 
-from pulsator.harmonogram import Harmonogram
+from pulsator.harmonogram import BladHarmonogramu, Harmonogram
 from pulsator.model import Automat
 from pulsator.napisy import napisy
 from pulsator.system import Polecenia, WynikPolecenia
@@ -39,13 +39,21 @@ class SterownikPulsatora:
         self.harmonogram = harmonogram
 
     def uruchom(self, automat: Automat) -> None:
-        self.harmonogram.uruchom_teraz(automat.id)
+        self._wykonaj(self.harmonogram.uruchom_teraz, automat.id)
 
     def wstrzymaj(self, automat: Automat) -> None:
-        self.harmonogram.wstrzymaj(automat.id)
+        self._wykonaj(self.harmonogram.wstrzymaj, automat.id)
 
     def wznow(self, automat: Automat) -> None:
-        self.harmonogram.wznow(automat.id)
+        self._wykonaj(self.harmonogram.wznow, automat.id)
+
+    @staticmethod
+    def _wykonaj(akcja: Callable[[str], None], automat_id: str) -> None:
+        """Błąd harmonogramu trafia do panelu jako BladSterowania, a nie jako błąd serwera."""
+        try:
+            akcja(automat_id)
+        except BladHarmonogramu as blad:
+            raise BladSterowania(str(blad)) from blad
 
 
 def domyslne_sterowniki(

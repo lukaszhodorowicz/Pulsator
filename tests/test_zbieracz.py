@@ -1,6 +1,7 @@
 """Testy zbieracza z udawanym źródłem i stałym zegarem: automaty, przebiegi, terminy, historia."""
 
 import time
+from dataclasses import replace
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -25,6 +26,45 @@ def test_nowy_automat_trafia_do_bazy_S9(baza: Baza) -> None:
     raport = zbierz(baza, {"cron": UdawaneZrodlo([automat()])}, TERAZ)
     assert [a.id for a in baza.automaty()] == ["a1"]
     assert raport.nowe == 1
+
+
+def _automat_pulsatora(baza: Baza) -> Automat:
+    a = Automat(
+        id="pulsator:abc",
+        maszyna="m",
+        zrodlo="pulsator",
+        nazwa="inbox",
+        polecenie="pulsator uruchom pulsator:abc",
+        skill="inbox",
+    )
+    baza.zapisz_automat(a)
+    return a
+
+
+def test_S30_wpis_crona_automatu_pulsatora_nie_zmienia_zrodla(baza: Baza) -> None:
+    """Wpis zapisany przez HarmonogramCron zostaje automatem Pulsatora, a nie cudzym cronem."""
+    wlasny = _automat_pulsatora(baza)
+    termin = TERAZ + timedelta(hours=1)
+    wpis = replace(automat("pulsator:abc"), polecenie="pulsator uruchom pulsator:abc")
+    zrodlo = UdawaneZrodlo([wpis], lista_terminow={"pulsator:abc": [termin]})
+    raport = zbierz(baza, {"cron": zrodlo}, TERAZ)
+    assert baza.automaty() == [wlasny]
+    assert (raport.nowe, raport.zmienione) == (0, 0)
+    assert baza.terminy("pulsator:abc", TERAZ, TERAZ + timedelta(days=1)) == [termin]
+
+
+def test_S30_wpis_launchd_automatu_pulsatora_nie_jest_drugim_automatem(baza: Baza) -> None:
+    """Zadanie launchd albo Windows z `pulsator uruchom pulsator:<id>` nie daje duplikatu."""
+    wlasny = _automat_pulsatora(baza)
+    wpis = Automat(
+        id="launchd:pl.pulsator.abc",
+        maszyna="m",
+        zrodlo="launchd",
+        nazwa="pl.pulsator.abc",
+        polecenie="/usr/local/bin/pulsator uruchom pulsator:abc",
+    )
+    zbierz(baza, {"launchd": UdawaneZrodlo([wpis])}, TERAZ)
+    assert baza.automaty() == [wlasny]
 
 
 def test_zmieniony_automat_zachowuje_ustawienia_uzytkownika(baza: Baza) -> None:
