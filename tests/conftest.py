@@ -16,3 +16,6 @@ def baza(tmp_path: Path) -> Iterator[Baza]:
     b = Baza(tmp_path / "pulsator.sqlite")
     yield b
     b.zamknij()
+
+
+from tests.przegladarka import baza_z_automatami, otworz, przegladarka  # noqa: E402, F401

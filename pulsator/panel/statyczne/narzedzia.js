@@ -1,0 +1,88 @@
+/* Pulsator: napisy z /api/napisy, czas panelu, formaty i przekład stanów z /api/stan na wygląd. */
+'use strict';
+
+let NAPISY = {};
+let D = null;
+let START = Date.now();
+let TERAZ0 = Date.now();
+
+/* Napis z pulsator/napisy/pl.json z podstawionymi {nazwami}. */
+function N(klucz, wartosci) {
+  const wzor = NAPISY[klucz] ?? klucz;
+  return wzor.replace(/\{(\w+)\}/g, (_, k) => (wartosci && k in wartosci ? wartosci[k] : '{' + k + '}'));
+}
+
+function ustawStan(stan) {
+  D = stan;
+  START = Date.now();
+  TERAZ0 = new Date(D.teraz).getTime();
+}
+const teraz = () => TERAZ0 + (Date.now() - START);
+const kubel = () => D.kubel_min * 60000;
+
+const fGodz = new Intl.DateTimeFormat('pl-PL', { hour: '2-digit', minute: '2-digit' });
+const fDzienD = new Intl.DateTimeFormat('pl-PL', { day: 'numeric', month: 'numeric' });
+const fDataKlucz = new Intl.DateTimeFormat('sv-SE');
+const godz = ms => fGodz.format(new Date(ms));
+const dzien = ms => N('dzien_krotki_' + new Date(ms).getDay()) + ' ' + fDzienD.format(new Date(ms));
+const dzienKlucz = ms => fDataKlucz.format(new Date(ms));
+const dzienGodz = ms => dzien(ms) + ' ' + godz(ms);
+
+function kiedyTemu(t) {
+  const ms = new Date(t).getTime(), r = (teraz() - ms) / 60000;
+  if (r < 1) return N('przed_chwila');
+  if (r < 60) return N('min_temu', { n: Math.round(r) });
+  if (r < 60 * 12) return N('godz_temu', { n: Math.round(r / 60) });
+  if (dzienKlucz(ms) === dzienKlucz(teraz() - 864e5)) return N('wczoraj_o', { godzina: godz(ms) });
+  return dzienGodz(ms);
+}
+function kiedyZa(t) {
+  if (!t) return N('brak_terminu');
+  const ms = new Date(t).getTime(), r = (ms - teraz()) / 60000;
+  if (r < 0.5) return N('teraz');
+  if (r < 60) return N('za_min', { n: Math.ceil(r) });
+  if (r < 60 * 10) return N('za_godz', { n: Math.round(r / 60) });
+  if (dzienKlucz(ms) === dzienKlucz(teraz())) return N('dzis_o', { godzina: godz(ms) });
+  if (dzienKlucz(ms) === dzienKlucz(teraz() + 864e5)) return N('jutro_o', { godzina: godz(ms) });
+  return dzienGodz(ms);
+}
+/* Chwila „od kiedy” dla usług: sama godzina dziś, „wczoraj” albo dzień z datą. */
+function odKiedy(t) {
+  const ms = new Date(t).getTime();
+  if (dzienKlucz(ms) === dzienKlucz(teraz())) return godz(ms);
+  if (dzienKlucz(ms) === dzienKlucz(teraz() - 864e5)) return N('wczoraj_o', { godzina: godz(ms) });
+  return dzienGodz(ms);
+}
+function liczba(x) { return String(x).replace('.', ','); }
+function czasTrwania(s) {
+  if (s == null) return N('brak_terminu');
+  if (s < 60) return N('sekund', { n: liczba(Math.round(s * 10) / 10) });
+  return N('minut', { n: Math.round(s / 60) });
+}
+function procent(a) { return a.ok7 + a.bledy7 ? 100 * a.ok7 / (a.ok7 + a.bledy7) : null; }
+function procentTekst(p) { return (p >= 99.95 ? '100' : liczba(p.toFixed(1))) + '%'; }
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function liczbaAutomatow(n) {
+  const j = n % 10, d = n % 100;
+  if (n === 1) return N('automatow_1', { n });
+  if (j >= 2 && j <= 4 && !(d >= 12 && d <= 14)) return N('automatow_2_4', { n });
+  return N('automatow_5', { n });
+}
+
+/* Kafel, do którego liczy się automat: czekający działa, stojąca usługa padła (S14). */
+const KAFEL = { dziala: 'dziala', czeka: 'dziala', chodzi: 'dziala', padlo: 'padlo', stoi: 'padlo', spozniony: 'spozniony', bez_wyniku: 'bez_wyniku' };
+const KAFLE = ['dziala', 'padlo', 'spozniony', 'bez_wyniku'];
+/* Klasa koloru ikony stanu. */
+const WYGLAD = { dziala: 'ok', chodzi: 'ok', padlo: 'blad', stoi: 'blad', spozniony: 'spozniony', bez_wyniku: 'bez_wyniku', czeka: 'czeka' };
+const IKONY = { ok: '✓', blad: '✕', spozniony: '!', bez_wyniku: '?', czeka: '◷' };
+/* Klasa koloru słupka z wyniku przebiegu. */
+const KOLOR_WYNIKU = { udany: 'ok', blad: 'blad', zablokowany: 'blad', ruszyl: 'ruszyl' };
+const KOLOR_ZGODY = { auto: 'var(--plan)', dontask: 'var(--ok)', acceptedits: 'var(--spoz)', bypasspermissions: 'var(--blad)' };
+
+const kafelAutomatu = a => KAFEL[a.stan] ?? 'bez_wyniku';
+const wygladStanu = s => WYGLAD[s] ?? 'bez_wyniku';
+const ciagly = a => a.rodzaj === 'ciagly' || a.stan === 'chodzi' || a.stan === 'stoi';
+const czasBledu = b => (typeof b === 'string' ? b : b.t);
+const sesjaAgenta = a => Boolean(a.skill) || a.zrodlo === 'pulsator' || /\bclaude\b/.test(a.techniczne || '');

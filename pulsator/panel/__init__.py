@@ -3,6 +3,7 @@
 import asyncio
 import contextlib
 import platform
+import re
 from collections.abc import AsyncIterator, Callable
 from html import escape
 from pathlib import Path
@@ -26,6 +27,7 @@ from pulsator.zrodla.launchd import ZrodloLaunchd
 from pulsator.zrodla.systemd import ZrodloSystemd
 
 STATYCZNE = Path(__file__).parent / "statyczne"
+KLUCZ_NAPISU = re.compile(r"{{(\w+)}}")
 
 AKCJE_ZASLEPKI = [
     "uruchom",
@@ -34,6 +36,12 @@ AKCJE_ZASLEPKI = [
     "sledz",
     "poziom-zgody",
 ]
+
+
+def strona_z_napisami() -> str:
+    """index.html z kluczami {{klucz}} zamienionymi na napisy z pl.json."""
+    szablon = (STATYCZNE / "index.html").read_text(encoding="utf-8")
+    return KLUCZ_NAPISU.sub(lambda m: escape(napisy()[m.group(1)]), szablon)
 
 
 def _blad(klucz: str, kod: int) -> JSONResponse:
@@ -82,16 +90,7 @@ def utworz_aplikacje(
                 await zadanie
 
     async def strona(_: Request) -> Response:
-        tytul = escape(napisy()["tytul"])
-        etykieta = escape(napisy()["szuflada_etykieta"])
-        return HTMLResponse(
-            f'<!doctype html><html lang="pl"><head><meta charset="utf-8">'
-            f'<title>{tytul}</title><link rel="stylesheet" href="/statyczne/szuflada.css">'
-            f"</head><body><h1>{tytul}</h1>"
-            f'<aside class="szuflada" id="szuflada" aria-label="{etykieta}"></aside>'
-            f'<div class="komunikat" id="komunikat" role="status"></div>'
-            f'<script src="/statyczne/szuflada.js"></script></body></html>'
-        )
+        return HTMLResponse(strona_z_napisami())
 
     async def stan(_: Request) -> Response:
         return JSONResponse(stan_panelu(baza_panelu, zegar_panelu.teraz()))

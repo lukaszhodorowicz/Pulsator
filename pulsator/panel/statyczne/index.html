@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{tytul}}</title>
+<link rel="stylesheet" href="/statyczne/panel.css">
+<link rel="stylesheet" href="/statyczne/szuflada.css">
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" fill="#18212f"/><path d="M4 14h4l2-5 3 10 3-7 2 2h4" fill="none" stroke="#3ddc84" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    {{tytul}}
+  </div>
+  <div class="maszyna" data-tip="{{maszyna_tip}}"><span class="kropka"></span><b id="nazwa-maszyny"></b><span id="system-maszyny"></span></div>
+  <input class="szukaj" id="szukaj" type="search" placeholder="{{szukaj}}" aria-label="{{szukaj}}">
+</header>
+
+<div class="strona">
+  <section class="kafle" id="kafle" aria-label="{{stan_automatow}}"></section>
+
+  <section class="karta">
+    <h2>{{doba_tytul}}
+      <span class="legenda">
+        <span><i class="pr" style="background:var(--ok)"></i>{{wynik_udany}}</span>
+        <span><i class="pr" style="background:var(--blad)"></i>{{wynik_blad}}</span>
+        <span><i class="pr" style="background:var(--szary)"></i>{{wynik_ruszyl}}</span>
+        <span><i class="pr" style="background:#b9cdf5"></i>{{zaplanowany}}</span>
+      </span>
+    </h2>
+    <div class="doba"><div class="doba-siatka" id="doba"></div></div>
+  </section>
+
+  <div class="dol">
+    <section id="grupy" aria-label="{{automaty_w_grupach}}"></section>
+    <aside class="bok">
+      <section class="karta"><h2>{{najblizej}}</h2><ul class="najblizej" id="najblizej"></ul></section>
+      <section class="karta"><h2>{{zdarzenia}}</h2><ul class="zdarzenia" id="zdarzenia"></ul></section>
+    </aside>
+  </div>
+</div>
+
+<aside class="szuflada" id="szuflada" aria-label="{{szuflada_etykieta}}"></aside>
+<div class="dymek" id="dymek"></div>
+<div class="komunikat" id="komunikat" role="status"></div>
+
+<script src="/statyczne/narzedzia.js"></script>
+<script src="/statyczne/panel.js"></script>
+<script src="/statyczne/szuflada.js"></script>
+</body>
+</html>

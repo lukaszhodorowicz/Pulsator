@@ -10,7 +10,7 @@ requires-python = ">=3.12"
 dependencies = ["starlette", "uvicorn"]
 
 [project.optional-dependencies]
-dev = ["pytest", "httpx", "ruff", "pyright"]
+dev = ["pytest", "httpx", "ruff", "pyright", "playwright"]
 
 [project.scripts]
 pulsator = "pulsator.cli:main"
