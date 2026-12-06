@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pulsator"
+version = "0.1.0"
+description = "Monitor automatów w tle i zakładanie automatów ze skilli Claude Code."
+requires-python = ">=3.12"
+dependencies = ["starlette", "uvicorn"]
+
+[project.optional-dependencies]
+dev = ["pytest", "httpx", "ruff", "pyright"]
+
+[project.scripts]
+pulsator = "pulsator.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["pulsator*"]
+
+[tool.setuptools.package-data]
+pulsator = ["napisy/*.json"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["docs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+
+[tool.pyright]
+include = ["pulsator", "tests"]
+pythonVersion = "3.12"
+venvPath = "."
+venv = ".venv"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
