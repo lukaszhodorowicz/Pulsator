@@ -6,6 +6,7 @@
 <title>{{tytul}}</title>
 <link rel="stylesheet" href="/statyczne/panel.css">
 <link rel="stylesheet" href="/statyczne/szuflada.css">
+<link rel="stylesheet" href="/statyczne/nowy_automat.css">
 </head>
 <body>
 
@@ -16,6 +17,7 @@
   </div>
   <div class="maszyna" data-tip="{{maszyna_tip}}"><span class="kropka"></span><b id="nazwa-maszyny"></b><span id="system-maszyny"></span></div>
   <input class="szukaj" id="szukaj" type="search" placeholder="{{szukaj}}" aria-label="{{szukaj}}">
+  <button class="glowny" id="nowy">{{nowy_przycisk}}</button>
 </header>
 
 <div class="strona">
@@ -43,11 +45,13 @@
 </div>
 
 <aside class="szuflada" id="szuflada" aria-label="{{szuflada_etykieta}}"></aside>
+<div class="tlo-okna" id="tlo-okna"></div>
 <div class="dymek" id="dymek"></div>
 <div class="komunikat" id="komunikat" role="status"></div>
 
 <script src="/statyczne/narzedzia.js"></script>
 <script src="/statyczne/panel.js"></script>
 <script src="/statyczne/szuflada.js"></script>
+<script src="/statyczne/nowy_automat.js"></script>
 </body>
 </html>

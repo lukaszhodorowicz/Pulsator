@@ -1,4 +1,4 @@
-"""Aplikacja starlette panelu: strona, stan, zbieracz, szczegóły automatu, grupy, zaślepki 501."""
+"""Aplikacja starlette panelu: strona, stan, zbieracz, szczegóły, skille, nowy automat, grupy."""
 
 import asyncio
 import contextlib
@@ -15,7 +15,10 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 from pulsator.baza import Baza
+from pulsator.harmonogram import Harmonogram, UdawanyHarmonogram
 from pulsator.napisy import napisy
+from pulsator.nowy_automat import BladNowegoAutomatu, utworz_automat_ze_skilla
+from pulsator.skille import wykryj_skille
 from pulsator.system import Polecenia, SystemowePolecenia
 from pulsator.szczegoly import szczegoly_automatu
 from pulsator.widok import stan_panelu
@@ -74,10 +77,15 @@ def utworz_aplikacje(
     baza: Baza | None = None,
     zegar: Zegar | None = None,
     zrodla: Callable[[], Zrodla] | None = None,
+    harmonogram: Harmonogram | None = None,
+    katalog_claude: Path | None = None,
 ) -> Starlette:
     baza_panelu = baza or Baza()
     zegar_panelu = zegar or SystemowyZegar()
     zrodla_panelu = zrodla or domyslne_zrodla(zegar_panelu)
+    harmonogram_panelu: Harmonogram = (
+        harmonogram if harmonogram is not None else UdawanyHarmonogram()
+    )
 
     @contextlib.asynccontextmanager
     async def cykl_zycia(_: Starlette) -> AsyncIterator[None]:
@@ -103,6 +111,21 @@ def utworz_aplikacje(
 
     async def napisy_panelu(_: Request) -> Response:
         return JSONResponse(napisy())
+
+    async def lista_skilli(_: Request) -> Response:
+        skille = [s.do_slownika() for s in wykryj_skille(katalog_claude)]
+        return JSONResponse({"skille": skille})
+
+    async def dodaj_automat(zadanie: Request) -> Response:
+        try:
+            dane = await zadanie.json()
+        except ValueError:
+            return _blad("nieprawidlowe_dane", 400)
+        try:
+            wynik = utworz_automat_ze_skilla(baza_panelu, harmonogram_panelu, dane)
+        except BladNowegoAutomatu as blad:
+            return _blad(blad.klucz, 400)
+        return JSONResponse(wynik, status_code=201)
 
     async def zmien_grupe(zadanie: Request) -> Response:
         try:
@@ -145,8 +168,8 @@ def utworz_aplikacje(
         Route("/api/automat/{id}/grupa", zmien_grupe, methods=["POST"]),
         Route("/api/automat/{id}/schowaj", schowaj, methods=["POST"]),
         Route("/api/automat/{id}/odkryj", odkryj, methods=["POST"]),
-        Route("/api/skille", zaslepka),
-        Route("/api/automaty", zaslepka, methods=["POST"]),
+        Route("/api/skille", lista_skilli),
+        Route("/api/automaty", dodaj_automat, methods=["POST"]),
     ] + [
         Route(f"/api/automat/{{id}}/{akcja}", zaslepka, methods=["POST"])
         for akcja in AKCJE_ZASLEPKI
