@@ -23,8 +23,8 @@ class UdawanyProces:
     def communicate(
         self, input: bytes | None = None, timeout: float | None = None
     ) -> tuple[bytes, bytes]:
-        self.wejscia.append(input)
         self.limity.append(timeout)
+        self.wejscia.append(input)
         if self.przekroczy and timeout is not None:
             raise subprocess.TimeoutExpired("x", timeout)
         if self.przekroczy:
@@ -53,6 +53,26 @@ def test_systemowe_polecenia_dekoduja_strone_kodowa_konsoli(monkeypatch: MonkeyP
     assert SystemowePolecenia().uruchom(["x"], kodowanie="brak-takiego").kod == 0
 
 
+def test_polecenia_przekazuja_wejscie_na_stdin(monkeypatch: MonkeyPatch) -> None:
+    """`wejscie` trafia na stdin polecenia (np. `crontab -`), a UdawanePolecenia je zapisują."""
+    proces = UdawanyProces(b"")
+    otwarcia: list[dict[str, object]] = []
+
+    def udawany_popen(*_a: object, **k: object) -> UdawanyProces:
+        otwarcia.append(k)
+        return proces
+
+    monkeypatch.setattr(subprocess, "Popen", udawany_popen)
+    wynik = SystemowePolecenia().uruchom(["crontab", "-"], wejscie="0 7 * * * x\n")
+    assert wynik.kod == 0
+    assert proces.wejscia == [b"0 7 * * * x\n"]
+    assert otwarcia[0]["stdin"] == subprocess.PIPE
+
+    udawane = UdawanePolecenia({("crontab", "-"): WynikPolecenia(0, "", "")})
+    assert udawane.uruchom(["crontab", "-"], wejscie="0 7 * * * x\n").kod == 0
+    assert udawane.wejscia == ["0 7 * * * x\n"]
+
+
 def test_systemowe_polecenia_zabijaja_proces_po_limicie(monkeypatch: MonkeyPatch) -> None:
     """Po limicie czasu cała grupa procesów dostaje SIGKILL, a wynik ma przekroczony czas."""
     proces = UdawanyProces(b"czesciowy wydruk\n", przekroczy=True)
@@ -73,16 +93,3 @@ def test_systemowe_polecenia_brak_programu(monkeypatch: MonkeyPatch) -> None:
 
     monkeypatch.setattr(subprocess, "Popen", brak)
     assert SystemowePolecenia().uruchom(["claude"]).kod == 127
-
-
-def test_polecenia_przekazuja_wejscie_na_stdin(monkeypatch: MonkeyPatch) -> None:
-    """Argument `wejscie` trafia na stdin procesu, a w UdawanePolecenia na listę `wejscia`."""
-    proces = UdawanyProces(b"")
-    monkeypatch.setattr(subprocess, "Popen", lambda *_a, **_k: proces)
-    wynik = SystemowePolecenia().uruchom(["crontab", "-"], wejscie="0 3 * * * kopia\n")
-    assert wynik.kod == 0
-    assert proces.wejscia == [b"0 3 * * * kopia\n"]
-
-    udawane = UdawanePolecenia({("crontab", "-"): WynikPolecenia(0, "", "")})
-    assert udawane.uruchom(["crontab", "-"], wejscie="abc\n").kod == 0
-    assert udawane.wejscia == ["abc\n"]

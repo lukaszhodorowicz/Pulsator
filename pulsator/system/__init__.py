@@ -27,7 +27,7 @@ class Polecenia(Protocol):
         """Uruchamia polecenie; `kodowanie` (np. "oem" dla konsoli Windows) dekoduje wydruk.
 
         Po `limit_s` sekundach proces z dziećmi jest zabijany, a wynik ma `przekroczony_czas`.
-        Gdy podano `wejscie`, trafia na standardowe wejście procesu.
+        `wejscie` trafia na standardowe wejście polecenia (np. nowy crontab dla `crontab -`).
         """
         ...
 
@@ -40,11 +40,11 @@ class SystemowePolecenia:
         limit_s: float | None = None,
         wejscie: str | None = None,
     ) -> WynikPolecenia:
-        dane = wejscie.encode(kodowanie or "utf-8") if wejscie is not None else None
+        dane_wejscia = _bajty(wejscie, kodowanie) if wejscie is not None else None
         try:
             p = subprocess.Popen(
                 polecenie,
-                stdin=subprocess.PIPE if dane is not None else None,
+                stdin=subprocess.PIPE if dane_wejscia is not None else None,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 start_new_session=os.name != "nt",
@@ -53,11 +53,7 @@ class SystemowePolecenia:
             return WynikPolecenia(127, "", str(e))
         przekroczony = False
         try:
-            wyjscie, blad = (
-                p.communicate(input=dane, timeout=limit_s)
-                if dane is not None
-                else p.communicate(timeout=limit_s)
-            )
+            wyjscie, blad = p.communicate(input=dane_wejscia, timeout=limit_s)
         except subprocess.TimeoutExpired:
             przekroczony = True
             _zabij(p)
@@ -65,6 +61,16 @@ class SystemowePolecenia:
         return WynikPolecenia(
             p.returncode, _tekst(wyjscie, kodowanie), _tekst(blad, kodowanie), przekroczony
         )
+
+
+def _bajty(tekst: str, kodowanie: str | None) -> bytes:
+    """Tekst na bajty dla stdin polecenia."""
+    if kodowanie is None:
+        kodowanie = locale.getpreferredencoding(False)
+    try:
+        return tekst.encode(kodowanie, errors="replace")
+    except LookupError:
+        return tekst.encode(errors="replace")
 
 
 def _zabij(p: "subprocess.Popen[bytes]") -> None:
