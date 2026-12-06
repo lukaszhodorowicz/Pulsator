@@ -158,10 +158,22 @@ def zbierz(baza: Baza, zrodla: Zrodla, teraz: datetime) -> Raport:
 
 
 async def petla_zbieracza(
-    baza: Baza, zrodla: Callable[[], Zrodla], zegar: Zegar, odstep_s: float = ODSTEP_S
+    baza: Baza,
+    zrodla: Callable[[], Zrodla],
+    zegar: Zegar,
+    odstep_s: float = ODSTEP_S,
+    przed_obiegiem: Callable[[], object] | None = None,
 ) -> None:
-    """Obieg co `odstep_s` sekund; `zrodla()` co obieg decyduje, które źródło powstaje od nowa."""
+    """Obieg co `odstep_s` sekund; `zrodla()` co obieg decyduje, które źródło powstaje od nowa.
+
+    `przed_obiegiem` (np. naprawa ścieżek w crontabie) rusza na początku każdego obiegu.
+    """
     while True:
+        try:
+            if przed_obiegiem is not None:
+                await asyncio.to_thread(przed_obiegiem)
+        except Exception:
+            log.exception("czynność przed obiegiem zbieracza zawiodła")
         try:
             await asyncio.to_thread(zbierz, baza, zrodla(), zegar.teraz())
         except Exception:

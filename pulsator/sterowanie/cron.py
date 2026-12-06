@@ -5,8 +5,10 @@ from collections.abc import Callable
 from pathlib import Path
 
 from pulsator.baza import domyslna_sciezka
+from pulsator.harmonogram import sciezka_pulsatora
 from pulsator.model import Automat
 from pulsator.napisy import napisy
+from pulsator.sciezka_nakladki import wiersz_z_pelna_sciezka
 from pulsator.sterowanie import BladSterowania, wykonaj
 from pulsator.system import Polecenia
 from pulsator.zegar import Zegar
@@ -32,11 +34,14 @@ class SterownikCron:
         katalog_kopii: Path | None = None,
         python: str | None = None,
         uzytkownik: str | None = None,
+        program: str | None = None,
     ) -> None:
+        """`program` to pełna ścieżka `pulsator` dla wierszy z nakładką (cron nie zna PATH)."""
         self.polecenia = polecenia
         self.zegar = zegar
         self.katalog_kopii = katalog_kopii or domyslny_katalog_kopii()
         self.python = python or sys.executable
+        self.program = program or sciezka_pulsatora(self.python)
         self._zrodlo = ZrodloCron(polecenia, zegar, maszyna="-", uzytkownik=uzytkownik)
 
     def polecenie_w_tle(self, automat: Automat) -> list[str]:
@@ -47,7 +52,9 @@ class SterownikCron:
 
     def wstrzymaj(self, automat: Automat) -> None:
         def zakomentuj(wiersz: str) -> str | None:
-            return f"#{wiersz}{DOPISEK}" if self._to_ten(wiersz, automat) else None
+            if not self._to_ten(wiersz, automat):
+                return None
+            return f"#{wiersz_z_pelna_sciezka(wiersz, self.program)}{DOPISEK}"
 
         self._zmien(zakomentuj)
 
@@ -56,7 +63,9 @@ class SterownikCron:
             if not (wiersz.startswith("#") and wiersz.endswith(DOPISEK)):
                 return None
             pierwotny = wiersz[1 : -len(DOPISEK)]
-            return pierwotny if self._to_ten(pierwotny, automat) else None
+            if not self._to_ten(pierwotny, automat):
+                return None
+            return wiersz_z_pelna_sciezka(pierwotny, self.program)
 
         self._zmien(przywroc)
 

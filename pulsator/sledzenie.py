@@ -1,16 +1,20 @@
 """Przepinanie pojedynczego wpisu crona na nakładkę `pulsator uruchom <id>` z kopią i cofnięciem."""
 
-import shlex
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 
 from pulsator.baza import Baza
+from pulsator.harmonogram.cron import PREFIKS_WSTRZYMANIA
 from pulsator.model import Automat
+from pulsator.sciezka_nakladki import wiersz_z_pelna_sciezka, wywolanie_nakladki
+from pulsator.sterowanie.cron import DOPISEK
 from pulsator.system import Polecenia
 from pulsator.zegar import Zegar
 from pulsator.zrodla.cron import rozbierz_wiersz_crona
 
 KATALOG_KOPII = "kopie-crontaba"
+log = logging.getLogger(__name__)
 
 
 class BladSledzenia(Exception):
@@ -79,8 +83,13 @@ def _oryginalny_wiersz(baza: Baza, automat_id: str) -> str | None:
     return str(w["oryginalny_wiersz"]) if w else None
 
 
-def zamien_wiersz_na_nakladke(crontab: str, automat_id: str) -> tuple[str, str, str] | None:
-    """Zamienia jeden wiersz na `pulsator uruchom <id>`; None jeśli już jest przepięty."""
+def zamien_wiersz_na_nakladke(
+    crontab: str, automat_id: str, program: str = "pulsator"
+) -> tuple[str, str, str] | None:
+    """Zamienia jeden wiersz na `<program> uruchom <id>`; None jeśli już jest przepięty.
+
+    `program` to pełna ścieżka do `pulsator`: cron ma w PATH tylko /usr/bin:/bin.
+    """
     wiersze = crontab.splitlines(keepends=True)
     for i, surowy_z_koncem in enumerate(wiersze):
         surowy, koniec = _podziel_wiersz(surowy_z_koncem)
@@ -89,7 +98,7 @@ def zamien_wiersz_na_nakladke(crontab: str, automat_id: str) -> tuple[str, str, 
             continue
         if rozbity.nakladka:
             return None
-        wywolanie = f"pulsator uruchom {shlex.quote(automat_id)}"
+        wywolanie = wywolanie_nakladki(program, automat_id)
         wiersze[i] = f"{rozbity.prefiks}{wywolanie}{rozbity.komentarz_sufiks}{koniec}"
         return "".join(wiersze), surowy, rozbity.polecenie
     raise BladSledzenia("brak_wpisu_w_crontabie", 409)
@@ -108,12 +117,12 @@ def przywroc_wiersz_crontaba(crontab: str, automat_id: str, oryginalny_wiersz: s
 
 
 def wlacz_sledzenie(
-    baza: Baza, polecenia: Polecenia, zegar: Zegar, automat_id: str
+    baza: Baza, polecenia: Polecenia, zegar: Zegar, automat_id: str, program: str = "pulsator"
 ) -> WynikSledzenia:
     """Tworzy kopię crontaba, przepina jeden wpis na nakładkę i zapisuje oryginał w bazie (S16)."""
     _automat_crona(baza, automat_id)
     stary_crontab = _odczytaj_crontab(polecenia)
-    zmiana = zamien_wiersz_na_nakladke(stary_crontab, automat_id)
+    zmiana = zamien_wiersz_na_nakladke(stary_crontab, automat_id, program)
     if zmiana is None:
         with baza.polaczenie:
             baza.polaczenie.execute("UPDATE automat SET sledzony = 1 WHERE id = ?", (automat_id,))
@@ -151,3 +160,45 @@ def wylacz_sledzenie(
         baza.polaczenie.execute("UPDATE automat SET sledzony = 0 WHERE id = ?", (automat_id,))
         baza.polaczenie.execute("DELETE FROM sledzenie_cron WHERE automat_id = ?", (automat_id,))
     return WynikSledzenia(automat_id, False, kopia)
+
+
+def _napraw_wiersz(wiersz: str, program: str) -> str:
+    """Pełna ścieżka w wierszu z nakładką, także wstrzymanym przez panel albo Harmonogram."""
+    if wiersz.startswith(PREFIKS_WSTRZYMANIA):
+        reszta = wiersz[len(PREFIKS_WSTRZYMANIA) :]
+        return PREFIKS_WSTRZYMANIA + wiersz_z_pelna_sciezka(reszta, program)
+    if wiersz.startswith("#") and wiersz.endswith(DOPISEK):
+        srodek = wiersz[1 : -len(DOPISEK)]
+        return f"#{wiersz_z_pelna_sciezka(srodek, program)}{DOPISEK}"
+    return wiersz_z_pelna_sciezka(wiersz, program)
+
+
+def napraw_crontab(crontab: str, program: str) -> str:
+    """Crontab, w którym wiersze z samym `pulsator uruchom` mają pełną ścieżkę programu."""
+    wiersze = crontab.splitlines(keepends=True)
+    for i, surowy_z_koncem in enumerate(wiersze):
+        surowy, koniec = _podziel_wiersz(surowy_z_koncem)
+        wiersze[i] = _napraw_wiersz(surowy, program) + koniec
+    return "".join(wiersze)
+
+
+def napraw_sciezki_w_crontabie(
+    polecenia: Polecenia, zegar: Zegar, katalog_danych: Path, program: str
+) -> Path | None:
+    """Naprawa instalacji sprzed pełnej ścieżki: kopia crontaba, potem zapis poprawionych wierszy.
+
+    Zwraca ścieżkę kopii; None, gdy nie było czego zmieniać albo odczyt lub zapis zawiódł.
+    """
+    odczyt = polecenia.uruchom(["crontab", "-l"])
+    if odczyt.kod != 0:
+        return None
+    nowy = napraw_crontab(odczyt.wyjscie, program)
+    if nowy == odczyt.wyjscie:
+        return None
+    kopia = kopia_crontaba(katalog_danych, odczyt.wyjscie, zegar)
+    try:
+        _zapisz_crontab(polecenia, nowy)
+    except BladSledzenia:
+        log.warning("nie zapisano crontaba z pełną ścieżką pulsatora; kopia: %s", kopia)
+        return None
+    return kopia

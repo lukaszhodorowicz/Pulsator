@@ -10,6 +10,7 @@ from starlette.testclient import TestClient
 
 from pulsator.baza import Baza
 from pulsator.dostep import Dostep, skrot_hasla
+from pulsator.system import SystemowePolecenia
 from pulsator.zegar import StalyZegar
 
 TERAZ = datetime(2026, 12, 6, 11, 0, tzinfo=UTC)
@@ -25,6 +26,23 @@ def _skrot() -> str:
 def nowy_dostep(zegar: StalyZegar | None = None) -> Dostep:
     """Dostęp z hasłem HASLO; skrót liczony raz na całe testy."""
     return Dostep(skrot=_skrot(), klucz=KLUCZ, zegar=zegar or StalyZegar(TERAZ))
+
+
+@pytest.fixture(autouse=True)
+def bez_prawdziwych_polecen(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Zasada 3: testy nie wołają prawdziwych poleceń (np. `crontab -` użytkownika).
+
+    Wyjątek: testy samej warstwy systemu, które podstawiają subprocess.Popen.
+    """
+    if request.module.__name__ == "tests.test_system":
+        return
+
+    def blokada(_self: object, polecenie: list[str], *_a: object, **_k: object) -> None:
+        raise AssertionError(f"test woła prawdziwe polecenie {polecenie}; użyj UdawanePolecenia")
+
+    monkeypatch.setattr(SystemowePolecenia, "uruchom", blokada)
 
 
 @pytest.fixture

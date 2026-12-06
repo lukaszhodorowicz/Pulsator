@@ -24,8 +24,8 @@ WZOR_MAKRO = re.compile(r"^(\s*)(@\S+)(\s+)(.*)$")
 WZOR_PIEC = re.compile(r"^(\s*)(\S+\s+\S+\s+\S+\s+\S+\s+\S+)(\s+)(.*)$")
 KOMENTARZ = re.compile(r"\s#\s*(.*?)\s*$")
 KOMENTARZ_SUFIKS = re.compile(r"\s+#\s*.*$")
-NAKLADKA = re.compile(r"(?:^|[\s/])pulsator\s+uruchom\s+(\S+)(?:\s+--)?\s*")
-SAMA_NAKLADKA = re.compile(r"(?:\S*/)?pulsator\s+uruchom\s+\S+")
+NAKLADKA = re.compile(r"(?:^|[\s/])pulsator'?\s+uruchom\s+(\S+)(?:\s+--)?\s*")
+SAMA_NAKLADKA = re.compile(r"(?:'[^']*/|\S*/)?pulsator'?\s+uruchom\s+\S+")
 ROZSZERZENIA = {"py", "sh", "bash", "zsh", "js", "mjs", "ts", "rb", "pl", "php"}
 POMIJANE = {
     "cd", "env", "nice", "ionice", "nohup", "flock", "timeout", "exec", "sudo", "time",

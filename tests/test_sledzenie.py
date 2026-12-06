@@ -17,6 +17,7 @@ from pulsator.zrodla.cron import ZrodloCron
 from tests.conftest import TERAZ, nowy_dostep, zaloguj
 
 OK = WynikPolecenia
+PROGRAM = "/opt/pulsator/bin/pulsator"
 CRONTAB = (
     "# m h dom mon dow command\n"
     "SHELL=/bin/bash\n"
@@ -80,6 +81,7 @@ def _przygotuj(
                 zrodla=lambda: {"cron": _zrodlo(polecenia)},
                 polecenia=polecenia,
                 dostep=nowy_dostep(),
+                program=PROGRAM,
             )
         )
     )
@@ -122,7 +124,7 @@ def test_S16_sledz_tworzy_kopie_przed_zmiana_i_zmienia_jeden_wiersz(baza: Baza) 
     assert len(roznice) == 1
     idx, _, zmieniony = roznice[0]
     assert idx == 4
-    assert zmieniony == f"*/15 * * * * pulsator uruchom {cel.id}\n"
+    assert zmieniony == f"*/15 * * * * {PROGRAM} uruchom {cel.id}\n"
 
     # W bazie zostało oryginalne polecenie (z przekierowaniem) i flaga sledzony=True
     z_bazy = baza.automat(cel.id)
@@ -140,7 +142,7 @@ def test_S16_przepiety_wpis_zachowuje_wzor_komentarz_i_dziala_z_nakladka(baza: B
 
     # Wzór czasu (z wcięciem i odstępami) i komentarz bez zmian
     assert (
-        f"  15   3 * * *   pulsator uruchom {cel.id}  # Nocna kopia\n"
+        f"  15   3 * * *   {PROGRAM} uruchom {cel.id}  # Nocna kopia\n"
         in polecenia.crontab.splitlines(keepends=True)
     )
 
@@ -228,7 +230,7 @@ def test_blizniacze_polecenia_zmieniaja_sie_niezaleznie(baza: Baza) -> None:
 
     assert klient.post(f"/api/automat/{wybrany.id}/sledz").status_code == 200
     linie = polecenia.crontab.splitlines()
-    assert f"0 8 * * * pulsator uruchom {wybrany.id}" in linie
+    assert f"0 8 * * * {PROGRAM} uruchom {wybrany.id}" in linie
     assert "30 11 * * * /bin/x.sh" in linie
 
 

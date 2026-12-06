@@ -6,6 +6,7 @@ import json
 import platform
 import re
 from collections.abc import AsyncIterator, Callable, Mapping
+from functools import partial
 from html import escape
 from pathlib import Path
 
@@ -19,12 +20,17 @@ from starlette.staticfiles import StaticFiles
 from pulsator.baza import Baza
 from pulsator.dostep import Dostep
 from pulsator.harmonogram import Harmonogram, domyslny_harmonogram, sciezka_pulsatora
-from pulsator.model import Automat
 from pulsator.napisy import napisy
 from pulsator.nowy_automat import BladNowegoAutomatu, utworz_automat_ze_skilla
 from pulsator.panel.bramka import Bramka, trasy_logowania
+from pulsator.panel.leniwy_harmonogram import LeniwyHarmonogram
 from pulsator.skille import wykryj_skille
-from pulsator.sledzenie import BladSledzenia, wlacz_sledzenie, wylacz_sledzenie
+from pulsator.sledzenie import (
+    BladSledzenia,
+    napraw_sciezki_w_crontabie,
+    wlacz_sledzenie,
+    wylacz_sledzenie,
+)
 from pulsator.sterowanie import BladSterowania, Sterownik, domyslne_sterowniki
 from pulsator.system import Polecenia, SystemowePolecenia
 from pulsator.szczegoly import szczegoly_automatu
@@ -52,34 +58,6 @@ def strona_z_napisami() -> str:
 
 def _blad(klucz: str, kod: int) -> JSONResponse:
     return JSONResponse({"blad": napisy()[klucz]}, status_code=kod)
-
-
-class _LeniwyHarmonogram:
-    """Tworzy domyślny harmonogram systemu dopiero przy pierwszej akcji, nie przy starcie."""
-
-    def __init__(self, buduj: Callable[[], Harmonogram]) -> None:
-        self._buduj = buduj
-        self._cel: Harmonogram | None = None
-
-    def _daj(self) -> Harmonogram:
-        if self._cel is None:
-            self._cel = self._buduj()
-        return self._cel
-
-    def zapisz(self, automat: Automat) -> None:
-        self._daj().zapisz(automat)
-
-    def usun(self, automat_id: str) -> None:
-        self._daj().usun(automat_id)
-
-    def wstrzymaj(self, automat_id: str) -> None:
-        self._daj().wstrzymaj(automat_id)
-
-    def wznow(self, automat_id: str) -> None:
-        self._daj().wznow(automat_id)
-
-    def uruchom_teraz(self, automat_id: str) -> None:
-        self._daj().uruchom_teraz(automat_id)
 
 
 def domyslne_zrodla(zegar: Zegar, polecenia: Polecenia | None = None) -> Callable[[], Zrodla]:
@@ -114,32 +92,46 @@ def utworz_aplikacje(
     harmonogram: Harmonogram | None = None,
     katalog_claude: Path | None = None,
     dostep: Dostep | None = None,
+    program: str | None = None,
 ) -> Starlette:
-    """Panel za bramką logowania; bez podanego dostępu hasło z pliku ustawień (brak = BrakHasla)."""
+    """Panel za bramką logowania; bez podanego dostępu hasło z pliku ustawień (brak = BrakHasla).
+
+    `program` to ścieżka `pulsator` do wierszy crona (domyślnie obok bieżącego Pythona).
+    """
     zegar_panelu = zegar or SystemowyZegar()
     dostep_panelu = dostep or Dostep.z_pliku(zegar_panelu)
     baza_panelu = baza or Baza()
     polecenia_panelu = polecenia or SystemowePolecenia()
+    program_panelu = program or sciezka_pulsatora()
     zrodla_panelu = zrodla or domyslne_zrodla(zegar_panelu, polecenia_panelu)
     harmonogram_panelu: Harmonogram = (
         harmonogram
         if harmonogram is not None
-        else _LeniwyHarmonogram(
+        else LeniwyHarmonogram(
             lambda: domyslny_harmonogram(
                 polecenia=polecenia_panelu,
                 zegar=zegar_panelu,
                 katalog_kopii=baza_panelu.sciezka.parent / "kopie-crontab",
-                polecenie_pulsatora=sciezka_pulsatora(),
+                polecenie_pulsatora=program_panelu,
             )
         )
     )
     sterowniki_panelu = sterowniki or domyslne_sterowniki(
-        polecenia_panelu, zegar_panelu, harmonogram_panelu
+        polecenia_panelu, zegar_panelu, harmonogram_panelu, program_panelu
     )
+
+    # Wiersze crona z samym `pulsator uruchom` dostają pełną ścieżkę: przy starcie i co obieg.
+    napraw_sciezki = partial(
+        napraw_sciezki_w_crontabie,
+        polecenia_panelu, zegar_panelu, baza_panelu.sciezka.parent, program_panelu,
+    )  # fmt: skip
 
     @contextlib.asynccontextmanager
     async def cykl_zycia(_: Starlette) -> AsyncIterator[None]:
-        zadanie = asyncio.create_task(petla_zbieracza(baza_panelu, zrodla_panelu, zegar_panelu))
+        await asyncio.to_thread(napraw_sciezki)
+        zadanie = asyncio.create_task(
+            petla_zbieracza(baza_panelu, zrodla_panelu, zegar_panelu, przed_obiegiem=napraw_sciezki)
+        )
         try:
             yield
         finally:
@@ -254,7 +246,9 @@ def utworz_aplikacje(
             wynik = (
                 wylacz_sledzenie(baza_panelu, polecenia_panelu, zegar_panelu, automat_id)
                 if wylacz
-                else wlacz_sledzenie(baza_panelu, polecenia_panelu, zegar_panelu, automat_id)
+                else wlacz_sledzenie(
+                    baza_panelu, polecenia_panelu, zegar_panelu, automat_id, program_panelu
+                )
             )
         except BladSledzenia as blad:
             return _blad(blad.klucz, blad.kod_http)

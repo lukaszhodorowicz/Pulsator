@@ -57,16 +57,22 @@ class SterownikPulsatora:
 
 
 def domyslne_sterowniki(
-    polecenia: Polecenia, zegar: Zegar, harmonogram: Harmonogram | None = None
+    polecenia: Polecenia,
+    zegar: Zegar,
+    harmonogram: Harmonogram | None = None,
+    program: str | None = None,
 ) -> Mapping[str, Sterownik]:
-    """Sterownik dla każdego źródła; bez Harmonogramu automaty Pulsatora nie mają sterownika."""
+    """Sterownik dla każdego źródła; bez Harmonogramu automaty Pulsatora nie mają sterownika.
+
+    `program` to pełna ścieżka `pulsator` do wierszy crona z nakładką.
+    """
     from pulsator.sterowanie.cron import SterownikCron
     from pulsator.sterowanie.launchd import SterownikLaunchd
     from pulsator.sterowanie.systemd import SterownikSystemd
     from pulsator.sterowanie.windows import SterownikWindows
 
     sterowniki: dict[str, Sterownik] = {
-        "cron": SterownikCron(polecenia, zegar),
+        "cron": SterownikCron(polecenia, zegar, program=program),
         "systemd": SterownikSystemd(polecenia),
         "launchd": SterownikLaunchd(polecenia),
         "harmonogram": SterownikWindows(polecenia),

@@ -10,6 +10,7 @@ from starlette.testclient import TestClient
 from pulsator.baza import Baza
 from pulsator.model import Automat, Przebieg, StanUslugi
 from pulsator.panel import utworz_aplikacje
+from pulsator.system import UdawanePolecenia
 from pulsator.zbieracz import zbierz
 from pulsator.zegar import StalyZegar
 from pulsator.zrodla import UdawaneZrodlo, ZrodloAutomatow
@@ -209,7 +210,12 @@ def test_zrodlo_bez_metody_terminy_uzywa_nastepny(baza: Baza) -> None:
 def test_panel_zbiera_w_tle_po_starcie(baza: Baza) -> None:
     zrodlo = UdawaneZrodlo([automat()], {"a1": [Przebieg("a1", TERAZ, "udany")]})
     aplikacja = utworz_aplikacje(
-        baza, StalyZegar(TERAZ), lambda: {"cron": zrodlo}, dostep=nowy_dostep()
+        baza,
+        StalyZegar(TERAZ),
+        lambda: {"cron": zrodlo},
+        polecenia=UdawanePolecenia(),
+        dostep=nowy_dostep(),
+        program="/opt/pulsator/bin/pulsator",
     )
     with zaloguj(TestClient(aplikacja)) as klient:
         for _ in range(200):
