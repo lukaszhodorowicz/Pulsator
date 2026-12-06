@@ -3,11 +3,11 @@
 import os
 import sqlite3
 from dataclasses import astuple, fields
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from pulsator.model import Automat, Przebieg
+from pulsator.model import Automat, Przebieg, StanUslugi
 
 SCHEMAT = """
 CREATE TABLE IF NOT EXISTS maszyna (
@@ -31,6 +31,12 @@ CREATE TABLE IF NOT EXISTS przebieg (
     powod TEXT, koniec_wydruku TEXT
 );
 CREATE INDEX IF NOT EXISTS przebieg_automat_start ON przebieg(automat_id, start);
+CREATE TABLE IF NOT EXISTS termin (
+    automat_id TEXT NOT NULL, chwila TEXT NOT NULL, PRIMARY KEY (automat_id, chwila)
+);
+CREATE TABLE IF NOT EXISTS stan_uslugi (
+    automat_id TEXT PRIMARY KEY, stan TEXT NOT NULL, od TEXT, restarty INTEGER NOT NULL DEFAULT 0
+);
 CREATE TABLE IF NOT EXISTS ustawienia (
     klucz TEXT PRIMARY KEY, wartosc TEXT NOT NULL
 );
@@ -38,6 +44,17 @@ CREATE TABLE IF NOT EXISTS ustawienia (
 
 POLA_AUTOMATU = [p.name for p in fields(Automat)]
 LOGICZNE = {"schowany", "wstrzymany", "sledzony", "grupa_uzytkownika"}
+POLA_PRZEBIEGU = "koniec, kod, czas_s, powod, koniec_wydruku"
+
+
+def _iso(chwila: datetime) -> str:
+    """Chwila w UTC, żeby porównania tekstów w SQLite szły zgodnie z czasem."""
+    return chwila.astimezone(UTC).isoformat() if chwila.tzinfo else chwila.isoformat()
+
+
+def _wartosci_przebiegu(p: Przebieg) -> tuple[Any, ...]:
+    koniec = _iso(p.koniec) if p.koniec else None
+    return (p.wynik, koniec, p.kod, p.czas_s, p.powod, p.koniec_wydruku)
 
 
 def domyslna_sciezka() -> Path:
@@ -131,26 +148,98 @@ class Baza:
     def dodaj_przebieg(self, przebieg: Przebieg) -> None:
         with self.polaczenie:
             self.polaczenie.execute(
-                "INSERT INTO przebieg (automat_id, start, wynik, koniec, kod, czas_s, powod,"
-                " koniec_wydruku) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (
-                    przebieg.automat_id,
-                    przebieg.start.isoformat(),
-                    przebieg.wynik,
-                    przebieg.koniec.isoformat() if przebieg.koniec else None,
-                    przebieg.kod,
-                    przebieg.czas_s,
-                    przebieg.powod,
-                    przebieg.koniec_wydruku,
-                ),
+                f"INSERT INTO przebieg (automat_id, start, wynik, {POLA_PRZEBIEGU})"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (przebieg.automat_id, _iso(przebieg.start), *_wartosci_przebiegu(przebieg)),
             )
+
+    def zapisz_przebieg(self, przebieg: Przebieg) -> bool:
+        """Dopisuje przebieg albo poprawia ten z tym samym startem; True = nowy przebieg."""
+        klucz = (przebieg.automat_id, _iso(przebieg.start))
+        w = self.polaczenie.execute(
+            f"SELECT id, wynik, {POLA_PRZEBIEGU} FROM przebieg WHERE automat_id = ? AND start = ?",
+            klucz,
+        ).fetchone()
+        if w is None:
+            self.dodaj_przebieg(przebieg)
+            return True
+        wartosci = _wartosci_przebiegu(przebieg)
+        if tuple(w)[1:] != wartosci:
+            with self.polaczenie:
+                self.polaczenie.execute(
+                    "UPDATE przebieg SET wynik = ?, koniec = ?, kod = ?, czas_s = ?, powod = ?,"
+                    " koniec_wydruku = ? WHERE id = ?",
+                    (*wartosci, w["id"]),
+                )
+        return False
+
+    def ostatni_start(self, automat_id: str) -> datetime | None:
+        w = self.polaczenie.execute(
+            "SELECT MAX(start) AS s FROM przebieg WHERE automat_id = ?", (automat_id,)
+        ).fetchone()
+        return datetime.fromisoformat(w["s"]) if w["s"] else None
+
+    def usun_automat(self, automat_id: str) -> None:
+        """Usuwa automat, który zniknął ze źródła, razem z jego przebiegami i terminami."""
+        with self.polaczenie:
+            for tabela, pole in (
+                ("przebieg", "automat_id"),
+                ("termin", "automat_id"),
+                ("stan_uslugi", "automat_id"),
+                ("automat", "id"),
+            ):
+                self.polaczenie.execute(f"DELETE FROM {tabela} WHERE {pole} = ?", (automat_id,))
+
+    def zapisz_terminy(self, automat_id: str, terminy: list[datetime], teraz: datetime) -> None:
+        """Przyszłe terminy zastępuje nowymi; minione zostają do sprawdzania spóźnień."""
+        with self.polaczenie:
+            self.polaczenie.execute(
+                "DELETE FROM termin WHERE automat_id = ? AND chwila >= ?", (automat_id, _iso(teraz))
+            )
+            self.polaczenie.executemany(
+                "INSERT OR IGNORE INTO termin (automat_id, chwila) VALUES (?, ?)",
+                [(automat_id, _iso(t)) for t in terminy],
+            )
+
+    def terminy(self, automat_id: str, od: datetime, do: datetime) -> list[datetime]:
+        wiersze = self.polaczenie.execute(
+            "SELECT chwila FROM termin WHERE automat_id = ? AND chwila >= ? AND chwila < ?"
+            " ORDER BY chwila",
+            (automat_id, _iso(od), _iso(do)),
+        )
+        return [datetime.fromisoformat(w["chwila"]) for w in wiersze]
+
+    def zapisz_stan_uslugi(self, automat_id: str, stan: StanUslugi | None) -> None:
+        with self.polaczenie:
+            self.polaczenie.execute("DELETE FROM stan_uslugi WHERE automat_id = ?", (automat_id,))
+            if stan is not None:
+                self.polaczenie.execute(
+                    "INSERT INTO stan_uslugi (automat_id, stan, od, restarty) VALUES (?, ?, ?, ?)",
+                    (automat_id, stan.stan, _iso(stan.od) if stan.od else None, stan.restarty),
+                )
+
+    def stan_uslugi(self, automat_id: str) -> StanUslugi | None:
+        w = self.polaczenie.execute(
+            "SELECT * FROM stan_uslugi WHERE automat_id = ?", (automat_id,)
+        ).fetchone()
+        if w is None:
+            return None
+        od = datetime.fromisoformat(w["od"]) if w["od"] else None
+        return StanUslugi(stan=w["stan"], od=od, restarty=w["restarty"])
+
+    def usun_starsze(self, granica: datetime) -> int:
+        """Czyści przebiegi i terminy sprzed granicy; zwraca liczbę usuniętych przebiegów."""
+        with self.polaczenie:
+            k = self.polaczenie.execute("DELETE FROM przebieg WHERE start < ?", (_iso(granica),))
+            self.polaczenie.execute("DELETE FROM termin WHERE chwila < ?", (_iso(granica),))
+        return k.rowcount
 
     def przebiegi(self, automat_id: str, od: datetime | None = None) -> list[Przebieg]:
         zapytanie = "SELECT * FROM przebieg WHERE automat_id = ?"
         parametry: list[str] = [automat_id]
         if od is not None:
             zapytanie += " AND start >= ?"
-            parametry.append(od.isoformat())
+            parametry.append(_iso(od))
         wiersze = self.polaczenie.execute(zapytanie + " ORDER BY start", parametry)
         return [
             Przebieg(

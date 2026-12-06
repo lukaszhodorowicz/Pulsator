@@ -161,6 +161,19 @@ class ZrodloCron:
         wpis = self._wpis_automatu(automat)
         return wpis.wzor.nastepny(self.zegar.teraz(), self.strefa) if wpis else None
 
+    def terminy(self, automat: Automat, od: datetime, do: datetime) -> list[datetime]:
+        """Terminy z wzoru w oknie od..do (od włącznie, do wyłącznie)."""
+        wpis = self._wpis_automatu(automat)
+        wynik: list[datetime] = []
+        if not wpis:
+            return wynik
+        t = wpis.wzor.nastepny(od - timedelta(minutes=1), self.strefa)
+        while t is not None and t < do:
+            if t >= od:
+                wynik.append(t)
+            t = wpis.wzor.nastepny(t, self.strefa)
+        return wynik
+
     def poprzedni(self, automat: Automat) -> datetime | None:
         """Ostatni termin z wzoru nie później niż teraz."""
         wpis = self._wpis_automatu(automat)

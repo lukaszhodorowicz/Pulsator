@@ -187,3 +187,11 @@ def test_odczyt_nie_zmienia_systemu() -> None:
         z.stan_uslugi(a)
     zapisy = {"start", "stop", "restart", "enable", "disable", "edit", "kill", "set-property"}
     assert not [w for w in p.wywolania if zapisy & set(w)]
+
+
+def test_terminy_timera_to_najblizszy_termin_w_oknie() -> None:
+    """S6: timer zna tylko najbliższy termin."""
+    z = zrodlo(system())
+    z.automaty()
+    assert z.terminy(kopia(), NASTEPNY, NASTEPNY + timedelta(hours=1)) == [NASTEPNY]
+    assert z.terminy(kopia(), NASTEPNY + timedelta(seconds=1), NASTEPNY + timedelta(hours=1)) == []

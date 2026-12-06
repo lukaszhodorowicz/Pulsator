@@ -41,3 +41,17 @@ class Przebieg:
     czas_s: float | None = None
     powod: str | None = None
     koniec_wydruku: str | None = None
+
+
+@dataclass(frozen=True)
+class StanUslugi:
+    """Stan usługi bez pory: chodzi albo stoi, od kiedy i ile razy się restartowała."""
+
+    stan: Literal["chodzi", "stoi"]
+    od: datetime | None
+    restarty: int
+
+    @property
+    def kafel(self) -> Literal["dziala", "padlo"]:
+        """Stojąca usługa liczy się w panelu jako padła (S14)."""
+        return "dziala" if self.stan == "chodzi" else "padlo"

@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Literal
 
-from pulsator.model import Automat, Przebieg
+from pulsator.model import Automat, Przebieg, StanUslugi
 from pulsator.system import Polecenia
 from pulsator.zrodla.dziennik_systemd import przebiegi_z_dziennika
 
@@ -14,20 +14,6 @@ SYSTEMCTL = ["systemctl", "--user"]
 POLA_SHOW = "Description,FragmentPath,ExecStart,ActiveState,ActiveEnterTimestamp,NRestarts"
 KATALOGI_SYSTEMU = ("/usr/", "/lib/")
 _ARGV = re.compile(r"argv\[\]=(.*?) ;")
-
-
-@dataclass(frozen=True)
-class StanUslugi:
-    """Stan usługi bez pory: chodzi albo stoi, od kiedy i ile razy się restartowała."""
-
-    stan: Literal["chodzi", "stoi"]
-    od: datetime | None
-    restarty: int
-
-    @property
-    def kafel(self) -> Literal["dziala", "padlo"]:
-        """Stojąca usługa liczy się w panelu jako padła (S14)."""
-        return "dziala" if self.stan == "chodzi" else "padlo"
 
 
 def _chwila_usec(wartosc: Any) -> datetime | None:
@@ -149,6 +135,11 @@ class ZrodloSystemd:
                 usluga = f"systemd:{timer.get('activates', '')}"
                 self._nastepne[usluga] = _chwila_usec(timer.get("next"))
         return self._nastepne.get(automat.id)
+
+    def terminy(self, automat: Automat, od: datetime, do: datetime) -> list[datetime]:
+        """Timer zna tylko najbliższy termin."""
+        n = self.nastepny(automat)
+        return [n] if n is not None and od <= n < do else []
 
     def stan_uslugi(self, automat: Automat) -> StanUslugi | None:
         """Stan usługi ciągłej z ActiveState, ActiveEnterTimestamp i NRestarts (S13, S14)."""

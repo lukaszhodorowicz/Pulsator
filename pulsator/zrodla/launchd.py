@@ -5,9 +5,8 @@ import platform
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Literal
 
-from pulsator.model import Automat, Przebieg, Rodzaj, Wynik
+from pulsator.model import Automat, Przebieg, Rodzaj, StanUslugi, Wynik
 from pulsator.system import Polecenia, SystemowePolecenia
 from pulsator.zegar import SystemowyZegar, Zegar
 from pulsator.zrodla.launchd_harmonogram import (
@@ -35,14 +34,17 @@ STANY_STOJACE = {"not running", "waiting", "spawn scheduled"}
 
 
 @dataclass(frozen=True)
-class StanUslugiLaunchd:
-    stan: Literal["chodzi", "stoi"]
+class StanUslugiLaunchd(StanUslugi):
+    """StanUslugi z polami launchctl; zbieracz zapisuje go do bazy jak każdy stan usługi."""
+
     pid: int | None = None
-    od_kiedy: datetime | None = None
     ostatni_kod: int | None = None
     stan_launchd: str | None = None
     uruchomienia: int | None = None
-    restarty: int = 0
+
+    @property
+    def od_kiedy(self) -> datetime | None:
+        return self.od
 
 
 @dataclass(frozen=True)
@@ -180,11 +182,11 @@ class ZrodloLaunchd:
         stan_uslugi = StanUslugiLaunchd(
             stan="chodzi" if chodzi else "stoi",
             pid=pid,
-            od_kiedy=od_kiedy,
+            od=od_kiedy,
+            restarty=restarty,
             ostatni_kod=odczyt.ostatni_kod,
             stan_launchd=odczyt.stan,
             uruchomienia=odczyt.uruchomienia,
-            restarty=restarty,
         )
         self._stany_uslug[automat.id] = stan_uslugi
 
@@ -208,7 +210,8 @@ class ZrodloLaunchd:
         stan_uslugi = StanUslugiLaunchd(
             stan="chodzi" if chodzi else "stoi",
             pid=odczyt.pid if chodzi else None,
-            od_kiedy=teraz if chodzi else None,
+            od=teraz if chodzi else None,
+            restarty=0,
             ostatni_kod=odczyt.ostatni_kod,
             stan_launchd=odczyt.stan,
             uruchomienia=odczyt.uruchomienia,

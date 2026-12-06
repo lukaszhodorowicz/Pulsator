@@ -1,5 +1,9 @@
-"""Aplikacja starlette panelu: strona, stan, szczegóły automatu, grupy, chowanie i zaślepki 501."""
+"""Aplikacja starlette panelu: strona, stan, zbieracz, szczegóły automatu, grupy, zaślepki 501."""
 
+import asyncio
+import contextlib
+import platform
+from collections.abc import AsyncIterator, Callable
 from html import escape
 from pathlib import Path
 
@@ -11,9 +15,15 @@ from starlette.staticfiles import StaticFiles
 
 from pulsator.baza import Baza
 from pulsator.napisy import napisy
+from pulsator.system import Polecenia, SystemowePolecenia
 from pulsator.szczegoly import szczegoly_automatu
 from pulsator.widok import stan_panelu
+from pulsator.zbieracz import Zrodla, petla_zbieracza
 from pulsator.zegar import SystemowyZegar, Zegar
+from pulsator.zrodla.cron import ZrodloCron
+from pulsator.zrodla.harmonogram_windows import ZrodloHarmonogramWindows
+from pulsator.zrodla.launchd import ZrodloLaunchd
+from pulsator.zrodla.systemd import ZrodloSystemd
 
 STATYCZNE = Path(__file__).parent / "statyczne"
 
@@ -30,9 +40,46 @@ def _blad(klucz: str, kod: int) -> JSONResponse:
     return JSONResponse({"blad": napisy()[klucz]}, status_code=kod)
 
 
-def utworz_aplikacje(baza: Baza | None = None, zegar: Zegar | None = None) -> Starlette:
+def domyslne_zrodla(zegar: Zegar, polecenia: Polecenia | None = None) -> Callable[[], Zrodla]:
+    """Źródła tego komputera; niedostępne (np. systemd na Macu) zbieracz pomija.
+
+    Cron i systemd trzymają w pamięci jeden odczyt systemu, więc powstają co obieg od nowa.
+    Launchd i Harmonogram Windows składają historię z różnicy kolejnych odczytów, więc żyją
+    przez cały czas pracy panelu.
+    """
+    system = polecenia or SystemowePolecenia()
+    launchd = ZrodloLaunchd(polecenia=system, zegar=zegar)
+    windows = ZrodloHarmonogramWindows(system, platform.node())
+
+    def zrodla() -> Zrodla:
+        return {
+            "cron": ZrodloCron(system, zegar),
+            "systemd": ZrodloSystemd(system, platform.node()),
+            "launchd": launchd,
+            "harmonogram": windows,
+        }
+
+    return zrodla
+
+
+def utworz_aplikacje(
+    baza: Baza | None = None,
+    zegar: Zegar | None = None,
+    zrodla: Callable[[], Zrodla] | None = None,
+) -> Starlette:
     baza_panelu = baza or Baza()
     zegar_panelu = zegar or SystemowyZegar()
+    zrodla_panelu = zrodla or domyslne_zrodla(zegar_panelu)
+
+    @contextlib.asynccontextmanager
+    async def cykl_zycia(_: Starlette) -> AsyncIterator[None]:
+        zadanie = asyncio.create_task(petla_zbieracza(baza_panelu, zrodla_panelu, zegar_panelu))
+        try:
+            yield
+        finally:
+            zadanie.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await zadanie
 
     async def strona(_: Request) -> Response:
         tytul = escape(napisy()["tytul"])
@@ -105,4 +152,4 @@ def utworz_aplikacje(baza: Baza | None = None, zegar: Zegar | None = None) -> St
         Route(f"/api/automat/{{id}}/{akcja}", zaslepka, methods=["POST"])
         for akcja in AKCJE_ZASLEPKI
     ]
-    return Starlette(routes=trasy)
+    return Starlette(routes=trasy, lifespan=cykl_zycia)

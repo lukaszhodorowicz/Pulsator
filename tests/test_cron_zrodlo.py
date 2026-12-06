@@ -253,3 +253,12 @@ def test_bez_klikniecia_nic_nie_zapisuje_do_crontaba() -> None:
         z.nastepny(a)
         z.spozniony(a)
     assert all(w[:2] != ["crontab", "-"] and w[-1:] != ["-"] for w in p.wywolania)
+
+
+def test_terminy_z_wzoru_w_oknie() -> None:
+    """S6: zaplanowane przebiegi na oś doby; od włącznie, do wyłącznie."""
+    z, _ = zrodlo()
+    a = po_nazwie(z)["pobierz-ustawienia"]
+    terminy = z.terminy(a, TERAZ, TERAZ + timedelta(hours=1))
+    assert terminy == [TERAZ + timedelta(minutes=m) for m in (0, 15, 30, 45)]
+    assert z.terminy(a, TERAZ + timedelta(seconds=1), TERAZ + timedelta(minutes=15)) == []
