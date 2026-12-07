@@ -154,3 +154,6 @@ Dostęp i instalacja
 Co trwa teraz
 36. Dopóki automat pracuje, panel pokazuje go na pasku „Teraz pracuje” z licznikiem czasu, a jego wiersz ma poświatę i ikonę „trwa”.
 37. Automat z crona bez śledzenia nie jest pokazywany jako trwający, bo nie wiadomo, kiedy kończy.
+
+Wiele komputerów
+38. Gdy dodajesz komputer poleceniem `pulsator komputer dodaj <adres SSH>`, Pulsator instaluje się na nim przez SSH z tego samego commita co na komputerze głównym, a komputer trafia na listę.

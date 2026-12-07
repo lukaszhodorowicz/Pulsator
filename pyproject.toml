@@ -19,7 +19,7 @@ pulsator = "pulsator.cli:main"
 include = ["pulsator*"]
 
 [tool.setuptools.package-data]
-pulsator = ["napisy/*.json", "panel/statyczne/*", "panel/*.html"]
+pulsator = ["napisy/*.json", "panel/statyczne/*", "panel/*.html", "wydanie.json"]
 
 [tool.ruff]
 line-length = 100

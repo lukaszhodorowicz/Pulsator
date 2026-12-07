@@ -1,4 +1,4 @@
-"""Test README: polecenia instalacji i aktualizacji Pulsatora (S34)."""
+"""Test README: polecenia instalacji i aktualizacji (S34), rozdział »Wiele komputerów« (S38)."""
 
 from pathlib import Path
 
@@ -28,3 +28,18 @@ def test_readme_sekcja_aktualizacja_z_oboma_poleceniami() -> None:
     sekcja = tekst[aktualizacja:odinstalowanie]
     assert "uv tool upgrade pulsator && pulsator zainstaluj" in sekcja
     assert "pipx upgrade pulsator && pulsator zainstaluj" in sekcja
+
+
+def test_readme_rozdzial_wiele_komputerow_z_wymaganiem_klucza_ssh() -> None:
+    """S38: rozdział »Wiele komputerów« podaje polecenia i wymaganie SSH kluczem bez hasła."""
+    tekst = README.read_text(encoding="utf-8")
+    poczatek = tekst.index("## Wiele komputerów")
+    sekcja = tekst[poczatek : tekst.index("## Odinstalowanie")]
+    assert "kluczem SSH, bez pytania o hasło" in sekcja
+    for polecenie in (
+        "pulsator komputer dodaj <adres> [--nazwa NAZWA]",
+        "pulsator komputer lista",
+        "pulsator komputer zaktualizuj <nazwa>",
+        "pulsator komputer usun <nazwa> [--odinstaluj]",
+    ):
+        assert polecenie in sekcja

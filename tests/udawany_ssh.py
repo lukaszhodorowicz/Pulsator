@@ -55,13 +55,19 @@ cel = hosty.get(adres, konfig["domyslny"])
 with Path(konfig["log"]).open("a", encoding="utf-8") as plik:
     plik.write(json.dumps({{"argv": argumenty, "adres": adres, "polecenie": zdalne}}) + "\\n")
 
+if adres in konfig.get("niedostepne", []):
+    sys.stderr.write("ssh: connect to host " + adres + " port 22: Connection refused\\n")
+    sys.exit(255)
+
 srodowisko = os.environ.copy()
 srodowisko["HOME"] = cel["home"]
 srodowisko["XDG_DATA_HOME"] = cel["xdg_data_home"]
 katalog_pythona = str(Path(sys.executable).parent)
 stary_path = srodowisko.get("PATH", "")
 czesci_path = stary_path.split(os.pathsep) if stary_path else []
-if katalog_pythona not in czesci_path:
+if cel.get("path"):
+    srodowisko["PATH"] = cel["path"]
+elif katalog_pythona not in czesci_path:
     srodowisko["PATH"] = katalog_pythona + (os.pathsep + stary_path if stary_path else "")
 
 wynik = subprocess.run(
@@ -125,6 +131,12 @@ class UdawanySsh:
         konfig["hosty"][adres] = {"home": str(home), "xdg_data_home": str(dane)}
         self.plik_konfig.write_text(json.dumps(konfig), encoding="utf-8")
         return home, dane
+
+    def zmien_konfig(self, klucz: str, wartosc: Any, adres: str | None = None) -> None:
+        """Ustawia pole konfiguracji: hosta `adres` (np. path) albo ogólne (np. niedostepne)."""
+        konfig = json.loads(self.plik_konfig.read_text(encoding="utf-8"))
+        (konfig["hosty"][adres] if adres else konfig)[klucz] = wartosc
+        self.plik_konfig.write_text(json.dumps(konfig), encoding="utf-8")
 
     def wywolania(self) -> list[dict[str, Any]]:
         if not self.plik_logu.exists():

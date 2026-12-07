@@ -19,6 +19,7 @@ PAKIET = "pulsator"
 KATALOG_KODU = Path(__file__).resolve().parent.parent
 DLUGOSC_COMMITA = 7
 LIMIT_GITA_S = 5.0
+PLIK_WYDANIA = "wydanie.json"
 ADRES_SSH = re.compile(r"^(?:ssh://)?git@([^/:]+)[:/](.+)$")
 
 
@@ -100,26 +101,60 @@ def _z_gita(polecenia: Polecenia, katalog: Path) -> tuple[str | None, str | None
     return commit, (data.wyjscie.strip() or None) if data.kod == 0 else None
 
 
+@dataclass(frozen=True)
+class ZrodloKodu:
+    """Skąd pochodzi działający kod: pełny commit oraz adres albo katalog repozytorium."""
+
+    numer: str
+    commit: str | None
+    data: str | None = None
+    url: str | None = None
+    katalog: Path | None = None
+
+
+def _z_wydania(plik: Path) -> dict[str, Any]:
+    """Plik wydania dokładany do pakietu przy instalacji przez SSH (commit, adres repozytorium)."""
+    try:
+        dane = json.loads(plik.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return dane if isinstance(dane, dict) and dane.get("commit") else {}
+
+
+def zrodlo_kodu(
+    polecenia: Polecenia,
+    metadane: Callable[[], Metadane | None] = _metadane_pakietu,
+    katalog_kodu: Path = KATALOG_KODU,
+) -> ZrodloKodu:
+    """Po kolei: plik wydania w pakiecie, metadane instalacji z gita, git rev-parse w katalogu."""
+    dystrybucja = metadane()
+    numer = dystrybucja.version if dystrybucja is not None else "?"
+    wydanie = _z_wydania(katalog_kodu / PAKIET / PLIK_WYDANIA)
+    if wydanie:
+        url = wydanie.get("url")
+        return ZrodloKodu(numer, str(wydanie["commit"]), url=url if isinstance(url, str) else None)
+    direct = _direct_url(dystrybucja)
+    vcs = direct.get("vcs_info")
+    if isinstance(vcs, dict) and vcs.get("vcs") == "git" and vcs.get("commit_id"):
+        url = direct.get("url")
+        return ZrodloKodu(numer, str(vcs["commit_id"]), url=url if isinstance(url, str) else None)
+    katalog = _katalog_z_url(direct.get("url")) if "dir_info" in direct else None
+    if katalog is None and (katalog_kodu / ".git").exists():
+        katalog = katalog_kodu  # kod uruchomiony wprost z klonu repozytorium
+    commit, data = _z_gita(polecenia, katalog) if katalog is not None else (None, None)
+    return ZrodloKodu(numer, commit, data, katalog=katalog if commit else None)
+
+
 def ustal_wersje(
     polecenia: Polecenia,
     metadane: Callable[[], Metadane | None] = _metadane_pakietu,
     katalog_kodu: Path = KATALOG_KODU,
 ) -> Wersja:
-    """Po kolei: metadane instalacji z gita, git rev-parse w katalogu kodu, »commit nieznany«."""
-    dystrybucja = metadane()
-    numer = dystrybucja.version if dystrybucja is not None else "?"
-    direct = _direct_url(dystrybucja)
-    vcs = direct.get("vcs_info")
-    if isinstance(vcs, dict) and vcs.get("vcs") == "git" and vcs.get("commit_id"):
-        pelny = str(vcs["commit_id"])
-        url = direct.get("url")
-        adres = adres_commita(url if isinstance(url, str) else None, pelny)
-        return Wersja(numer, pelny[:DLUGOSC_COMMITA], None, adres)
-    katalog = _katalog_z_url(direct.get("url")) if "dir_info" in direct else None
-    if katalog is None and (katalog_kodu / ".git").exists():
-        katalog = katalog_kodu  # kod uruchomiony wprost z klonu repozytorium
-    commit, data = _z_gita(polecenia, katalog) if katalog is not None else (None, None)
-    return Wersja(numer, commit[:DLUGOSC_COMMITA] if commit else None, data, None)
+    """Wersja z źródła kodu: numer, krótki commit, data i strona commita, gdy są znane."""
+    z = zrodlo_kodu(polecenia, metadane, katalog_kodu)
+    if z.commit is None:
+        return Wersja(z.numer, None, None, None)
+    return Wersja(z.numer, z.commit[:DLUGOSC_COMMITA], z.data, adres_commita(z.url, z.commit))
 
 
 def _czesci(wersja: Wersja, strefa: tzinfo | None) -> tuple[str, str | None, str | None]:

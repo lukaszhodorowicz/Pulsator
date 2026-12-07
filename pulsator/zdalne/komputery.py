@@ -3,7 +3,7 @@
 import json
 import platform
 import sqlite3
-from dataclasses import dataclass
+from dataclasses import astuple, dataclass
 from datetime import datetime
 from typing import Any
 
@@ -11,6 +11,15 @@ from pulsator.baza import Baza
 from pulsator.operacje import BladOperacji
 from pulsator.wersja import Wersja
 from pulsator.widok import KUBEL_MIN, NAPRZOD, WSTECZ
+
+KOLUMNY = (
+    'nazwa, adres_ssh, system, wersja, "commit", ostatni_odczyt, ostatni_blad,'
+    " migawka_stanu, dodany"
+)
+
+
+class BladKomputera(Exception):
+    """Krok pracy ze zdalnym komputerem się nie udał; treść mówi, co się stało i co zrobić."""
 
 
 @dataclass(frozen=True)
@@ -52,6 +61,30 @@ def znajdz_komputer(baza: Baza, nazwa: str) -> Komputer | None:
     """Zwraca wpis zdalnego komputera o podanej nazwie albo None."""
     w = baza.polaczenie.execute("SELECT * FROM komputer WHERE nazwa = ?", (nazwa,)).fetchone()
     return _z_wiersza(w) if w is not None else None
+
+
+def komputer_po_adresie(baza: Baza, adres_ssh: str) -> Komputer | None:
+    """Zwraca wpis zdalnego komputera o podanym adresie SSH albo None."""
+    w = baza.polaczenie.execute(
+        "SELECT * FROM komputer WHERE adres_ssh = ?", (adres_ssh,)
+    ).fetchone()
+    return _z_wiersza(w) if w is not None else None
+
+
+def zapisz_komputer(baza: Baza, k: Komputer, zamiast: str | None = None) -> None:
+    """Zapisuje komputer; `zamiast` to dotychczasowa nazwa wpisu, który ten zapis zastępuje."""
+    with baza.polaczenie:
+        if zamiast and zamiast != k.nazwa:
+            baza.polaczenie.execute("DELETE FROM komputer WHERE nazwa = ?", (zamiast,))
+        baza.polaczenie.execute(
+            f"INSERT OR REPLACE INTO komputer ({KOLUMNY}) VALUES ({'?, ' * 8}?)", astuple(k)
+        )
+
+
+def usun_komputer(baza: Baza, nazwa: str) -> None:
+    """Wypisuje zdalny komputer z tabeli `komputer`."""
+    with baza.polaczenie:
+        baza.polaczenie.execute("DELETE FROM komputer WHERE nazwa = ?", (nazwa,))
 
 
 def zapisz_odczyt(

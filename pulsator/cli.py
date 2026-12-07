@@ -1,4 +1,4 @@
-"""Punkt wejścia pulsator: panel, haslo, uruchom, zainstaluj, odinstaluj oraz polecenia JSON."""
+"""Punkt wejścia pulsator: panel, haslo, uruchom, instalacja, komputer oraz polecenia JSON."""
 
 import argparse
 import getpass
@@ -9,7 +9,7 @@ from pathlib import Path
 
 import uvicorn
 
-from pulsator import instalacja
+from pulsator import cli_komputer, instalacja
 from pulsator.baza import Baza
 from pulsator.dostep import (
     DOMYSLNY_HOST,
@@ -35,7 +35,7 @@ from pulsator.panel.leniwy_harmonogram import LeniwyHarmonogram
 from pulsator.sterowanie import Sterownik, domyslne_sterowniki
 from pulsator.system import Polecenia, SystemowePolecenia
 from pulsator.szczegoly import ILE_PRZEBIEGOW
-from pulsator.wersja import opis_wersji, ustal_wersje
+from pulsator.wersja import opis_wersji, ustal_wersje, zrodlo_kodu
 from pulsator.zegar import SystemowyZegar, Zegar
 
 uruchom_serwer = uvicorn.run
@@ -46,6 +46,7 @@ otworz_baze = Baza
 pobierz_haslo = getpass.getpass
 kontekst_instalacji = instalacja.kontekst_systemu
 pytaj_o_haslo = getpass.getpass
+zrodlo_pakietu = zrodlo_kodu
 BRAK_HASLA = (
     "Panel nie wystartuje bez hasła. Ustaw je poleceniem:\n"
     "    pulsator haslo\n"
@@ -145,6 +146,7 @@ def parser_polecen() -> argparse.ArgumentParser:
     skille.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
     nowy = pod.add_parser("nowy", help="zakłada automat ze skilla z danych JSON ze stdin")
     nowy.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
+    cli_komputer.dodaj_parser(pod)
     return parser
 
 
@@ -274,6 +276,10 @@ def main(argumenty: list[str] | None = None) -> int:
         return _instalacja(arg)
     if arg.polecenie in ("stan", "automat", "akcja", "skille", "nowy"):
         return _polecenie_json(arg)
+    if arg.polecenie == "komputer":
+        return cli_komputer.wykonaj_na_bazie(
+            arg, otworz_baze, polecenia_systemu(), zegar_systemu(), zrodlo_pakietu
+        )
     baza = otworz_baze()
     try:
         zwrot = uruchom_automat(

@@ -82,8 +82,12 @@ def uruchom_ssh(
     limit_s: float = LIMIT_POLECENIA_S,
     limit_polaczenia_s: int = LIMIT_POLACZENIA_S,
     wejscie: str | None = None,
+    kodowanie: str | None = None,
 ) -> WynikSsh:
-    """Uruchamia dowolne polecenie (lista argumentów cytowana shlex.quote) przez SSH."""
+    """Uruchamia dowolne polecenie (lista argumentów cytowana shlex.quote) przez SSH.
+
+    `kodowanie` (np. "latin-1" dla danych binarnych na wejściu) trafia do `Polecenia.uruchom`.
+    """
     zdalne = zacytuj_polecenie(argumenty)
     polecenie = zbuduj_polecenie_ssh(
         adres,
@@ -91,7 +95,7 @@ def uruchom_ssh(
         limit_polaczenia_s=limit_polaczenia_s,
         bez_wejscia=wejscie is None,
     )
-    wynik = polecenia.uruchom(polecenie, limit_s=limit_s, wejscie=wejscie)
+    wynik = polecenia.uruchom(polecenie, kodowanie=kodowanie, limit_s=limit_s, wejscie=wejscie)
     return WynikSsh(
         kod=wynik.kod,
         stdout=wynik.wyjscie,

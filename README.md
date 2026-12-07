@@ -36,6 +36,25 @@ Ponowna instalacja uruchamia panel od nowa na nowej wersji, zostawia hasło i hi
 
 Po aktualizacji commit w pasku na dole panelu (i na stronie logowania) ma się zmienić na nowy; tę samą wersję wypisuje `pulsator --version`.
 
+## Wiele komputerów
+
+Jeden Pulsator (komputer główny) może zainstalować Pulsatora na drugim komputerze przez SSH i zapisać go na swojej liście. Tamten Pulsator zbiera automaty i przebiegi u siebie, także gdy komputer główny jest wyłączony.
+
+Wymaganie: z komputera głównego polecenie `ssh <adres>` łączy się kluczem SSH, bez pytania o hasło. Adres to nazwa z `~/.ssh/config` (np. `vps`) albo `użytkownik@host`; inny port ustawiasz w `~/.ssh/config`. Tamten komputer to Linux albo Mac; nie potrzebuje dostępu do repozytorium Pulsatora, tylko internetu (uv pobiera Pythona i zależności).
+
+```sh
+pulsator komputer dodaj <adres> [--nazwa NAZWA]
+pulsator komputer lista
+pulsator komputer zaktualizuj <nazwa>
+pulsator komputer usun <nazwa> [--odinstaluj]
+```
+
+- `dodaj` sprawdza połączenie i system, a gdy na tamtym komputerze nie ma uv, instaluje go oficjalnym instalatorem uv i mówi o tym w wydruku. Potem przygotowuje pakiet z tego samego commita, na którym działa komputer główny (swoim dostępem do repozytorium), kopiuje go, instaluje przez `uv tool install --force` i woła tam `pulsator zainstaluj --zdalny`. Na końcu sprawdza, że tamten Pulsator zgłasza ten sam commit, pobiera jego stan i zapisuje komputer. Każdy krok wypisuje jedną linię; błąd przerywa i mówi, co zrobić. Ponowne dodanie tego samego adresu instaluje od nowa i nie dubluje wpisu.
+- `zaktualizuj` idzie tą samą drogą, gdy commit tamtego komputera różni się od commita komputera głównego.
+- `usun` wypisuje komputer z listy. Z `--odinstaluj` najpierw woła tam `pulsator odinstaluj`; dane i hasło tam zostają.
+
+Komputer główny musi być zainstalowany z repozytorium (jak w rozdziale Instalacja) albo działać z jego klonu; Pulsator wgrany przez SSH nie przygotuje pakietu dla kolejnego komputera, jeśli nie zna adresu repozytorium.
+
 ## Odinstalowanie
 
 ```sh
