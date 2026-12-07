@@ -132,7 +132,7 @@ const KAFLE = ['dziala', 'padlo', 'spozniony', 'bez_wyniku'];
 const WYGLAD = { dziala: 'ok', chodzi: 'ok', padlo: 'blad', stoi: 'blad', spozniony: 'spozniony', bez_wyniku: 'bez_wyniku', czeka: 'czeka' };
 const IKONY = { ok: '✓', blad: '✕', spozniony: '!', bez_wyniku: '?', czeka: '◷' };
 /* Klasa koloru słupka z wyniku przebiegu. */
-const KOLOR_WYNIKU = { udany: 'ok', blad: 'blad', zablokowany: 'blad', ruszyl: 'ruszyl' };
+const KOLOR_WYNIKU = { udany: 'ok', blad: 'blad', zablokowany: 'blad', ruszyl: 'ruszyl', pominiety: 'pominiety' };
 const KOLOR_ZGODY = { auto: 'var(--plan)', dontask: 'var(--ok)', acceptedits: 'var(--spoz)', bypasspermissions: 'var(--blad)' };
 
 const kafelAutomatu = a => KAFEL[a.stan] ?? 'bez_wyniku';

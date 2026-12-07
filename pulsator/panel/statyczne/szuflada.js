@@ -9,9 +9,9 @@
   });
   let biezacy = null;
 
-  const IKONY = { dziala: '✓', udany: '✓', padlo: '✕', blad: '✕', zablokowany: '✕', spozniony: '!', bez_wyniku: '?', ruszyl: '?', czeka: '◷', chodzi: '✓', stoi: '✕' };
-  const KLASY = { dziala: 'ok', udany: 'ok', chodzi: 'ok', padlo: 'blad', blad: 'blad', zablokowany: 'blad', stoi: 'blad', spozniony: 'spozniony', bez_wyniku: 'bez_wyniku', ruszyl: 'bez_wyniku', czeka: 'czeka' };
-  const KOLORY = { ok: 'var(--ok)', blad: 'var(--blad)' };
+  const IKONY = { dziala: '✓', udany: '✓', padlo: '✕', blad: '✕', zablokowany: '✕', spozniony: '!', bez_wyniku: '?', ruszyl: '?', pominiety: '↷', czeka: '◷', chodzi: '✓', stoi: '✕' };
+  const KLASY = { dziala: 'ok', udany: 'ok', chodzi: 'ok', padlo: 'blad', blad: 'blad', zablokowany: 'blad', stoi: 'blad', spozniony: 'spozniony', bez_wyniku: 'bez_wyniku', ruszyl: 'bez_wyniku', pominiety: 'pominiety', czeka: 'czeka' };
+  const KOLORY = { ok: 'var(--ok)', blad: 'var(--blad)', pominiety: 'var(--pominiety)' };
   const POZIOMY = ['auto', 'dontAsk', 'acceptEdits', 'bypassPermissions'];
   // Godziny w strefie komputera z odpowiedzi /api/automat (formatWStrefie z narzedzia.js).
   let fGodz, fData;
@@ -45,7 +45,8 @@
   const slowoStanu = s => N['stan_' + s] ?? s;
   function ikona(stan, maly) {
     const styl = maly ? ' style="width:20px;height:20px;font-size:11px"' : ' style="display:inline-grid"';
-    return `<span class="stan s-${KLASY[stan] ?? 'bez_wyniku'}"${styl} title="${esc(slowoStanu(stan))}">${IKONY[stan] ?? '?'}</span>`;
+    const opis = maly ? slowoWyniku(stan) : slowoStanu(stan);
+    return `<span class="stan s-${KLASY[stan] ?? 'bez_wyniku'}"${styl} title="${esc(opis)}">${IKONY[stan] ?? '?'}</span>`;
   }
 
   function wykres(przebiegi) {
@@ -53,17 +54,19 @@
     const maks = Math.max(1, ...seria.map(x => x.czas_s || 0));
     const sz = 100 / 30;
     return seria.map((x, i) => {
-      const wys = x.czas_s == null ? 100 : Math.max(4, 100 * x.czas_s / maks);
+      const wys = x.wynik === 'pominiety' ? 25 : x.czas_s == null ? 100 : Math.max(4, 100 * x.czas_s / maks);
       const kolor = KOLORY[KLASY[x.wynik]] ?? 'var(--szary)';
+      const czas = x.wynik === 'pominiety' ? '' : ' ' + czasTrwania(x.czas_s);
       return `<rect x="${(30 - seria.length + i) * sz + 0.3}%" y="${100 - wys}%" width="${sz - 0.6}%" height="${wys}%" fill="${kolor}" rx="1.5">` +
-        `<title>${fGodz.format(new Date(x.t))} ${esc(slowoWyniku(x.wynik))} ${czasTrwania(x.czas_s)}</title></rect>`;
+        `<title>${fGodz.format(new Date(x.t))} ${esc(slowoWyniku(x.wynik))}${czas}</title></rect>`;
     }).join('');
   }
 
   function lista(przebiegi) {
     if (!przebiegi.length) return `<li><span></span><span>${esc(N.szuflada_bez_przebiegow)}</span><span></span></li>`;
     return przebiegi.map(x => `<li>${ikona(x.wynik, true)}<span>${esc(kiedyTemu(x.t))} · ${esc(slowoWyniku(x.wynik))}` +
-      `${x.powod ? `<br><span class="powod">${esc(x.powod)}</span>` : ''}</span><span class="kiedy-z">${czasTrwania(x.czas_s)}</span></li>`).join('');
+      `${x.powod && x.wynik !== 'pominiety' ? `<br><span class="powod">${esc(x.powod)}</span>` : ''}</span>` +
+      `<span class="kiedy-z">${x.wynik === 'pominiety' ? N.brak_wartosci : czasTrwania(x.czas_s)}</span></li>`).join('');
   }
 
   function przyciski(a) {

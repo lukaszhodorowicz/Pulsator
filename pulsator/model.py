@@ -6,7 +6,7 @@ from typing import Literal, get_args
 
 Zrodlo = Literal["cron", "systemd", "launchd", "harmonogram", "pulsator"]
 Rodzaj = Literal["porowy", "ciagly"]
-Wynik = Literal["udany", "blad", "ruszyl", "zablokowany"]
+Wynik = Literal["udany", "blad", "ruszyl", "zablokowany", "pominiety"]
 Pochodzenie = Literal["zrodlo", "nakladka"]
 Stan = Literal["dziala", "padlo", "spozniony", "bez_wyniku", "czeka", "chodzi", "stoi"]
 

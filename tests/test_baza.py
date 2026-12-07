@@ -97,3 +97,44 @@ def test_stara_baza_bez_kolumny_pochodzenie_migruje_i_nie_blokuje_nakladki(tmp_p
         assert drugi is None
     finally:
         b.zamknij()
+
+
+def test_migracja_zmienia_stary_wpis_pominiety_na_wynik_pominiety(tmp_path: Path) -> None:
+    """Istniejące przebiegi z wynikiem »blad« i powodem pominięcia dostają wynik »pominiety«."""
+    sciezka = tmp_path / "migracja.sqlite"
+    b = Baza(sciezka)
+    b.zapisz_automat(Automat(id="a1", maszyna="m", zrodlo="cron", nazwa="Indeks", polecenie="x"))
+    t1 = (TERAZ - timedelta(minutes=30)).isoformat()
+    t2 = (TERAZ - timedelta(minutes=20)).isoformat()
+    t3 = (TERAZ - timedelta(minutes=10)).isoformat()
+    with b.polaczenie:
+        b.polaczenie.execute(
+            "INSERT INTO przebieg"
+            " (automat_id, start, wynik, koniec, czas_s, powod, pochodzenie)"
+            " VALUES ('a1', ?, 'blad', ?, 0.0, 'pominięty, poprzedni trwa', 'nakladka')",
+            (t1, t1),
+        )
+        b.polaczenie.execute(
+            "INSERT INTO przebieg"
+            " (automat_id, start, wynik, koniec, kod, czas_s, powod, pochodzenie)"
+            " VALUES ('a1', ?, 'blad', ?, 1, 5.0, 'kod wyjścia 1', 'nakladka')",
+            (t2, t2),
+        )
+        b.polaczenie.execute(
+            "INSERT INTO przebieg"
+            " (automat_id, start, wynik, koniec, kod, czas_s, pochodzenie)"
+            " VALUES ('a1', ?, 'udany', ?, 0, 12.0, 'nakladka')",
+            (t3, t3),
+        )
+    b.zamknij()
+
+    po = Baza(sciezka)
+    try:
+        wyniki = [(p.wynik, p.powod) for p in po.przebiegi("a1")]
+        assert wyniki == [
+            ("pominiety", "pominięty, poprzedni trwa"),
+            ("blad", "kod wyjścia 1"),
+            ("udany", None),
+        ]
+    finally:
+        po.zamknij()

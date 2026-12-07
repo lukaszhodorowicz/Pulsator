@@ -81,7 +81,7 @@ def test_kazdy_klucz_uzyty_w_panelu_jest_w_pl_json() -> None:
         ("kafel_", ["dziala", "padlo", "spozniony", "bez_wyniku"]),
         ("kafel_tip_", ["dziala", "padlo", "spozniony", "bez_wyniku"]),
         ("stan_", ["dziala", "padlo", "spozniony", "bez_wyniku", "czeka", "chodzi", "stoi"]),
-        ("wynik_", ["udany", "blad", "zablokowany", "ruszyl"]),
+        ("wynik_", ["udany", "blad", "zablokowany", "ruszyl", "pominiety"]),
         ("zgoda_", ["auto", "dontAsk", "acceptEdits", "bypassPermissions", "manual", "plan"]),
     ],
 )

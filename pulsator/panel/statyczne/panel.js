@@ -27,7 +27,7 @@ function seria(a) {
   let h = '<i></i>'.repeat(SERIA - lista.length);
   for (const p of lista) {
     const wys = p.s == null ? 100 : Math.max(25, 100 * p.s / maks);
-    const tip = dzienGodz(p.t) + '\n' + N('wynik_' + p.w) + (p.s != null ? ', ' + czasTrwania(p.s) : '');
+    const tip = dzienGodz(p.t) + '\n' + N('wynik_' + p.w) + (p.s != null && p.w !== 'pominiety' ? ', ' + czasTrwania(p.s) : '');
     h += `<i class="${KOLOR_WYNIKU[p.w] || ''}" style="height:${wys}%" data-tip="${esc(tip)}"></i>`;
   }
   return `<div class="seria" aria-label="${esc(N('ostatnie_przebiegi'))}">${h}</div>`;
@@ -65,10 +65,10 @@ function komorkiPasa(os, przyszle) {
   const n = D.wstecz + D.naprzod, K = kubel(), startMs = TERAZ0 - D.wstecz * K;
   let h = '';
   for (let i = 0; i < D.wstecz; i++) {
-    const [ok, bl, ru] = os[i] || [0, 0, 0];
+    const [ok = 0, bl = 0, ru = 0, pm = 0] = os[i] || [];
     const od = startMs + i * K;
-    const kl = bl ? 'blad' : ok ? 'ok' : ru ? 'ruszyl' : '';
-    const opis = ok + bl + ru ? [ok && N('doba_udanych', { n: ok }), bl && N('doba_bledow', { n: bl }), ru && N('doba_bez_wyniku', { n: ru })].filter(Boolean).join(', ') : N('doba_bez_przebiegow');
+    const kl = bl ? 'blad' : ok ? 'ok' : pm ? 'pominiety' : ru ? 'ruszyl' : '';
+    const opis = ok + bl + ru + pm ? [ok && N('doba_udanych', { n: ok }), bl && N('doba_bledow', { n: bl }), ru && N('doba_bez_wyniku', { n: ru }), pm && N('doba_pominietych', { n: pm })].filter(Boolean).join(', ') : N('doba_bez_przebiegow');
     h += `<i class="${kl}" data-tip="${esc(godz(od) + '–' + godz(od + K) + '\n' + opis)}"></i>`;
   }
   for (let i = 0; i < D.naprzod; i++) {
@@ -85,7 +85,7 @@ function rysujDobe() {
   os += `<span class="teraz-napis" style="left:${100 * D.wstecz / n}%">${esc(N('teraz'))}</span>`;
   let h = `<div class="godziny"><span></span><div class="os">${os}</div></div>`;
   for (const [g, lista] of grupy()) {
-    const suma = Array.from({ length: D.wstecz }, (_, i) => [0, 1, 2].map(j => lista.reduce((s, a) => s + ((a.os || [])[i] || [0, 0, 0])[j], 0)));
+    const suma = Array.from({ length: D.wstecz }, (_, i) => [0, 1, 2, 3].map(j => lista.reduce((s, a) => s + (((a.os || [])[i] || [])[j] || 0), 0)));
     const przysz = Array.from({ length: D.naprzod }, (_, i) => lista.reduce((s, a) => s + ((a.przyszle || [])[i] || 0), 0));
     const zly = lista.some(a => kafelAutomatu(a) === 'padlo' || a.stan === 'spozniony');
     const otwarta = rozwinieteDoba.has(g);

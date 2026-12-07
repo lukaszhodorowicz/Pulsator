@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from pulsator.model import Automat, Przebieg, StanUslugi
+from pulsator.napisy import napisy
 from pulsator.schemat import NOWA_GRUPA, SCHEMAT, WSTAW, ZAKONCZ, ZNANE_STARTY
 
 POLA_AUTOMATU = [p.name for p in fields(Automat)]
@@ -48,6 +49,7 @@ class Baza:
         self.polaczenie.execute("PRAGMA cache_size = -65536")
         self.polaczenie.executescript(SCHEMAT)
         self._uzupelnij_kolumny()
+        self._migruj_pominiete()
 
     def _uzupelnij_kolumny(self) -> None:
         for tabela, kolumna, definicja in DOPISANE_KOLUMNY:
@@ -59,6 +61,17 @@ class Baza:
                     self.polaczenie.execute(
                         f"ALTER TABLE {tabela} ADD COLUMN {kolumna} {definicja}"
                     )
+
+    def _migruj_pominiete(self) -> None:
+        powod = napisy()["powod_pominiety"]
+        if self.polaczenie.execute(
+            "SELECT 1 FROM przebieg WHERE wynik = 'blad' AND powod = ? LIMIT 1", (powod,)
+        ).fetchone():
+            with self.polaczenie:
+                self.polaczenie.execute(
+                    "UPDATE przebieg SET wynik = 'pominiety' WHERE wynik = 'blad' AND powod = ?",
+                    (powod,),
+                )
 
     def zamknij(self) -> None:
         self.polaczenie.close()

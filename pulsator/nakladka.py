@@ -54,8 +54,10 @@ def uruchom_automat(
     numer = baza.zacznij_przebieg(poczatek, start - timedelta(seconds=limit))
     if numer is None:
         powod = n["powod_pominiety"]
-        baza.dodaj_przebieg(replace(poczatek, wynik="blad", koniec=start, czas_s=0.0, powod=powod))
-        return Zwrot("blad", powod)
+        baza.dodaj_przebieg(
+            replace(poczatek, wynik="pominiety", koniec=start, czas_s=0.0, powod=powod)
+        )
+        return Zwrot("pominiety", powod)
 
     if automat.skill:
         wynik = polecenia.uruchom(polecenie_sesji(automat), "utf-8", limit_s=limit)

@@ -88,19 +88,21 @@ def test_usluga_stoi_liczy_sie_jako_padla_S14(baza: Baza) -> None:
 
 
 def test_kubelki_osi_doby_S6(baza: Baza) -> None:
-    """S6: oś doby ma 96 kubełków po 15 min wstecz: [udane, błędy, ruszył]."""
+    """S6: oś doby ma 96 kubełków po 15 min wstecz: [udane, błędy, ruszył, pominięte]."""
     dodaj(baza)
     przebieg(baza, -24 * 60 - 1 / 60, "udany")  # przed osią
     przebieg(baza, -24 * 60, "udany")  # pierwszy kubełek
     przebieg(baza, -15, "blad")  # kubełek 95 od początku
     przebieg(baza, -0.01, "zablokowany")
     przebieg(baza, -15.01, "ruszyl")  # kubełek 94
+    przebieg(baza, -30.01, "pominiety")  # kubełek 93
     os = jeden(baza)["os"]
     assert len(os) == WSTECZ
-    assert os[0] == [1, 0, 0]
-    assert os[94] == [0, 0, 1]
-    assert os[95] == [0, 2, 0]
-    assert sum(sum(k) for k in os) == 4
+    assert os[0] == [1, 0, 0, 0]
+    assert os[93] == [0, 0, 0, 1]
+    assert os[94] == [0, 0, 1, 0]
+    assert os[95] == [0, 2, 0, 0]
+    assert sum(sum(k) for k in os) == 5
 
 
 def test_kubelki_przyszle_S6(baza: Baza) -> None:
@@ -139,3 +141,35 @@ def test_liczby_z_7_dni_i_lista_bledow(baza: Baza) -> None:
     assert a["sredni_s"] == 15.0
     assert a["bledy_lista"] == [(TERAZ - 40 * MIN).isoformat(), (TERAZ - 30 * MIN).isoformat()]
     assert a["ostatni"] == {"t": (TERAZ - 20 * MIN).isoformat(), "wynik": "ruszyl"}
+
+
+def test_pominiety_nie_liczy_sie_do_bledow_stanu_ani_zdarzen_S1_S3_S6(baza: Baza) -> None:
+    """S1, S3, S6: udany, pominięty, udany daje stan »działa«, 0 błędów, puste Zdarzenia i 100%."""
+    dodaj(baza)
+    przebieg(baza, -60, "udany", czas_s=10.0)
+    przebieg(baza, -30, "pominiety", czas_s=0.0, powod="pominięty, poprzedni trwa")
+    przebieg(baza, -10, "udany", czas_s=20.0)
+    a = jeden(baza)
+    assert (a["stan"], a["kafel"]) == ("dziala", "dziala")
+    assert (a["ok7"], a["bledy7"], a["razem7"]) == (2, 0, 3)
+    assert a["sredni_s"] == 15.0
+    assert a["bledy_lista"] == []
+    assert [p["w"] for p in a["seria"]] == ["udany", "pominiety", "udany"]
+    assert a["os"][94] == [0, 0, 0, 1]
+
+
+@pytest.mark.parametrize(
+    ("wczesniejszy", "stan", "kafel"),
+    [("udany", "dziala", "dziala"), ("blad", "padlo", "padlo"), (None, "czeka", "czeka")],
+)
+def test_ostatni_pominiety_nie_daje_padlo_S1(
+    baza: Baza, wczesniejszy: Wynik | None, stan: str, kafel: str
+) -> None:
+    """S1: pominięty na końcu historii nie zmienia stanu w »padło«."""
+    dodaj(baza)
+    if wczesniejszy is not None:
+        przebieg(baza, -30, wczesniejszy)
+    przebieg(baza, -10, "pominiety", czas_s=0.0, powod="pominięty, poprzedni trwa")
+    a = jeden(baza)
+    assert (a["stan"], a["kafel"]) == (stan, kafel)
+    assert a["bledy_lista"] == ([(TERAZ - 30 * MIN).isoformat()] if wczesniejszy == "blad" else [])

@@ -208,7 +208,7 @@ def test_start_z_dziennika_sprzed_2_minut_nie_blokuje_nakladki(baza: Baza) -> No
 
 
 def test_nakladanie_pomija_nowy_przebieg(baza: Baza) -> None:
-    """Przebieg nakładki bez końca sprzed 2 minut blokuje kolejny start nakładki."""
+    """Przebieg nakładki bez końca sprzed 2 minut pomija kolejny start z wynikiem »pominiety«."""
     a = _skrypt(baza)
     baza.dodaj_przebieg(
         Przebieg("a1", TERAZ - timedelta(minutes=2), "ruszyl", pochodzenie="nakladka")
@@ -216,11 +216,11 @@ def test_nakladanie_pomija_nowy_przebieg(baza: Baza) -> None:
     p = _powloka(a, WynikPolecenia(0, "", ""))
     zwrot = uruchom_automat(baza, p, StalyZegar(TERAZ), "a1", GODZINA)
     assert p.wywolania == []
-    assert zwrot.powod == "pominięty, poprzedni trwa"
+    assert (zwrot.wynik, zwrot.powod) == ("pominiety", "pominięty, poprzedni trwa")
     przebiegi = baza.przebiegi("a1")
     assert len(przebiegi) == 2
     assert przebiegi[-1].koniec == TERAZ
-    assert (przebiegi[-1].wynik, przebiegi[-1].powod) == ("blad", "pominięty, poprzedni trwa")
+    assert (przebiegi[-1].wynik, przebiegi[-1].powod) == ("pominiety", "pominięty, poprzedni trwa")
     assert przebiegi[-1].pochodzenie == "nakladka"
     assert przebiegi[0].wynik == "ruszyl"
 

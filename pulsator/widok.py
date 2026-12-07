@@ -37,12 +37,15 @@ def spozniony(przebiegi: list[Przebieg], minione: list[datetime], teraz: datetim
 def stan_porowy(
     przebiegi: list[Przebieg], minione: list[datetime], teraz: datetime, wstrzymany: bool = False
 ) -> Stan:
-    """Brak przebiegów = czeka; potem spóźnienie; inaczej stan z wyniku ostatniego przebiegu."""
+    """Brak przebiegów = czeka; potem spóźnienie; inaczej stan z ostatniego niepominiętego."""
     if not przebiegi:
         return "czeka"
     if not wstrzymany and spozniony(przebiegi, minione, teraz):
         return "spozniony"
-    return STAN_Z_WYNIKU[przebiegi[-1].wynik]
+    niepominiete = [p for p in przebiegi if p.wynik != "pominiety"]
+    if not niepominiete:
+        return "czeka"
+    return STAN_Z_WYNIKU[niepominiete[-1].wynik]
 
 
 def stan_ciagly(usluga: StanUslugi | None) -> Stan:
@@ -50,15 +53,22 @@ def stan_ciagly(usluga: StanUslugi | None) -> Stan:
 
 
 def os_doby(przebiegi: list[Przebieg], teraz: datetime) -> list[list[int]]:
-    """96 kubełków po 15 min wstecz od teraz: [udane, błędy, ruszył]."""
+    """96 kubełków po 15 min wstecz od teraz: [udane, błędy, ruszył, pominięte]."""
     kubel = timedelta(minutes=KUBEL_MIN)
     poczatek = teraz - WSTECZ * kubel
-    os = [[0, 0, 0] for _ in range(WSTECZ)]
+    os = [[0, 0, 0, 0] for _ in range(WSTECZ)]
     for p in przebiegi:
         if not poczatek <= p.start < teraz:
             continue
         i = int((p.start - poczatek) / kubel)
-        j = 0 if p.wynik == "udany" else 1 if p.wynik in BLEDY else 2
+        if p.wynik == "udany":
+            j = 0
+        elif p.wynik in BLEDY:
+            j = 1
+        elif p.wynik == "pominiety":
+            j = 3
+        else:
+            j = 2
         os[i][j] += 1
     return os
 
@@ -93,7 +103,7 @@ def _chwila_danych(baza: Baza, a: Automat, teraz: datetime) -> datetime:
 def _automat(baza: Baza, a: Automat, teraz: datetime) -> dict[str, Any]:
     wszystkie = baza.przebiegi(a.id, teraz - HISTORIA)
     tydzien = [p for p in wszystkie if p.start >= teraz - TYDZIEN]
-    czasy = [p.czas_s for p in tydzien if p.czas_s is not None]
+    czasy = [p.czas_s for p in tydzien if p.czas_s is not None and p.wynik != "pominiety"]
     ostatni = wszystkie[-1] if wszystkie else None
     terminy = baza.terminy(a.id, teraz - HISTORIA, teraz + NAPRZOD * timedelta(minutes=KUBEL_MIN))
     nastepne = [] if a.wstrzymany else [t for t in terminy if t >= teraz]

@@ -110,6 +110,23 @@ def test_S7_liczby_z_siedmiu_dni(klient: TestClient, baza: Baza) -> None:
     assert liczby["sredni_s"] == pytest.approx(20.0)
 
 
+def test_S7_pominiety_nie_obniza_procentu_ani_nie_liczy_sie_do_bledow(
+    klient: TestClient, baza: Baza
+) -> None:
+    """S7: automat z udanym, pominiętym i udanym przebiegiem ma 100%, 0 błędów i stan »działa«."""
+    _automat(baza)
+    _przebieg(baza, 3, "udany", czas_s=10.0)
+    _przebieg(baza, 2, "pominiety", czas_s=0.0, powod="pominięty, poprzedni trwa")
+    _przebieg(baza, 1, "udany", czas_s=20.0)
+    d = klient.get("/api/automat/a1").json()
+    assert d["stan"] == "dziala"
+    assert d["liczby7"]["udane"] == 2
+    assert d["liczby7"]["bledy"] == 0
+    assert d["liczby7"]["procent"] == pytest.approx(100.0)
+    assert d["liczby7"]["sredni_s"] == pytest.approx(15.0)
+    assert [p["wynik"] for p in d["przebiegi"]] == ["udany", "pominiety", "udany"]
+
+
 def test_liczby_bez_znanego_wyniku_nie_maja_procentu(klient: TestClient, baza: Baza) -> None:
     _automat(baza)
     _przebieg(baza, 1, "ruszyl")

@@ -4,6 +4,7 @@
   --blad: #d93636; --blad-jasny: #fbe0e0;
   --spoz: #d98a00; --spoz-jasny: #fdf0d5;
   --szary: #98a2b3; --szary-jasny: #eceff3;
+  --pominiety: #526075; --pominiety-jasny: #e2e6ed;
   --plan: #3b6fd8; --plan-jasny: #e3ebfb;
   --tlo: #f3f5f8; --karta: #ffffff; --linia: #e3e7ed;
   --tekst: #18212f; --cichy: #667085;
@@ -60,6 +61,7 @@ header { display: flex; align-items: center; gap: 14px; padding: 12px 20px; back
 .komorki i.ok { background: var(--ok); opacity: 1; }
 .komorki i.blad { background: var(--blad); opacity: 1; }
 .komorki i.ruszyl { background: var(--szary); opacity: 1; }
+.komorki i.pominiety { background: var(--pominiety); opacity: 1; }
 .komorki i.plan { background: #b9cdf5; opacity: 1; }
 .komorki i.slabo { opacity: .45; }
 .teraz { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--tekst); pointer-events: none; }
@@ -87,6 +89,7 @@ header { display: flex; align-items: center; gap: 14px; padding: 12px 20px; back
 .s-blad { background: var(--blad); color: #fff; }
 .s-spozniony { background: var(--spoz); color: #fff; }
 .s-bez_wyniku { background: var(--szary-jasny); color: #6b7685; border: 1.5px dashed var(--szary); }
+.s-pominiety { background: var(--pominiety-jasny); color: var(--pominiety); }
 .s-czeka { background: var(--plan-jasny); color: var(--plan); }
 .nazwa-a { min-width: 0; }
 .nazwa-a .n { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
@@ -103,6 +106,7 @@ header { display: flex; align-items: center; gap: 14px; padding: 12px 20px; back
 .seria i.ok { background: var(--ok); }
 .seria i.blad { background: var(--blad); }
 .seria i.ruszyl { background: var(--szary); }
+.seria i.pominiety { background: var(--pominiety); }
 .ostatni { font-size: 12px; color: var(--cichy); text-align: right; white-space: nowrap; }
 .pierscien { display: flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap; }
 .pierscien svg { flex: none; }

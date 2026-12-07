@@ -83,3 +83,38 @@ def test_przeciagniecie_do_innej_grupy_zostaje_po_odswiezeniu(
     assert next(a for a in baza_z_automatami.automaty() if a.id == "a1").grupa == "Forum"
     s.reload()
     s.wait_for_selector('.grupa[data-grupa="Forum"] .wiersz[data-id="a1"]')
+
+
+def test_pominiety_w_panelu_na_osi_i_poza_zdarzeniami(otworz: Otworz, baza: Baza) -> None:
+    """S1, S3, S6, S7: pominięty daje 100%, stan »działa«, własny kolor, legendę i brak błędów."""
+    dodaj(baza, "a1", "Poczta", ["udany", "pominiety", "udany"])
+    dodaj(baza, "a2", "Forum", ["ruszyl"])
+    s = otworz()
+    assert s.inner_text('[data-filtr="dziala"] .licz') == "1"
+    assert s.inner_text('[data-filtr="padlo"] .licz') == "0"
+    w = '.wiersz[data-id="a1"]'
+    assert s.inner_text(f"{w} .proc") == "100%"
+    assert s.locator(f"{w} .stan.s-ok").count() == 1
+    assert s.locator(f"{w} .seria i.pominiety").count() == 1
+    assert napisy()["wynik_pominiety"] in (
+        s.locator(f"{w} .seria i.pominiety").get_attribute("data-tip") or ""
+    )
+    kolor_pom = s.locator(f"{w} .seria i.pominiety").evaluate(
+        "el => getComputedStyle(el).backgroundColor"
+    )
+    kolor_ru = s.locator('.wiersz[data-id="a2"] .seria i.ruszyl').evaluate(
+        "el => getComputedStyle(el).backgroundColor"
+    )
+    assert kolor_pom != kolor_ru
+    assert napisy()["pominiety"] in s.inner_text(".legenda")
+    pas = '.pas.grupowy:has([data-doba="Poczta"])'
+    assert s.locator(f"{pas} .komorki i.pominiety").count() == 1
+    assert napisy()["bez_bledow"] in s.inner_text("#zdarzenia")
+    assert s.locator('#zdarzenia li[data-otworz="a1"]').count() == 0
+
+    s.click(f"{w} .nazwa-a")
+    s.wait_for_selector("#szuflada.otwarta")
+    assert napisy()["wynik_pominiety"] in s.inner_text("#szuflada")
+    assert s.locator("#szuflada .lista-p .s-pominiety").count() == 1
+    assert s.locator("#szuflada .lista-p .s-pominiety").inner_text().strip() == "↷"
+    assert s.locator("#szuflada .lista-p .powod").count() == 0
