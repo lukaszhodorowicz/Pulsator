@@ -9,6 +9,10 @@ from pulsator.system import Polecenia
 
 JEDNOSTKA = "pulsator.service"
 SYSTEMCTL = ["systemctl", "--user"]
+RADA_SZYNY = (
+    "Menedżer użytkownika systemd nie odpowiada. Uruchom: sudo loginctl enable-linger {kto}"
+    " i powtórz instalację."
+)
 KLUCZ_LINGER = "instalacja_linger_wlaczyl_pulsator"
 
 
@@ -47,6 +51,14 @@ def tresc_jednostki(kontekst: Kontekst) -> str:
     )
 
 
+def systemctl(kontekst: Kontekst) -> list[str]:
+    """systemctl --user; sesja SSH bez XDG_RUNTIME_DIR dostaje go, gdy /run/user/<uid> istnieje."""
+    katalog = kontekst.katalog_sesji
+    if katalog is not None and katalog.is_dir():
+        return ["env", f"XDG_RUNTIME_DIR={katalog}", *SYSTEMCTL]
+    return list(SYSTEMCTL)
+
+
 def _linger_wlaczony(kontekst: Kontekst, polecenia: Polecenia) -> bool:
     wynik = polecenia.uruchom(
         ["loginctl", "show-user", kontekst.uzytkownik, "--property=Linger", "--value"]
@@ -77,19 +89,22 @@ def zainstaluj(kontekst: Kontekst, polecenia: Polecenia, baza: Baza) -> str:
     plik = plik_jednostki(kontekst)
     plik.parent.mkdir(parents=True, exist_ok=True)
     plik.write_text(tresc_jednostki(kontekst), encoding="utf-8")
-    wymagaj(polecenia, [*SYSTEMCTL, "daemon-reload"])
-    wymagaj(polecenia, [*SYSTEMCTL, "enable", JEDNOSTKA])
-    wymagaj(polecenia, [*SYSTEMCTL, "restart", JEDNOSTKA])
+    polecenie = systemctl(kontekst)  # po lingerze: dopiero on zakłada /run/user/<uid>
+    rada = RADA_SZYNY.replace("{kto}", kontekst.uzytkownik)
+    wymagaj(polecenia, [*polecenie, "daemon-reload"], rada)
+    wymagaj(polecenia, [*polecenie, "enable", JEDNOSTKA], rada)
+    wymagaj(polecenia, [*polecenie, "restart", JEDNOSTKA], rada)
     return str(plik)
 
 
 def odinstaluj(kontekst: Kontekst, polecenia: Polecenia, baza: Baza) -> None:
     """Zatrzymuje i usuwa usługę; linger wyłącza tylko, jeśli włączył go Pulsator."""
-    polecenia.uruchom([*SYSTEMCTL, "disable", "--now", JEDNOSTKA])
+    polecenie = systemctl(kontekst)
+    polecenia.uruchom([*polecenie, "disable", "--now", JEDNOSTKA])
     plik = plik_jednostki(kontekst)
     if plik.exists():
         os.remove(plik)
-    polecenia.uruchom([*SYSTEMCTL, "daemon-reload"])
+    polecenia.uruchom([*polecenie, "daemon-reload"])
     if baza.ustawienie(KLUCZ_LINGER):
         wymagaj(polecenia, ["loginctl", "disable-linger", kontekst.uzytkownik])
         _ustaw(baza, KLUCZ_LINGER, None)

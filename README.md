@@ -22,6 +22,8 @@ Pulsator startuje razem z komputerem:
 
 Instalację możesz powtórzyć: zastępuje poprzednią usługę i zostawia hasło.
 
+Instalacja przez SSH na innym komputerze: `pulsator zainstaluj --zdalny`. Nie pyta o hasło (losuje je i zapisuje sam skrót; własne ustawisz poleceniem `pulsator haslo`), panel słucha tylko na `127.0.0.1`, a ostatnia linia wydruku to JSON z wersją, commitem, systemem i maszyną.
+
 ## Aktualizacja
 
 ```sh

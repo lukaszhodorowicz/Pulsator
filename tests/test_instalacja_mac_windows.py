@@ -14,6 +14,7 @@ from tests.test_instalacja import OK, PANEL, _bez_pytania, _kontekst, _udawane, 
 
 PLIST = "pl.pulsator.panel.plist"
 MIT = "{http://schemas.microsoft.com/windows/2004/02/mit/task}"
+GUI_JEST = (("launchctl", "print", "gui/501"), OK)
 SCHTASKS_CREATE = ("schtasks", "/Create", "/TN", "Pulsator", "/XML")
 
 
@@ -21,7 +22,7 @@ def test_mac_launchagent_runatload_keepalive(tmp_path: Path, baza: Baza) -> None
     """S34: LaunchAgent z RunAtLoad i KeepAlive uruchamia panel i trzyma go przy życiu."""
     kontekst = _z_haslem(_kontekst(tmp_path, "Darwin"))
     plik = tmp_path / "dom" / "Library" / "LaunchAgents" / PLIST
-    polecenia = _udawane((("launchctl", "bootstrap", "gui/501", str(plik)), OK))
+    polecenia = _udawane(GUI_JEST, (("launchctl", "bootstrap", "gui/501", str(plik)), OK))
     assert zainstaluj(kontekst, polecenia, baza, _bez_pytania) == str(plik)
     dane = plistlib.loads(plik.read_bytes())
     assert dane["Label"] == "pl.pulsator.panel"
@@ -31,7 +32,9 @@ def test_mac_launchagent_runatload_keepalive(tmp_path: Path, baza: Baza) -> None
     assert dane["EnvironmentVariables"] == {"PATH": "/home/ola/.local/bin:/usr/bin"}
     assert dane["StandardErrorPath"] == str(tmp_path / "dane" / "panel.log")
     assert polecenia.wywolania == [
+        ["launchctl", "print", "gui/501"],
         ["launchctl", "bootout", "gui/501/pl.pulsator.panel"],
+        ["launchctl", "bootout", "user/501/pl.pulsator.panel"],
         ["launchctl", "bootstrap", "gui/501", str(plik)],
     ]
 
@@ -44,19 +47,22 @@ def test_mac_ponowna_instalacja_przeladowuje_dzialajacego_agenta(
     plik = tmp_path / "dom" / "Library" / "LaunchAgents" / PLIST
     zainstaluj(
         kontekst,
-        _udawane((("launchctl", "bootstrap", "gui/501", str(plik)), OK)),
+        _udawane(GUI_JEST, (("launchctl", "bootstrap", "gui/501", str(plik)), OK)),
         baza,
         _bez_pytania,
     )
     nowy_program = ["/Users/ola/.local/share/uv/tools/pulsator-2/bin/python", "-m", "pulsator"]
     nowy = _kontekst(tmp_path, "Darwin", program=nowy_program)
     polecenia = _udawane(
+        GUI_JEST,
         (("launchctl", "bootout", "gui/501/pl.pulsator.panel"), OK),
         (("launchctl", "bootstrap", "gui/501", str(plik)), OK),
     )
     zainstaluj(nowy, polecenia, baza, _bez_pytania)
     assert polecenia.wywolania == [
+        ["launchctl", "print", "gui/501"],
         ["launchctl", "bootout", "gui/501/pl.pulsator.panel"],
+        ["launchctl", "bootout", "user/501/pl.pulsator.panel"],
         ["launchctl", "bootstrap", "gui/501", str(plik)],
     ]
     dane = plistlib.loads(plik.read_bytes())
@@ -66,7 +72,7 @@ def test_mac_ponowna_instalacja_przeladowuje_dzialajacego_agenta(
 
 def test_mac_blad_bootstrap(tmp_path: Path, baza: Baza) -> None:
     with pytest.raises(BladInstalacji, match="launchctl bootstrap"):
-        zainstaluj(_z_haslem(_kontekst(tmp_path, "Darwin")), _udawane(), baza, _bez_pytania)
+        zainstaluj(_z_haslem(_kontekst(tmp_path, "Darwin")), _udawane(GUI_JEST), baza, _bez_pytania)
 
 
 def test_mac_odinstaluj(tmp_path: Path, baza: Baza) -> None:
@@ -74,13 +80,16 @@ def test_mac_odinstaluj(tmp_path: Path, baza: Baza) -> None:
     plik = tmp_path / "dom" / "Library" / "LaunchAgents" / PLIST
     zainstaluj(
         kontekst,
-        _udawane((("launchctl", "bootstrap", "gui/501", str(plik)), OK)),
+        _udawane(GUI_JEST, (("launchctl", "bootstrap", "gui/501", str(plik)), OK)),
         baza,
         _bez_pytania,
     )
     polecenia = _udawane()
     odinstaluj(kontekst, polecenia, baza)
-    assert polecenia.wywolania == [["launchctl", "bootout", "gui/501/pl.pulsator.panel"]]
+    assert polecenia.wywolania == [
+        ["launchctl", "bootout", "gui/501/pl.pulsator.panel"],
+        ["launchctl", "bootout", "user/501/pl.pulsator.panel"],
+    ]
     assert not plik.exists()
     assert baza.sciezka.exists()
 

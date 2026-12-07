@@ -3,8 +3,9 @@
 import getpass
 import os
 import platform
+import secrets
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
@@ -21,6 +22,8 @@ from pulsator.dostep import (
 from pulsator.system import Polecenia, WynikPolecenia
 
 PRZEKAZYWANE_ZMIENNE = ("PATH", "XDG_DATA_HOME")
+HOST_LOKALNY = "127.0.0.1"
+KATALOGI_SESJI = Path("/run/user")
 
 
 class BladInstalacji(Exception):
@@ -40,6 +43,8 @@ class Kontekst:
     uid: int | None = None
     host: str = DOMYSLNY_HOST
     port: int = DOMYSLNY_PORT
+    maszyna: str = ""
+    katalog_sesji: Path | None = None
 
     def polecenie_panelu(self) -> list[str]:
         return [*self.program, "panel", "--host", self.host, "--port", str(self.port)]
@@ -52,12 +57,22 @@ class Instalator(Protocol):
     def odinstaluj(self, kontekst: Kontekst, polecenia: Polecenia, baza: Baza) -> None: ...
 
 
+def katalog_sesji(
+    srodowisko: Mapping[str, str], uid: int | None, katalogi: Path = KATALOGI_SESJI
+) -> Path | None:
+    """Katalog menedżera użytkownika, gdy sesja (np. SSH) nie ma XDG_RUNTIME_DIR; inaczej None."""
+    if uid is None or srodowisko.get("XDG_RUNTIME_DIR"):
+        return None
+    return katalogi / str(uid)
+
+
 def kontekst_systemu(host: str = DOMYSLNY_HOST, port: int = DOMYSLNY_PORT) -> Kontekst:
     """Kontekst tego komputera; panel startuje tym samym Pythonem, który ma pakiet."""
     srodowisko = {k: os.environ[k] for k in PRZEKAZYWANE_ZMIENNE if os.environ.get(k)}
     uzytkownik = getpass.getuser()
     if platform.system() == "Windows" and os.environ.get("USERDOMAIN"):
         uzytkownik = f"{os.environ['USERDOMAIN']}\\{uzytkownik}"
+    uid = os.getuid() if hasattr(os, "getuid") else None
     return Kontekst(
         system=platform.system(),
         dom=Path.home(),
@@ -65,9 +80,11 @@ def kontekst_systemu(host: str = DOMYSLNY_HOST, port: int = DOMYSLNY_PORT) -> Ko
         program=[sys.executable, "-m", "pulsator"],
         dane=domyslna_sciezka().parent,
         srodowisko=srodowisko,
-        uid=os.getuid() if hasattr(os, "getuid") else None,
+        uid=uid,
         host=host,
         port=port,
+        maszyna=platform.machine(),
+        katalog_sesji=katalog_sesji(os.environ, uid),
     )
 
 
@@ -102,11 +119,16 @@ def zainstaluj(
     polecenia: Polecenia,
     baza: Baza,
     pytaj: Callable[[str], str] = getpass.getpass,
+    losuj_haslo: bool = False,
 ) -> str:
-    """Ustawia hasło, gdy go nie ma, i zakłada usługę panelu; zwraca, gdzie ją założono."""
+    """Ustawia hasło, gdy go nie ma, i zakłada usługę panelu; zwraca, gdzie ją założono.
+
+    `losuj_haslo` (instalacja przez SSH) nie pyta: zapisuje skrót wylosowanego hasła.
+    """
     plik_ustawien = sciezka_ustawien(kontekst.dane)
     if not ma_haslo(plik_ustawien):
-        ustaw_haslo(pytaj_o_haslo(pytaj), plik_ustawien)
+        haslo = secrets.token_urlsafe(24) if losuj_haslo else pytaj_o_haslo(pytaj)
+        ustaw_haslo(haslo, plik_ustawien)
     return _instalator(kontekst).zainstaluj(kontekst, polecenia, baza)
 
 

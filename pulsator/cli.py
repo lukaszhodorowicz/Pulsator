@@ -110,6 +110,12 @@ def parser_polecen() -> argparse.ArgumentParser:
     )
     zainstaluj.add_argument("--host", default=instalacja.DOMYSLNY_HOST)
     zainstaluj.add_argument("--port", type=int, default=instalacja.DOMYSLNY_PORT)
+    zainstaluj.add_argument(
+        "--zdalny",
+        action="store_true",
+        help="instalacja przez SSH: panel tylko na 127.0.0.1, hasło losowane bez pytania, "
+        "na końcu linia JSON z wersją",
+    )
     pod.add_parser("odinstaluj", help="usuwa usługę panelu i autostart; dane zostają")
     stan = pod.add_parser("stan", help="wypisuje bieżący stan automatów jako JSON")
     stan.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
@@ -165,14 +171,35 @@ def _instalacja(arg: argparse.Namespace) -> int:
             instalacja.odinstaluj(kontekst_instalacji(), polecenia_systemu(), baza)
             print("Pulsator odinstalowany; dane i hasło zostały w " + str(baza.sciezka.parent))
             return 0
-        kontekst = kontekst_instalacji(arg.host, arg.port)
-        gdzie = instalacja.zainstaluj(kontekst, polecenia_systemu(), baza, pytaj_o_haslo)
+        host = instalacja.HOST_LOKALNY if arg.zdalny else arg.host
+        kontekst = kontekst_instalacji(host, arg.port)
+        polecenia = polecenia_systemu()
+        gdzie = instalacja.zainstaluj(kontekst, polecenia, baza, pytaj_o_haslo, arg.zdalny)
     except instalacja.BladInstalacji as e:
         print(e, file=sys.stderr)
         return 1
     finally:
         baza.zamknij()
-    print(f"Pulsator zainstalowany ({gdzie}). Panel: http://<adres komputera>:{kontekst.port}")
+    if not arg.zdalny:
+        print(f"Pulsator zainstalowany ({gdzie}). Panel: http://<adres komputera>:{kontekst.port}")
+        return 0
+    return _wynik_zdalny(kontekst, polecenia, gdzie)
+
+
+def _wynik_zdalny(kontekst: instalacja.Kontekst, polecenia: Polecenia, gdzie: str) -> int:
+    """Opis dla człowieka, a w ostatniej linii JSON dla Pulsatora, który instalował przez SSH."""
+    adres = f"{kontekst.host}:{kontekst.port}"
+    print(f"Pulsator zainstalowany ({gdzie}). Panel tylko lokalnie: {adres}")
+    plik = sciezka_ustawien(kontekst.dane)
+    print(f"Skrót hasła panelu leży w {plik}; własne hasło ustawisz poleceniem: pulsator haslo")
+    wersja = ustal_wersje(polecenia)
+    opis = {
+        "wersja": wersja.numer,
+        "commit": wersja.commit,
+        "system": kontekst.system,
+        "maszyna": kontekst.maszyna,
+    }
+    print(json.dumps(opis, ensure_ascii=False))
     return 0
 
 
