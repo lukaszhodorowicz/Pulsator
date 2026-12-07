@@ -1,5 +1,6 @@
 """Dane szuflady szczegółów automatu: przebiegi, liczby z 7 dni, przyciski i lista do usunięcia."""
 
+from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
 
@@ -7,9 +8,25 @@ from pulsator import strefa
 from pulsator.baza import Baza
 from pulsator.model import Automat, Przebieg
 from pulsator.napisy import napisy
-from pulsator.widok import _automat as dane_wiersza
+from pulsator.widok import TYDZIEN, chwila_danych, stan_automatu_porowego, stan_ciagly
+from pulsator.zapytania import liczby_tygodnia, ostatni_przebieg_od
+from pulsator.zbieracz import HISTORIA
 
 ILE_PRZEBIEGOW = 30
+MAKS_LIMIT = 200
+
+
+def parametry_stronicowania(zapytanie: Mapping[str, str]) -> tuple[int, int]:
+    """Bezpiecznie odczytuje `limit` i `pomin` z parametrów URL (domyślnie 30 i 0)."""
+    try:
+        limit = int(zapytanie.get("limit", ILE_PRZEBIEGOW))
+    except ValueError:
+        limit = ILE_PRZEBIEGOW
+    try:
+        pomin = int(zapytanie.get("pomin", 0))
+    except ValueError:
+        pomin = 0
+    return max(1, min(MAKS_LIMIT, limit)), max(0, pomin)
 
 
 def _przebieg(p: Przebieg) -> dict[str, Any]:
@@ -23,14 +40,13 @@ def _przebieg(p: Przebieg) -> dict[str, Any]:
     }
 
 
-def _liczby7(wiersz: dict[str, Any]) -> dict[str, Any]:
-    udane, bledy = wiersz["ok7"], wiersz["bledy7"]
+def _liczby7(razem: int, udane: int, bledy: int, sredni_s: float | None) -> dict[str, Any]:
     return {
-        "razem": wiersz["razem7"],
+        "razem": razem,
         "udane": udane,
         "bledy": bledy,
         "procent": 100 * udane / (udane + bledy) if udane + bledy else None,
-        "sredni_s": wiersz["sredni_s"],
+        "sredni_s": sredni_s,
     }
 
 
@@ -71,13 +87,36 @@ def _do_usuniecia(a: Automat) -> list[str]:
     return [systemowe, n["usun_co_baza"]]
 
 
-def szczegoly_automatu(baza: Baza, automat_id: str, teraz: datetime) -> dict[str, Any] | None:
+def szczegoly_automatu(
+    baza: Baza,
+    automat_id: str,
+    teraz: datetime,
+    limit: int = ILE_PRZEBIEGOW,
+    pomin: int = 0,
+) -> dict[str, Any] | None:
     a = baza.automat(automat_id)
     if a is None:
         return None
-    wiersz = dane_wiersza(baza, a, teraz)
-    przebiegi = baza.ostatnie_przebiegi(a.id, ILE_PRZEBIEGOW)
-    ostatni = przebiegi[0] if przebiegi else None
+    przebiegi_z_zapasem = baza.ostatnie_przebiegi(a.id, limit + 1, pomin=pomin)
+    ma_wiecej = len(przebiegi_z_zapasem) > limit
+    przebiegi = przebiegi_z_zapasem[:limit]
+    if pomin == 0:
+        ostatni = przebiegi[0] if przebiegi else None
+    else:
+        pierwszy = baza.ostatnie_przebiegi(a.id, 1)
+        ostatni = pierwszy[0] if pierwszy else None
+
+    if a.rodzaj == "ciagly":
+        stan = stan_ciagly(baza.stan_uslugi(a.id))
+    else:
+        ostatni_w_oknie = ostatni_przebieg_od(baza, a.id, teraz - HISTORIA)
+        stan = stan_automatu_porowego(
+            baza, a, teraz, chwila_danych(baza, a.zrodlo, teraz), ostatni_w_oknie
+        )
+    razem, udane, bledy, sredni_s = liczby_tygodnia(baza, teraz - TYDZIEN, [a.id]).get(
+        a.id, (0, 0, 0, None)
+    )
+    nastepny = None if a.wstrzymany or a.rodzaj == "ciagly" else baza.nastepny_termin(a.id, teraz)
     return {
         "id": a.id,
         "nazwa": a.nazwa,
@@ -92,19 +131,20 @@ def szczegoly_automatu(baza: Baza, automat_id: str, teraz: datetime) -> dict[str
         "wstrzymany": a.wstrzymany,
         "sledzony": a.sledzony,
         "schowany": a.schowany,
-        "stan": wiersz["stan"],
-        "nastepny": wiersz["nastepny"],
+        "stan": stan,
+        "nastepny": nastepny.isoformat() if nastepny else None,
         "teraz": teraz.isoformat(),
         "strefa": strefa.strefa_komputera(teraz),
-        "liczby7": _liczby7(wiersz),
+        "liczby7": _liczby7(razem, udane, bledy, sredni_s),
         "przebiegi": [_przebieg(p) for p in przebiegi],
+        "ma_wiecej": ma_wiecej,
         "koniec_wydruku": ostatni.koniec_wydruku if ostatni else None,
         "przyciski": _przyciski(a, ostatni),
         "do_usuniecia": _do_usuniecia(a),
         "techniczne": {
             "polecenie": a.polecenie,
             "maszyna": a.maszyna,
-            "opis_systemu": wiersz.get("opis_systemu"),
-            "wzor": wiersz.get("wzor"),
+            "opis_systemu": None,
+            "wzor": None,
         },
     }

@@ -8,6 +8,17 @@ from pulsator import strefa
 from pulsator.baza import Baza
 from pulsator.grupy import uporzadkuj_grupy
 from pulsator.model import Automat, Przebieg, Stan, StanUslugi
+from pulsator.zapytania import (
+    bledy_tygodnia,
+    kubelki_osi_doby,
+    kubelki_przyszle,
+    liczby_tygodnia,
+    nastepne_terminy,
+    ostatni_niepominiety_wynik,
+    ostatnia_pora_przed,
+    ostatnie_seria,
+    stany_uslug,
+)
 from pulsator.zbieracz import HISTORIA, ostatni_odczyt
 
 KUBEL_MIN = 15
@@ -89,64 +100,44 @@ def _usluga(u: StanUslugi | None) -> dict[str, Any] | None:
     return {"od": u.od.isoformat() if u.od else None, "restarty": u.restarty}
 
 
-def _chwila_danych(baza: Baza, a: Automat, teraz: datetime) -> datetime:
-    """Chwila, na którą baza zna starty automatu: ostatni odczyt jego źródła (S18).
+def chwila_danych(
+    baza: Baza, zrodlo: str, teraz: datetime, odczyty: dict[str, datetime] | None = None
+) -> datetime:
+    """Chwila, na którą baza zna starty źródła: ostatni odczyt dziennika (S18) albo `teraz`."""
+    if odczyty is not None and zrodlo in odczyty:
+        return odczyty[zrodlo]
+    odczyt = ostatni_odczyt(baza, zrodlo)
+    wynik = min(odczyt, teraz) if odczyt else teraz
+    if odczyty is not None:
+        odczyty[zrodlo] = wynik
+    return wynik
 
-    Między obiegami zbieracza starty są w dzienniku, ale jeszcze nie w bazie; spóźnienie liczone
-    od bieżącej chwili pokazywałoby wtedy jako spóźnione automaty, które ruszyły. Automaty bez
-    odczytu źródła (np. własne Pulsatora, których przebiegi zapisuje nakładka) liczę od teraz.
-    """
-    odczyt = ostatni_odczyt(baza, a.zrodlo)
-    return min(odczyt, teraz) if odczyt else teraz
 
-
-def _automat(baza: Baza, a: Automat, teraz: datetime) -> dict[str, Any]:
-    wszystkie = baza.przebiegi(a.id, teraz - HISTORIA)
-    tydzien = [p for p in wszystkie if p.start >= teraz - TYDZIEN]
-    czasy = [p.czas_s for p in tydzien if p.czas_s is not None and p.wynik != "pominiety"]
-    ostatni = wszystkie[-1] if wszystkie else None
-    terminy = baza.terminy(a.id, teraz - HISTORIA, teraz + NAPRZOD * timedelta(minutes=KUBEL_MIN))
-    nastepne = [] if a.wstrzymany else [t for t in terminy if t >= teraz]
-    nastepny = (
-        None
-        if a.wstrzymany or a.rodzaj == "ciagly"
-        else (nastepne[0] if nastepne else baza.nastepny_termin(a.id, teraz))
-    )
-    usluga = baza.stan_uslugi(a.id) if a.rodzaj == "ciagly" else None
-    if a.rodzaj == "ciagly":
-        stan = stan_ciagly(usluga)
-    else:
-        minione = [t for t in terminy if t < teraz]
-        stan = stan_porowy(wszystkie, minione, _chwila_danych(baza, a, teraz), a.wstrzymany)
-    return {
-        "id": a.id,
-        "nazwa": a.nazwa,
-        "grupa": a.grupa,
-        "kiedy": a.harmonogram_slowami,
-        "skill": a.skill or False,
-        "zrodlo": a.zrodlo,
-        "stan": stan,
-        "kafel": KAFEL.get(stan, stan),
-        "ostatni": {"t": ostatni.start.isoformat(), "wynik": ostatni.wynik} if ostatni else None,
-        "nastepny": nastepny.isoformat() if nastepny else None,
-        "ok7": sum(p.wynik == "udany" for p in tydzien),
-        "bledy7": sum(p.wynik in BLEDY for p in tydzien),
-        "razem7": len(tydzien),
-        "sredni_s": sum(czasy) / len(czasy) if czasy else None,
-        "seria": [{"t": p.start.isoformat(), "w": p.wynik, "s": p.czas_s} for p in wszystkie][
-            -SERIA:
-        ],
-        "os": os_doby(wszystkie, teraz),
-        "przyszle": przyszle(nastepne, teraz),
-        "bledy_lista": [p.start.isoformat() for p in tydzien if p.wynik in BLEDY],
-        "usluga": _usluga(usluga),
-        "techniczne": a.polecenie,
-        "opis_systemu": None,
-        "wzor": None,
-        "poziom_zgody": a.poziom_zgody,
-        "rodzaj": a.rodzaj,
-        "wstrzymany": a.wstrzymany,
-    }
+def stan_automatu_porowego(
+    baza: Baza,
+    a: Automat,
+    teraz: datetime,
+    chwila: datetime,
+    ostatni: tuple[str, str] | None,
+    seria: list[dict[str, Any]] | None = None,
+) -> Stan:
+    """Stan automatu porowego liczony punktowo w SQL bez wczytywania całej historii."""
+    if ostatni is None:
+        return "czeka"
+    start_iso, wynik = ostatni
+    granica = teraz - HISTORIA
+    if not a.wstrzymany:
+        pora = ostatnia_pora_przed(baza, a.id, granica, chwila - SPOZNIENIE)
+        if pora is not None and datetime.fromisoformat(start_iso) < datetime.fromisoformat(pora):
+            return "spozniony"
+    if wynik != "pominiety":
+        return STAN_Z_WYNIKU[wynik]
+    if seria:
+        for p in reversed(seria):
+            if p["w"] != "pominiety":
+                return STAN_Z_WYNIKU[str(p["w"])]
+    niepom = ostatni_niepominiety_wynik(baza, a.id, granica)
+    return STAN_Z_WYNIKU[niepom] if niepom else "czeka"
 
 
 def _schowany(a: Automat) -> dict[str, Any]:
@@ -164,12 +155,67 @@ def stan_panelu(baza: Baza, teraz: datetime) -> dict[str, Any]:
     widoczne = [a for a in wszystkie if not a.schowany]
     schowane = [_schowany(a) for a in wszystkie if a.schowany]
     grupy = uporzadkuj_grupy([*(a.grupa for a in widoczne), *baza.grupy()])
+    granica = teraz - HISTORIA
+    od_tygodnia = teraz - TYDZIEN
+    identyfikatory = [a.id for a in widoczne]
+    liczby7 = liczby_tygodnia(baza, od_tygodnia, identyfikatory)
+    bledy7 = bledy_tygodnia(baza, od_tygodnia, identyfikatory)
+    osie = kubelki_osi_doby(baza, teraz, WSTECZ, KUBEL_MIN, identyfikatory)
+    przyszle_mapa = kubelki_przyszle(baza, teraz, NAPRZOD, KUBEL_MIN, identyfikatory)
+    nastepne = nastepne_terminy(baza, teraz, identyfikatory)
+    uslugi = stany_uslug(baza)
+    odczyty: dict[str, datetime] = {}
+
+    wiersze: list[dict[str, Any]] = []
+    for a in widoczne:
+        seria = ostatnie_seria(baza, a.id, granica, SERIA)
+        ostatni = (str(seria[-1]["t"]), str(seria[-1]["w"])) if seria else None
+        usluga = uslugi.get(a.id) if a.rodzaj == "ciagly" else None
+        if a.rodzaj == "ciagly":
+            stan = stan_ciagly(usluga)
+        else:
+            stan = stan_automatu_porowego(
+                baza, a, teraz, chwila_danych(baza, a.zrodlo, teraz, odczyty), ostatni, seria
+            )
+        razem7, ok7, bl7, sredni_s = liczby7.get(a.id, (0, 0, 0, None))
+        nastepny = None if a.wstrzymany or a.rodzaj == "ciagly" else nastepne.get(a.id)
+        przyszle_a = [0] * NAPRZOD if a.wstrzymany else przyszle_mapa.get(a.id, [0] * NAPRZOD)
+        os_a = osie.get(a.id) or [[0, 0, 0, 0] for _ in range(WSTECZ)]
+        wiersze.append(
+            {
+                "id": a.id,
+                "nazwa": a.nazwa,
+                "grupa": a.grupa,
+                "kiedy": a.harmonogram_slowami,
+                "skill": a.skill or False,
+                "zrodlo": a.zrodlo,
+                "stan": stan,
+                "kafel": KAFEL.get(stan, stan),
+                "ostatni": {"t": ostatni[0], "wynik": ostatni[1]} if ostatni else None,
+                "nastepny": nastepny,
+                "ok7": ok7,
+                "bledy7": bl7,
+                "razem7": razem7,
+                "sredni_s": sredni_s,
+                "seria": seria,
+                "os": os_a,
+                "przyszle": przyszle_a,
+                "bledy_lista": bledy7.get(a.id, []),
+                "usluga": _usluga(usluga),
+                "techniczne": a.polecenie,
+                "opis_systemu": None,
+                "wzor": None,
+                "poziom_zgody": a.poziom_zgody,
+                "rodzaj": a.rodzaj,
+                "wstrzymany": a.wstrzymany,
+            }
+        )
     return {
         "teraz": teraz.isoformat(),
         "strefa": strefa.strefa_komputera(teraz),
         "maszyna": platform.node(),
         "system": platform.system(),
-        "automaty": [_automat(baza, a, teraz) for a in widoczne],
+        "automaty": wiersze,
         "schowane": schowane,
         "grupy": grupy,
         "skille": [],

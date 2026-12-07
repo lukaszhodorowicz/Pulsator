@@ -44,6 +44,9 @@
 .lista-p { list-style: none; margin: 12px 0 0; padding: 0; }
 .lista-p li { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; padding: 5px 0; border-top: 1px solid var(--linia); font-size: 13px; }
 .lista-p .powod { color: var(--blad); font-size: 12px; }
+.pokaz-wiecej { width: 100%; margin-top: 8px; padding: 7px 12px; border: 1px solid var(--linia); border-radius: 8px; background: var(--tlo); color: var(--tekst); font-weight: 500; }
+.pokaz-wiecej:hover { background: var(--szary-jasny); }
+.pokaz-wiecej:disabled { opacity: .6; cursor: default; }
 .szuflada details { margin-top: 16px; font-size: 13px; }
 .szuflada details code, .szuflada details pre { display: block; background: var(--tlo); padding: 8px; border-radius: 6px; word-break: break-all; white-space: pre-wrap; margin-top: 6px; }
 .komunikat { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #18212f; color: #fff; padding: 9px 16px; border-radius: 8px; z-index: 60; display: none; }

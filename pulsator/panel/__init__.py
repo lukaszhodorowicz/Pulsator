@@ -28,7 +28,7 @@ from pulsator.skille import wykryj_skille
 from pulsator.sledzenie import napraw_sciezki_w_crontabie
 from pulsator.sterowanie import Sterownik, domyslne_sterowniki
 from pulsator.system import Polecenia, SystemowePolecenia
-from pulsator.szczegoly import szczegoly_automatu
+from pulsator.szczegoly import parametry_stronicowania, szczegoly_automatu
 from pulsator.wersja import ustal_wersje
 from pulsator.widok import stan_panelu
 from pulsator.zbieracz import Zrodla, petla_zbieracza
@@ -146,9 +146,12 @@ def utworz_aplikacje(
         return JSONResponse({**dane, "wersja": pole_wersji})
 
     async def automat(zapytanie: Request) -> Response:
-        dane = szczegoly_automatu(baza_panelu, zapytanie.path_params["id"], zegar_panelu.teraz())
+        limit, pomin = parametry_stronicowania(zapytanie.query_params)
+        dane = szczegoly_automatu(
+            baza_panelu, zapytanie.path_params["id"], zegar_panelu.teraz(), limit, pomin
+        )
         if dane is None:
-            return JSONResponse({"blad": napisy()["automat_nieznany"]}, status_code=404)
+            return _blad("automat_nieznany", 404)
         return JSONResponse(dane)
 
     async def napisy_panelu(_: Request) -> Response:

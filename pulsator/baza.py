@@ -3,14 +3,25 @@
 import os
 import sqlite3
 from dataclasses import astuple, fields, replace
-from datetime import UTC, datetime
-from functools import lru_cache
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from pulsator.model import Automat, Przebieg, StanUslugi
 from pulsator.napisy import napisy
-from pulsator.schemat import NOWA_GRUPA, SCHEMAT, WSTAW, ZAKONCZ, ZNANE_STARTY
+from pulsator.schemat import (
+    NOWA_GRUPA,
+    SCHEMAT,
+    WSTAW,
+    ZAKONCZ,
+    ZNANE_STARTY,
+    iso_utc,
+    wartosci_przebiegu,
+    wiersz_przebiegu,
+)
+
+_iso = iso_utc
+_wartosci_przebiegu = wartosci_przebiegu
 
 POLA_AUTOMATU = [p.name for p in fields(Automat)]
 DOPISANE_KOLUMNY = (
@@ -19,17 +30,6 @@ DOPISANE_KOLUMNY = (
     ("przebieg", "pochodzenie", "TEXT NOT NULL DEFAULT 'zrodlo'"),
 )
 LOGICZNE = {"schowany", "wstrzymany", "sledzony", "grupa_uzytkownika"}
-
-
-@lru_cache(maxsize=1 << 16)
-def _iso(chwila: datetime) -> str:
-    """Chwila w UTC, żeby porównania tekstów w SQLite szły zgodnie z czasem."""
-    return chwila.astimezone(UTC).isoformat() if chwila.tzinfo else chwila.isoformat()
-
-
-def _wartosci_przebiegu(p: Przebieg) -> tuple[Any, ...]:
-    koniec = _iso(p.koniec) if p.koniec else None
-    return (p.wynik, koniec, p.kod, p.czas_s, p.powod, p.koniec_wydruku)
 
 
 def domyslna_sciezka() -> Path:
@@ -140,13 +140,10 @@ class Baza:
 
     def _wstaw_przebieg(self, przebieg: Przebieg) -> int:
         wartosci = (
-            przebieg.automat_id,
-            _iso(przebieg.start),
-            *_wartosci_przebiegu(przebieg),
+            przebieg.automat_id, _iso(przebieg.start), *_wartosci_przebiegu(przebieg),
             przebieg.pochodzenie,
-        )
-        kursor = self.polaczenie.execute(WSTAW, wartosci)
-        return int(kursor.lastrowid or 0)
+        )  # fmt: skip
+        return int(self.polaczenie.execute(WSTAW, wartosci).lastrowid or 0)
 
     def zacznij_przebieg(self, przebieg: Przebieg, trwa_od: datetime) -> int | None:
         """Zapisuje start nakładki, chyba że jej przebieg rozpoczęty od `trwa_od` jeszcze trwa.
@@ -208,14 +205,12 @@ class Baza:
 
     def usun_automat(self, automat_id: str) -> None:
         """Usuwa automat, który zniknął ze źródła, razem z jego przebiegami i terminami."""
+        tabele = (
+            ("przebieg", "automat_id"), ("termin", "automat_id"), ("stan_uslugi", "automat_id"),
+            ("sledzenie_cron", "automat_id"), ("automat", "id"),
+        )  # fmt: skip
         with self.polaczenie:
-            for tabela, pole in (
-                ("przebieg", "automat_id"),
-                ("termin", "automat_id"),
-                ("stan_uslugi", "automat_id"),
-                ("sledzenie_cron", "automat_id"),
-                ("automat", "id"),
-            ):
+            for tabela, pole in tabele:
                 self.polaczenie.execute(f"DELETE FROM {tabela} WHERE {pole} = ?", (automat_id,))
 
     def zapisz_terminy(self, automat_id: str, terminy: list[datetime], teraz: datetime) -> None:
@@ -278,20 +273,7 @@ class Baza:
             zapytanie += " AND start >= ?"
             parametry.append(_iso(od))
         wiersze = self.polaczenie.execute(zapytanie + " ORDER BY start", parametry)
-        return [
-            Przebieg(
-                automat_id=w["automat_id"],
-                start=datetime.fromisoformat(w["start"]),
-                wynik=w["wynik"],
-                koniec=datetime.fromisoformat(w["koniec"]) if w["koniec"] else None,
-                kod=w["kod"],
-                czas_s=w["czas_s"],
-                powod=w["powod"],
-                koniec_wydruku=w["koniec_wydruku"],
-                pochodzenie=w["pochodzenie"],
-            )
-            for w in wiersze
-        ]
+        return [wiersz_przebiegu(w) for w in wiersze]
 
     def ustawienie(self, klucz: str, domyslnie: str = "") -> str:
         w = self.polaczenie.execute(
@@ -303,6 +285,13 @@ class Baza:
         with self.polaczenie:
             self.polaczenie.execute("REPLACE INTO ustawienia VALUES (?, ?)", (klucz, wartosc))
 
-    def ostatnie_przebiegi(self, automat_id: str, ile: int) -> list[Przebieg]:
-        """Najnowsze przebiegi automatu, od najnowszego."""
-        return self.przebiegi(automat_id)[::-1][:ile]
+    def ostatnie_przebiegi(self, automat_id: str, ile: int, pomin: int = 0) -> list[Przebieg]:
+        """Najnowsze przebiegi automatu, od najnowszego (stronicowane przez `pomin`)."""
+        if ile <= 0:
+            return []
+        wiersze = self.polaczenie.execute(
+            "SELECT * FROM przebieg WHERE automat_id = ?"
+            " ORDER BY start DESC, id DESC LIMIT ? OFFSET ?",
+            (automat_id, ile, max(0, pomin)),
+        )
+        return [wiersz_przebiegu(w) for w in wiersze]

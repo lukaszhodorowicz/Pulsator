@@ -7,17 +7,21 @@
     N = n;
     if (!Object.keys(NAPISY).length) NAPISY = n;
   });
-  let biezacy = null;
+  let biezacy = null, zaladowane = 0, numerOtwarcia = 0, kontroler = null;
+  const PORCJA_WIECEJ = 50;
 
   const IKONY = { dziala: '✓', udany: '✓', padlo: '✕', blad: '✕', zablokowany: '✕', spozniony: '!', bez_wyniku: '?', ruszyl: '?', pominiety: '↷', czeka: '◷', chodzi: '✓', stoi: '✕' };
   const KLASY = { dziala: 'ok', udany: 'ok', chodzi: 'ok', padlo: 'blad', blad: 'blad', zablokowany: 'blad', stoi: 'blad', spozniony: 'spozniony', bez_wyniku: 'bez_wyniku', ruszyl: 'bez_wyniku', pominiety: 'pominiety', czeka: 'czeka' };
   const KOLORY = { ok: 'var(--ok)', blad: 'var(--blad)', pominiety: 'var(--pominiety)' };
   const POZIOMY = ['auto', 'dontAsk', 'acceptEdits', 'bypassPermissions'];
   // Godziny w strefie komputera z odpowiedzi /api/automat (formatWStrefie z narzedzia.js).
-  let fGodz, fData;
+  let fGodz, fData, aktualnaStrefa = undefined;
   function ustawStrefe(strefa) {
-    fGodz = formatWStrefie('pl-PL', { hour: '2-digit', minute: '2-digit' }, strefa);
-    fData = formatWStrefie('pl-PL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }, strefa);
+    const cel = strefa || null;
+    if (cel === aktualnaStrefa && fGodz) return;
+    aktualnaStrefa = cel;
+    fGodz = formatWStrefie('pl-PL', { hour: '2-digit', minute: '2-digit' }, cel);
+    fData = formatWStrefie('pl-PL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }, cel);
   }
   ustawStrefe(null);
 
@@ -51,7 +55,7 @@
   }
 
   function wykres(przebiegi) {
-    const seria = przebiegi.slice().reverse();
+    const seria = przebiegi.slice(0, 30).reverse();
     const maks = Math.max(1, ...seria.map(x => x.czas_s || 0));
     const sz = 100 / 30;
     return seria.map((x, i) => {
@@ -115,7 +119,8 @@
       <svg class="wykres" preserveAspectRatio="none">${wykres(a.przebiegi)}</svg>
       <div class="os-wykresu"><span>${esc(N.szuflada_starsze)}</span><span>${esc(N.szuflada_najnowszy)}</span></div>
       <b>${esc(N.szuflada_nastepny)}</b> ${esc(kiedyZa(a.nastepny, a.teraz ? new Date(a.teraz).getTime() : teraz(), a.strefa))}
-      <ul class="lista-p">${lista(a.przebiegi)}</ul>
+      <ul class="lista-p" id="lista-przebiegow">${lista(a.przebiegi)}</ul>
+      ${a.ma_wiecej ? `<button class="pokaz-wiecej" data-wiecej>${esc(N.szuflada_pokaz_wiecej)}</button>` : ''}
       <details><summary>${esc(N.szuflada_techniczne)}</summary>
         ${kody.map(k => `<code>${esc(k)}</code>`).join('')}
         <div class="cichy">${esc(wstaw(N.szuflada_techniczne_opis, { id: a.id, zrodlo: a.zrodlo, maszyna: t.maszyna, zgoda: a.poziom_zgody }))}</div>
@@ -131,14 +136,48 @@
   }
 
   async function otworzSzuflade(id) {
+    const moj = ++numerOtwarcia;
+    if (kontroler) kontroler.abort();
+    kontroler = new AbortController();
     await gotoweNapisy;
-    const odp = await fetch('/api/automat/' + encodeURIComponent(id));
+    let odp;
+    try {
+      odp = await fetch('/api/automat/' + encodeURIComponent(id), { signal: kontroler.signal });
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+      throw err;
+    }
+    if (moj !== numerOtwarcia) return;
     const dane = await odp.json();
+    if (moj !== numerOtwarcia) return;
     if (!odp.ok) { komunikat(dane.blad ?? N.akcja_blad); return; }
     biezacy = dane;
+    zaladowane = dane.przebiegi.length;
     rysuj(dane);
     el().classList.add('otwarta');
     document.getElementById('zamknij').focus();
+  }
+
+  async function doladujWiecej(przycisk) {
+    if (!biezacy || przycisk.disabled) return;
+    const id = biezacy.id, moj = numerOtwarcia;
+    przycisk.disabled = true;
+    try {
+      const url = `/api/automat/${encodeURIComponent(id)}?pomin=${zaladowane}&limit=${PORCJA_WIECEJ}`;
+      const odp = await fetch(url);
+      if (!odp.ok || moj !== numerOtwarcia) return;
+      const dane = await odp.json();
+      if (moj !== numerOtwarcia) return;
+      const ul = document.getElementById('lista-przebiegow');
+      if (ul && dane.przebiegi.length) {
+        ul.insertAdjacentHTML('beforeend', lista(dane.przebiegi));
+        zaladowane += dane.przebiegi.length;
+      }
+      if (!dane.ma_wiecej || !dane.przebiegi.length) przycisk.remove();
+      else przycisk.disabled = false;
+    } catch {
+      przycisk.disabled = false;
+    }
   }
 
   function zamknijPotwierdzenie() {
@@ -188,7 +227,14 @@
     if (typeof window.odswiez === 'function') window.odswiez();
   }
 
-  function zamknij() { zamknijPotwierdzenie(); el()?.classList.remove('otwarta'); biezacy = null; }
+  function zamknij() {
+    zamknijPotwierdzenie();
+    numerOtwarcia++;
+    if (kontroler) { kontroler.abort(); kontroler = null; }
+    el()?.classList.remove('otwarta');
+    biezacy = null;
+    zaladowane = 0;
+  }
 
   async function akcja(nazwa) {
     if (!biezacy) return;
@@ -219,12 +265,14 @@
     if (t.closest('#szuflada [data-usun]')) { otworzPotwierdzenie(); return; }
     const ak = t.closest('#szuflada [data-akcja]');
     if (ak) { akcja(ak.dataset.akcja); return; }
+    const w = t.closest('#szuflada [data-wiecej]');
+    if (w) { doladujWiecej(w); return; }
     if (t.closest('#szuflada [data-zgoda]')) { const f = document.getElementById('zgoda'); f.hidden = !f.hidden; return; }
     if (t.closest('#szuflada')) return;
     const o = t.closest('[data-otworz]');
     if (o) { otworzSzuflade(o.dataset.otworz); return; }
-    const w = t.closest('.wiersz[data-id]');
-    if (w && !t.closest('.uchwyt, button')) otworzSzuflade(w.dataset.id);
+    const wiersz = t.closest('.wiersz[data-id]');
+    if (wiersz && !t.closest('.uchwyt, button')) otworzSzuflade(wiersz.dataset.id);
   });
   document.addEventListener('change', e => {
     if (e.target.id === 'zgoda-poziom') document.getElementById('zgoda-ostrzezenie').hidden = e.target.value !== 'bypassPermissions';

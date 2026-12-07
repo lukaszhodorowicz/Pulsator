@@ -45,10 +45,12 @@ function formatWStrefie(jezyk, opcje, strefa) {
 }
 const OPCJE_GODZ = { hour: '2-digit', minute: '2-digit' };
 let fGodz, fDzienD, fDataKlucz, aktualnaStrefa = undefined;
+const cacheDzienGodz = new Map();
 function ustawStrefe(strefa) {
   const cel = strefa || null;
   if (cel === aktualnaStrefa && fGodz) return;
   aktualnaStrefa = cel;
+  cacheDzienGodz.clear();
   fGodz = formatWStrefie('pl-PL', OPCJE_GODZ, cel);
   fDzienD = formatWStrefie('pl-PL', { day: 'numeric', month: 'numeric' }, cel);
   fDataKlucz = formatWStrefie('sv-SE', { year: 'numeric', month: '2-digit', day: '2-digit' }, cel);
@@ -59,7 +61,16 @@ const godz = ms => fGodz.format(new Date(ms));
 const dzienTygodnia = ms => new Date(dzienKlucz(ms) + 'T00:00:00Z').getUTCDay();
 const dzien = ms => N('dzien_krotki_' + dzienTygodnia(ms)) + ' ' + fDzienD.format(new Date(ms));
 const dzienKlucz = ms => fDataKlucz.format(new Date(ms));
-const dzienGodz = ms => dzien(ms) + ' ' + godz(ms);
+function dzienGodz(ms) {
+  const klucz = String(ms);
+  let w = cacheDzienGodz.get(klucz);
+  if (w === undefined) {
+    w = dzien(ms) + ' ' + godz(ms);
+    if (cacheDzienGodz.size > 4000) cacheDzienGodz.clear();
+    cacheDzienGodz.set(klucz, w);
+  }
+  return w;
+}
 /* „6.12 19:32” w strefie komputera (data commita w pasku wersji). */
 const dataGodz = t => fDzienD.format(new Date(t)) + ' ' + godz(new Date(t).getTime());
 

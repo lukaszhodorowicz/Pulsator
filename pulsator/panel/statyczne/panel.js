@@ -5,9 +5,17 @@ const ODSWIEZANIE_MS = 30000;
 const DOBA_MS = 864e5;
 const SERIA = 30;
 let filtr = null, szukane = '', wleczony = null;
+let trwaOdswiezanie = false, wcisniety = false, czekaRysowanie = false;
+const ostatniHtml = {};
 const zwiniete = new Set(), rozwinieteDoba = new Set();
 const automaty = () => D.automaty;
 const $ = id => document.getElementById(id);
+function ustawHtml(id, html) {
+  if (ostatniHtml[id] === html) return false;
+  ostatniHtml[id] = html;
+  $(id).innerHTML = html;
+  return true;
+}
 
 function pierscien(a) {
   const R = 11, O = 2 * Math.PI * R;
@@ -56,25 +64,24 @@ function rysujKafle() {
   const ile = k => automaty().filter(a => kafelAutomatu(a) === k).length;
   const klasy = { dziala: 'k-ok', padlo: 'k-blad', spozniony: 'k-spoz', bez_wyniku: 'k-bez' };
   const ikony = { dziala: IKONY.ok, padlo: IKONY.blad, spozniony: IKONY.spozniony, bez_wyniku: IKONY.bez_wyniku };
-  $('kafle').innerHTML = KAFLE.map(k =>
+  ustawHtml('kafle', KAFLE.map(k =>
     `<button class="kafel ${klasy[k]}" data-filtr="${k}" aria-pressed="${filtr === k}" data-tip="${esc(N('kafel_tip_' + k))}"><span class="ik">${ikony[k]}</span>` +
-    `<span><span class="licz">${ile(k)}</span><br><span class="slowo">${esc(N('kafel_' + k))}</span></span></button>`).join('');
+    `<span><span class="licz">${ile(k)}</span><br><span class="slowo">${esc(N('kafel_' + k))}</span></span></button>`).join(''));
 }
 
-function komorkiPasa(os, przyszle) {
-  const n = D.wstecz + D.naprzod, K = kubel(), startMs = TERAZ0 - D.wstecz * K;
+function komorkiPasa(os, przyszle, godziny) {
+  const n = D.wstecz + D.naprzod;
   let h = '';
   for (let i = 0; i < D.wstecz; i++) {
     const [ok = 0, bl = 0, ru = 0, pm = 0] = os[i] || [];
-    const od = startMs + i * K;
     const kl = bl ? 'blad' : ok ? 'ok' : pm ? 'pominiety' : ru ? 'ruszyl' : '';
     const opis = ok + bl + ru + pm ? [ok && N('doba_udanych', { n: ok }), bl && N('doba_bledow', { n: bl }), ru && N('doba_bez_wyniku', { n: ru }), pm && N('doba_pominietych', { n: pm })].filter(Boolean).join(', ') : N('doba_bez_przebiegow');
-    h += `<i class="${kl}" data-tip="${esc(godz(od) + '–' + godz(od + K) + '\n' + opis)}"></i>`;
+    h += `<i class="${kl}" data-tip="${esc(godziny[i] + '–' + godziny[i + 1] + '\n' + opis)}"></i>`;
   }
   for (let i = 0; i < D.naprzod; i++) {
-    const od = TERAZ0 + i * K, c = przyszle[i] || 0;
+    const c = przyszle[i] || 0, idx = D.wstecz + i;
     const opis = c ? N('doba_zaplanowanych', { n: c }) : N('doba_nic_zaplanowanego');
-    h += `<i class="${c ? 'plan' : ''}" data-tip="${esc(godz(od) + '–' + godz(od + K) + '\n' + opis)}"></i>`;
+    h += `<i class="${c ? 'plan' : ''}" data-tip="${esc(godziny[idx] + '–' + godziny[idx + 1] + '\n' + opis)}"></i>`;
   }
   return `<div class="komorki" style="grid-template-columns:repeat(${n},1fr)">${h}<span class="teraz" style="left:${100 * D.wstecz / n}%"></span></div>`;
 }
@@ -94,19 +101,20 @@ function plakietkiGrupy(lista) {
     + (spoz ? `<span class="plakietka-grupy p-spoz">${esc(odmiana(spoz, 'grupa_spozniony'))}</span>` : '');
 }
 function rysujDobe() {
-  const n = D.wstecz + D.naprzod, K = kubel(), krok = krokEtykiet(n);
+  const n = D.wstecz + D.naprzod, K = kubel(), krok = krokEtykiet(n), startMs = TERAZ0 - D.wstecz * K;
+  const godziny = Array.from({ length: n + 1 }, (_, i) => godz(startMs + i * K));
   let os = '';
-  for (let i = 0; i <= n; i += krok) os += `<span${i === 0 ? ' class="poczatek"' : i === n ? ' class="koniec"' : ''} style="left:${100 * i / n}%">${godz(TERAZ0 - D.wstecz * K + i * K)}</span>`;
+  for (let i = 0; i <= n; i += krok) os += `<span${i === 0 ? ' class="poczatek"' : i === n ? ' class="koniec"' : ''} style="left:${100 * i / n}%">${godziny[i]}</span>`;
   os += `<span class="teraz-napis" style="left:${100 * D.wstecz / n}%">${esc(N('teraz'))}</span>`;
   let h = `<div class="godziny"><span></span><div class="os">${os}</div></div>`;
   for (const [g, lista] of grupy()) {
     const suma = Array.from({ length: D.wstecz }, (_, i) => [0, 1, 2, 3].map(j => lista.reduce((s, a) => s + (((a.os || [])[i] || [])[j] || 0), 0)));
     const przysz = Array.from({ length: D.naprzod }, (_, i) => lista.reduce((s, a) => s + ((a.przyszle || [])[i] || 0), 0));
     const otwarta = rozwinieteDoba.has(g);
-    h += `<div class="pas grupowy"><button class="etykieta" data-doba="${esc(g)}" aria-expanded="${otwarta}">${otwarta ? '▾' : '▸'} <span class="nazwa-grupy">${esc(g)}</span>${plakietkiGrupy(lista)}</button>${komorkiPasa(suma, przysz)}</div>`;
-    if (otwarta) for (const a of lista) h += `<div class="pas szczegol"><span class="etykieta">${esc(a.nazwa)}</span>${komorkiPasa(a.os || [], a.przyszle || [])}</div>`;
+    h += `<div class="pas grupowy"><button class="etykieta" data-doba="${esc(g)}" aria-expanded="${otwarta}">${otwarta ? '▾' : '▸'} <span class="nazwa-grupy">${esc(g)}</span>${plakietkiGrupy(lista)}</button>${komorkiPasa(suma, przysz, godziny)}</div>`;
+    if (otwarta) for (const a of lista) h += `<div class="pas szczegol"><span class="etykieta">${esc(a.nazwa)}</span>${komorkiPasa(a.os || [], a.przyszle || [], godziny)}</div>`;
   }
-  $('doba').innerHTML = h;
+  ustawHtml('doba', h);
   if (krokEtykiet(n) !== krok) { rysujDobe(); return; }
   const pojemnik = document.querySelector('.doba'), etykieta = document.querySelector('.pas .etykieta');
   if (etykieta && pojemnik.scrollWidth > pojemnik.clientWidth && !pojemnik.dataset.przewiniety) {
@@ -164,7 +172,7 @@ function rysujGrupy() {
       <span class="zdrowie" data-tip="${esc(tip)}">${segm}</span></button>
       <div class="wiersze">${w.map(wierszAutomatu).join('')}</div></div>`;
   }
-  $('grupy').innerHTML = h || `<div class="karta">${esc(N(automaty().length ? 'nic_nie_pasuje' : 'brak_automatow'))}</div>`;
+  ustawHtml('grupy', h || `<div class="karta">${esc(N(automaty().length ? 'nic_nie_pasuje' : 'brak_automatow'))}</div>`);
 }
 /* Zdarzenia w dzwonku: błędy z ostatnich 24 godzin i automaty, które dziś są spóźnione. */
 function zdarzenia() {
@@ -180,9 +188,9 @@ function rysujZdarzenia() {
   licznik.hidden = !zd.length;
   licznik.textContent = String(zd.length);
   licznik.className = 'plakietka ' + (zd.some(z => z.rodzaj === 'blad') ? 'blad' : 'spoz');
-  $('zdarzenia').innerHTML = zd.map(z => `<li data-otworz="${esc(z.a.id)}"><span class="stan s-${z.rodzaj}">${IKONY[z.rodzaj]}</span>` +
+  ustawHtml('zdarzenia', zd.map(z => `<li data-otworz="${esc(z.a.id)}"><span class="stan s-${z.rodzaj}">${IKONY[z.rodzaj]}</span>` +
     `<span class="z-tresc">${nazwaJednejLinii(z.a.nazwa)}<span class="kiedy-z">${esc(N(z.rodzaj === 'blad' ? 'zdarzenie_blad' : 'zdarzenie_spozniony'))}</span></span><span class="kiedy-z">${esc(kiedyTemu(z.t))}</span></li>`).join('') ||
-    `<li><span></span><span>${esc(N('bez_zdarzen'))}</span><span></span></li>`;
+    `<li><span></span><span>${esc(N('bez_zdarzen'))}</span><span></span></li>`);
 }
 function pokazZdarzenia(widac) {
   $('lista-zdarzen').hidden = !widac;
@@ -203,17 +211,29 @@ function rysujPasekWersji() {
   if (w.start_panelu) czesci.push(esc(N('wersja_panel_od', { kiedy: odKiedy(w.start_panelu) })));
   $('pasek-wersji').innerHTML = czesci.join(' · ');
 }
-function rysuj() { rysujNaglowek(); rysujPasekWersji(); rysujKafle(); rysujDobe(); rysujGrupy(); rysujZdarzenia(); }
+function rysuj() { czekaRysowanie = false; rysujNaglowek(); rysujPasekWersji(); rysujKafle(); rysujDobe(); rysujGrupy(); rysujZdarzenia(); }
+function dokonczRysowanie() { if (czekaRysowanie && !wleczony && !wcisniety) rysuj(); }
 
 async function pobierzStan() {
-  const odp = await fetch('/api/stan', { cache: 'no-store' });
-  if (!odp.ok) throw new Error(String(odp.status));
-  ustawStan(await odp.json());
-  if (!wleczony) rysuj();
+  if (trwaOdswiezanie) return;
+  trwaOdswiezanie = true;
+  try {
+    const odp = await fetch('/api/stan', { cache: 'no-store' });
+    if (!odp.ok) throw new Error(String(odp.status));
+    ustawStan(await odp.json());
+    if (wleczony || wcisniety) czekaRysowanie = true;
+    else rysuj();
+  } finally {
+    trwaOdswiezanie = false;
+  }
 }
 async function odswiez() {
   try { await pobierzStan(); } catch { komunikat(N('blad_odswiezania')); }
 }
+
+document.addEventListener('pointerdown', e => { if (!e.target.closest?.('#szuflada')) wcisniety = true; });
+document.addEventListener('pointerup', () => { wcisniety = false; if (czekaRysowanie) setTimeout(dokonczRysowanie, 0); });
+document.addEventListener('pointercancel', () => { wcisniety = false; dokonczRysowanie(); });
 
 const dymek = $('dymek');
 document.addEventListener('mouseover', e => { const t = e.target.closest('[data-tip]'); if (t) { dymek.textContent = t.dataset.tip; dymek.style.display = 'block'; } });
@@ -240,7 +260,7 @@ document.addEventListener('dragstart', e => {
   wleczony = w.dataset.id; w.classList.add('wleczony');
   e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', wleczony);
 });
-document.addEventListener('dragend', () => { document.querySelectorAll('.wleczony,.cel-upuszczenia').forEach(x => x.classList.remove('wleczony', 'cel-upuszczenia')); wleczony = null; });
+document.addEventListener('dragend', () => { document.querySelectorAll('.wleczony,.cel-upuszczenia').forEach(x => x.classList.remove('wleczony', 'cel-upuszczenia')); wleczony = null; dokonczRysowanie(); });
 document.addEventListener('dragover', e => {
   const g = e.target.closest?.('.grupa'); if (!g || !wleczony) return;
   e.preventDefault();
