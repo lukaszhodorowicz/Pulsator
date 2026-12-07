@@ -59,6 +59,7 @@ def _przyciski(a: Automat, ostatni: Przebieg | None) -> dict[str, bool]:
         "wznow": a.wstrzymany,
         "usun": a.wstrzymany,
         "sledz": a.zrodlo == "cron" and not a.sledzony,
+        "przestan_sledzic": a.zrodlo == "cron" and a.sledzony,
         "poziom_zgody": pulsatora,
         "zgoda_wyrozniona": pulsatora and ostatni is not None and ostatni.wynik == "zablokowany",
     }

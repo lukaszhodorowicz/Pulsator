@@ -78,6 +78,9 @@ def test_S8_napisy_wynikow_stanow_zrodel_i_akcji_sa_w_pl_json() -> None:
         + [f"stan_{s}" for s in STANY]
         + [f"rodzaj_{z}" for z in get_args(Zrodlo)]
         + [f"zgoda_{z}" for z in ["auto", "dontAsk", "acceptEdits", "bypassPermissions"]]
-        + [f"akcja_ok_{a}" for a in ["uruchom", "wstrzymaj", "wznow", "sledz", "poziom_zgody"]]
+        + [
+            f"akcja_ok_{a}"
+            for a in ["uruchom", "wstrzymaj", "wznow", "sledz", "przestan_sledzic", "poziom_zgody"]
+        ]
     )
     assert [k for k in klucze if k not in n] == []

@@ -78,7 +78,9 @@
     if (p.wznow) b.push(`<button data-akcja="wznow">${esc(N.przycisk_wznow)}</button>`);
     if (p.usun) b.push(`<button class="usun" data-usun>${esc(N.przycisk_usun)}</button>`);
     if (p.sledz) b.push(`<button data-akcja="sledz">${esc(N.przycisk_sledz)}</button>`);
+    if (p.przestan_sledzic) b.push(`<div class="sledzenie-pasek"><span class="plakietka-sledzony" data-tip="${esc(N.sledzony_tip)}">${esc(N.sledzony_plakietka)}</span><button type="button" data-przestan-sledzic>${esc(N.przycisk_przestan_sledzic)}</button></div>`);
     if (p.poziom_zgody) b.push(`<button data-zgoda class="${p.zgoda_wyrozniona ? 'wyrozniony' : ''}">${esc(N.przycisk_poziom_zgody)}</button>`);
+    if (p.sledz) b.push(`<div class="sledzenie-opis cichy">${esc(N.sledz_opis)}</div>`);
     return b.join('');
   }
 
@@ -224,6 +226,49 @@
     if (typeof window.odswiez === 'function') window.odswiez();
   }
 
+  function otworzPotwierdzenieSledzenia() {
+    const t = tloUsun();
+    if (!biezacy || !t) return;
+    const a = biezacy;
+    t.innerHTML = `
+      <div class="okno okno-usun" role="dialog" aria-modal="true" aria-labelledby="tytul-przestan-sledzic">
+        <h3 id="tytul-przestan-sledzic">${esc(wstaw(N.przestan_sledzic_tytul, { nazwa: a.nazwa }))}</h3>
+        <p>${esc(N.przestan_sledzic_opis)}</p>
+        <div class="ostrzezenie" id="przestan-sledzic-blad" role="alert" hidden></div>
+        <div class="stopka-okna">
+          <button type="button" id="przestan-sledzic-anuluj">${esc(N.przestan_sledzic_anuluj)}</button>
+          <button type="button" class="glowny" id="przestan-sledzic-potwierdz">${esc(N.przycisk_przestan_sledzic)}</button>
+        </div>
+      </div>`;
+    t.classList.add('otwarte');
+    document.getElementById('przestan-sledzic-anuluj')?.focus();
+  }
+
+  async function potwierdzPrzestanSledzic() {
+    if (!biezacy) return;
+    const a = biezacy;
+    const guzik = document.getElementById('przestan-sledzic-potwierdz');
+    const blad = document.getElementById('przestan-sledzic-blad');
+    if (guzik) guzik.disabled = true;
+    if (blad) { blad.hidden = true; blad.textContent = ''; }
+    const odp = await fetch(`/api/automat/${encodeURIComponent(a.id)}/sledz`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ wylacz: true }),
+    });
+    if (!odp.ok) {
+      const dane = await odp.json().catch(() => ({}));
+      const tekst = wstaw(N.akcja_blad, { nazwa: a.nazwa, blad: dane.blad ?? odp.status });
+      if (blad) { blad.textContent = tekst; blad.hidden = false; } else { komunikat(tekst); }
+      if (guzik) guzik.disabled = false;
+      return;
+    }
+    zamknijPotwierdzenie();
+    komunikat(wstaw(N.akcja_ok_przestan_sledzic, { nazwa: a.nazwa }));
+    await otworzSzuflade(a.id);
+    if (typeof window.odswiez === 'function') window.odswiez();
+  }
+
   function zamknij() {
     zamknijPotwierdzenie();
     numerOtwarcia++;
@@ -255,11 +300,13 @@
 
   document.addEventListener('click', e => {
     const t = e.target;
-    if (t.id === 'tlo-usun' || t.closest('#usun-anuluj')) { zamknijPotwierdzenie(); return; }
+    if (t.id === 'tlo-usun' || t.closest('#usun-anuluj, #przestan-sledzic-anuluj')) { zamknijPotwierdzenie(); return; }
     if (t.closest('#usun-potwierdz')) { potwierdzUsuniecie(); return; }
+    if (t.closest('#przestan-sledzic-potwierdz')) { potwierdzPrzestanSledzic(); return; }
     if (t.closest('#tlo-usun')) return;
     if (t.closest('#zamknij')) { zamknij(); return; }
     if (t.closest('#szuflada [data-usun]')) { otworzPotwierdzenie(); return; }
+    if (t.closest('#szuflada [data-przestan-sledzic]')) { otworzPotwierdzenieSledzenia(); return; }
     const ak = t.closest('#szuflada [data-akcja]');
     if (ak) { akcja(ak.dataset.akcja); return; }
     const w = t.closest('#szuflada [data-wiecej]');

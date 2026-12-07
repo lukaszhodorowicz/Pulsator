@@ -139,9 +139,27 @@ def test_S15_sledz_wynik_tylko_przy_nieslezonym_cronie(klient: TestClient, baza:
     _automat(baza, id="c1", zrodlo="cron")
     _automat(baza, id="c2", zrodlo="cron", sledzony=True)
     _automat(baza, id="s1", zrodlo="systemd")
+    _automat(baza, id="p1", zrodlo="pulsator", sledzony=True)
     assert klient.get("/api/automat/c1").json()["przyciski"]["sledz"] is True
     assert klient.get("/api/automat/c2").json()["przyciski"]["sledz"] is False
     assert klient.get("/api/automat/s1").json()["przyciski"]["sledz"] is False
+    assert klient.get("/api/automat/p1").json()["przyciski"]["sledz"] is False
+
+
+def test_S16_przestan_sledzic_tylko_przy_sledzonym_cronie(klient: TestClient, baza: Baza) -> None:
+    """S16: szczegóły śledzonego automatu crona mają przestań-śledzić, a nie śledź."""
+    _automat(baza, id="c1", zrodlo="cron")
+    _automat(baza, id="c2", zrodlo="cron", sledzony=True)
+    _automat(baza, id="s1", zrodlo="systemd")
+    _automat(baza, id="p1", zrodlo="pulsator", sledzony=True)
+    p_c1 = klient.get("/api/automat/c1").json()["przyciski"]
+    p_c2 = klient.get("/api/automat/c2").json()["przyciski"]
+    p_s1 = klient.get("/api/automat/s1").json()["przyciski"]
+    p_p1 = klient.get("/api/automat/p1").json()["przyciski"]
+    assert (p_c1["sledz"], p_c1["przestan_sledzic"]) == (True, False)
+    assert (p_c2["sledz"], p_c2["przestan_sledzic"]) == (False, True)
+    assert (p_s1["sledz"], p_s1["przestan_sledzic"]) == (False, False)
+    assert (p_p1["sledz"], p_p1["przestan_sledzic"]) == (False, False)
 
 
 def test_wstrzymaj_albo_wznow(klient: TestClient, baza: Baza) -> None:

@@ -28,6 +28,10 @@
 .przyciski button.usun { border-color: var(--blad); color: var(--blad); background: #fff; }
 .przyciski button.usun:hover { background: var(--blad-jasny); }
 .przyciski button.wyrozniony { border: 2px solid var(--blad); background: var(--blad-jasny); color: var(--blad); font-weight: 600; }
+.sledzenie-pasek { flex: 1 0 100%; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.plakietka-sledzony { flex: 1 1 200px; background: var(--ok-jasny); color: var(--ok); border-radius: 8px; padding: 6px 10px; font-size: 13px; font-weight: 600; cursor: help; }
+.sledzenie-pasek button { flex: none; white-space: nowrap; }
+.sledzenie-opis { flex: 1 0 100%; font-size: 12px; }
 .okno-usun { width: min(480px, 100%); }
 .okno-usun p { margin: 10px 0 8px; }
 .lista-usun { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 6px; font-size: 13px; overflow-wrap: anywhere; }
