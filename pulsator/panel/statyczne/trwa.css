@@ -1,0 +1,43 @@
+/* Pulsator: co trwa teraz. Pasek pod nagłówkiem, poświata obiegająca wiersz i ikona pracy. */
+@property --kat-trwa { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+:root { --trwa: #3b6fd8; --trwa-2: #2bc4e8; --agent: #7c4ddb; --agent-2: #e065c9; }
+
+.pasek-trwa { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; padding: 5px 20px; background: #eef3fd; border-bottom: 1px solid #cfdcf7; font-size: 13px; line-height: 1.5; }
+.pasek-trwa[hidden] { display: none; }
+.trwa-kropka { width: 8px; height: 8px; border-radius: 50%; background: var(--trwa); animation: puls-trwa 1.4s ease-in-out infinite; }
+.trwa-lista { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0; min-width: 0; }
+.trwa-poz { display: inline-flex; align-items: baseline; gap: 5px; max-width: 100%; padding: 1px 6px; border: 0; border-radius: 6px; background: none; color: var(--tekst); }
+.trwa-poz:hover { background: #dbe6fb; }
+.trwa-poz + .trwa-poz::before { content: '·'; color: var(--cichy); margin-right: 7px; }
+.trwa-nazwa { font-weight: 600; text-decoration: underline; text-decoration-color: #b9cdf5; text-underline-offset: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trwa-czas { font-variant-numeric: tabular-nums; color: var(--cichy); }
+.trwa-poz.agent .trwa-nazwa, .trwa-agent { color: var(--agent); }
+.trwa-poz.agent .trwa-nazwa { text-decoration-color: #d9c8f7; }
+
+/* Ikona »trwa«: łuk kręcący się w kółku stanu. */
+.s-trwa { background: var(--plan-jasny); color: var(--trwa); }
+.wiersz.agent .s-trwa { background: #efe7fd; color: var(--agent); }
+.s-trwa .ikona { animation: kreci-trwa 1.1s linear infinite; }
+
+/* Poświata: gradient stożkowy widoczny tylko w ramce (maska), kąt początku obiega wiersz. */
+.wiersz.trwa { position: relative; --k1: var(--trwa); --k2: var(--trwa-2); border-radius: 9px; box-shadow: inset 0 0 0 1px rgba(59, 111, 216, .28); background: linear-gradient(90deg, rgba(59, 111, 216, .07), rgba(59, 111, 216, 0) 55%); }
+.wiersz.trwa.agent { --k1: var(--agent); --k2: var(--agent-2); box-shadow: inset 0 0 0 1px rgba(124, 77, 219, .3); background: linear-gradient(90deg, rgba(124, 77, 219, .08), rgba(124, 77, 219, 0) 55%); }
+.wiersz.trwa::before, .wiersz.trwa::after {
+  content: ''; position: absolute; inset: 0; padding: 2px; border-radius: 9px; pointer-events: none;
+  background: conic-gradient(from var(--kat-trwa), transparent 0 45%, var(--k1) 70%, var(--k2) 90%, #fff 97%, transparent 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: obieg-trwa 2.8s linear infinite;
+}
+.wiersz.trwa::after { inset: -4px; padding: 7px; border-radius: 13px; filter: blur(5px); opacity: .55; }
+@keyframes obieg-trwa { to { --kat-trwa: 360deg; } }
+@keyframes kreci-trwa { to { transform: rotate(360deg); } }
+@keyframes puls-trwa { 50% { opacity: .35; } }
+
+/* Bez ruchu: stała ramka w kolorze pracy zamiast obiegającej poświaty. */
+@media (prefers-reduced-motion: reduce) {
+  .wiersz.trwa::before { animation: none; background: var(--k1); }
+  .wiersz.trwa::after { display: none; }
+  .s-trwa .ikona, .trwa-kropka { animation: none; }
+}
+@media (max-width: 640px) { .pasek-trwa { padding: 5px 14px; } }

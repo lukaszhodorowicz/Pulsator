@@ -8,6 +8,7 @@ from pulsator import strefa
 from pulsator.baza import Baza
 from pulsator.model import Automat, Przebieg
 from pulsator.napisy import napisy
+from pulsator.trwa import trwajace_nakladki
 from pulsator.widok import TYDZIEN, chwila_danych, stan_automatu_porowego, stan_ciagly
 from pulsator.zapytania import liczby_tygodnia, ostatni_przebieg_od
 from pulsator.zbieracz import HISTORIA
@@ -29,11 +30,13 @@ def parametry_stronicowania(zapytanie: Mapping[str, str]) -> tuple[int, int]:
     return max(1, min(MAKS_LIMIT, limit)), max(0, pomin)
 
 
-def _przebieg(p: Przebieg) -> dict[str, Any]:
+def _przebieg(p: Przebieg, trwa_od: datetime | None = None) -> dict[str, Any]:
+    """Przebieg do listy; przebieg nakładki w toku ma zamiast »ruszył« wynik »trwa«."""
+    trwa = trwa_od is not None and p.start == trwa_od and p.koniec is None and p.wynik == "ruszyl"
     return {
         "t": p.start.isoformat(),
         "koniec": p.koniec.isoformat() if p.koniec else None,
-        "wynik": p.wynik,
+        "wynik": "trwa" if trwa else p.wynik,
         "kod": p.kod,
         "czas_s": p.czas_s,
         "powod": p.powod,
@@ -118,6 +121,7 @@ def szczegoly_automatu(
         a.id, (0, 0, 0, None)
     )
     nastepny = None if a.wstrzymany or a.rodzaj == "ciagly" else baza.nastepny_termin(a.id, teraz)
+    trwa_od = trwajace_nakladki(baza, teraz, a.id).get(a.id)
     return {
         "id": a.id,
         "nazwa": a.nazwa,
@@ -137,7 +141,7 @@ def szczegoly_automatu(
         "teraz": teraz.isoformat(),
         "strefa": strefa.strefa_komputera(teraz),
         "liczby7": _liczby7(razem, udane, bledy, sredni_s),
-        "przebiegi": [_przebieg(p) for p in przebiegi],
+        "przebiegi": [_przebieg(p, trwa_od) for p in przebiegi],
         "ma_wiecej": ma_wiecej,
         "koniec_wydruku": ostatni.koniec_wydruku if ostatni else None,
         "przyciski": _przyciski(a, ostatni),

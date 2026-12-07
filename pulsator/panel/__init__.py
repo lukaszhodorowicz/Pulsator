@@ -16,6 +16,7 @@ from starlette.responses import HTMLResponse, JSONResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
+import pulsator.trwa
 from pulsator.baza import Baza
 from pulsator.dostep import Dostep
 from pulsator.harmonogram import Harmonogram, domyslny_harmonogram, sciezka_pulsatora
@@ -125,6 +126,8 @@ def utworz_aplikacje(
         polecenia_panelu, zegar_panelu, baza_panelu.sciezka.parent, program_panelu,
     )  # fmt: skip
 
+    czujnik_trwania = pulsator.trwa.CzujnikTrwania(baza_panelu, polecenia_panelu, zegar_panelu)
+
     @contextlib.asynccontextmanager
     async def cykl_zycia(_: Starlette) -> AsyncIterator[None]:
         await asyncio.to_thread(napraw_sciezki)
@@ -143,6 +146,9 @@ def utworz_aplikacje(
 
     async def stan(_: Request) -> Response:
         return JSONResponse(pobierz_stan(baza_panelu, zegar_panelu.teraz(), wersja, start_panelu))
+
+    async def trwa(_: Request) -> Response:
+        return JSONResponse(await czujnik_trwania.trwajace())
 
     async def automat(zapytanie: Request) -> Response:
         limit, pomin = parametry_stronicowania(zapytanie.query_params)
@@ -179,6 +185,7 @@ def utworz_aplikacje(
         + [
             Route("/", strona),
             Route("/api/stan", stan),
+            Route("/api/trwa", trwa),
             Route("/api/automat/{id}", automat),
             Route("/api/napisy", napisy_panelu),
             Mount("/statyczne", StaticFiles(directory=STATYCZNE), name="statyczne"),

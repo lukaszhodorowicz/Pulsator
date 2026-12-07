@@ -3,6 +3,8 @@
 
 let NAPISY = {};
 let D = null;
+/* Trwające automaty z GET /api/trwa (id → pozycja); wypełnia je trwa.js. */
+let TRWA = new Map();
 let START = Date.now();
 let TERAZ0 = Date.now();
 
@@ -147,7 +149,8 @@ const KSZTALTY = {
   krzyzyk: '<path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/>',
   wykrzyknik: '<path d="M8 3.5v5.5"/><circle cx="8" cy="12.5" r="1.25" fill="currentColor" stroke="none"/>',
   pytajnik: '<path d="M5.5 6a2.5 2.5 0 1 1 3.6 2.25C8.4 8.6 8 9.1 8 9.75"/><circle cx="8" cy="12.75" r="1.25" fill="currentColor" stroke="none"/>',
-  zegar: '<circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/>',
+  klepsydra: '<path d="M4.5 2.75h7M4.5 13.25h7M5.5 3c0 3.2 5 3.8 5 10M10.5 3c0 3.2-5 3.8-5 10"/>',
+  trwa: '<path d="M8 2.5a5.5 5.5 0 1 0 5.5 5.5"/>',
   kropka: '<circle cx="8" cy="8" r="5.5" stroke-opacity=".35"/><circle cx="8" cy="8" r="2.5" fill="currentColor" stroke="none"/>',
   kwadrat: '<rect x="4.5" y="4.5" width="7" height="7" rx="1" fill="currentColor"/>',
   pauza: '<path d="M6 4.5v7M10 4.5v7"/>',
@@ -159,7 +162,8 @@ const IKONA_STANU = {
   padlo: ['krzyzyk', 'blad'], blad: ['krzyzyk', 'blad'], zablokowany: ['krzyzyk', 'blad'],
   spozniony: ['wykrzyknik', 'spozniony'],
   bez_wyniku: ['pytajnik', 'bez_wyniku'], ruszyl: ['pytajnik', 'bez_wyniku'],
-  czeka: ['zegar', 'czeka'],
+  czeka: ['klepsydra', 'czeka'],
+  trwa: ['trwa', 'trwa'],
   chodzi: ['kropka', 'ok'], stoi: ['kwadrat', 'blad'],
   wstrzymany: ['pauza', 'wstrzymany'],
   pominiety: ['pominiecie', 'pominiety'],

@@ -6,6 +6,7 @@
 <title>{{tytul}}</title>
 <link rel="stylesheet" href="/statyczne/panel.css">
 <link rel="stylesheet" href="/statyczne/szuflada.css">
+<link rel="stylesheet" href="/statyczne/trwa.css">
 <link rel="stylesheet" href="/statyczne/nowy_automat.css">
 </head>
 <body>
@@ -26,6 +27,7 @@
     <section class="lista-zdarzen" id="lista-zdarzen" hidden><h2>{{zdarzenia}}</h2><ul class="zdarzenia" id="zdarzenia"></ul></section>
   </div>
 </header>
+<div class="pasek-trwa" id="pasek-trwa" hidden><span class="trwa-kropka" aria-hidden="true"></span><b>{{trwa_teraz}}</b><span class="trwa-lista" id="pasek-trwa-lista"></span></div>
 
 <div class="strona">
   <section class="kafle" id="kafle" aria-label="{{stan_automatow}}"></section>
@@ -54,6 +56,7 @@
 <footer class="pasek-wersji" id="pasek-wersji"></footer>
 
 <script src="/statyczne/narzedzia.js"></script>
+<script src="/statyczne/trwa.js"></script>
 <script src="/statyczne/panel.js"></script>
 <script src="/statyczne/szuflada.js"></script>
 <script src="/statyczne/nowy_automat.js"></script>

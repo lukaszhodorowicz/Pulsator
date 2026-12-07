@@ -150,3 +150,7 @@ Dostęp i instalacja
 33. Dopóki nie podasz hasła, panel pokazuje tylko okno logowania.
 34. Pulsator instaluje się jednym poleceniem na Windowsie, Macu i Linuksie.
 35. Po restarcie komputera panel działa, zanim ktokolwiek zaloguje się do pulpitu.
+
+Co trwa teraz
+36. Dopóki automat pracuje, panel pokazuje go na pasku „Teraz pracuje” z licznikiem czasu, a jego wiersz ma poświatę i ikonę „trwa”.
+37. Automat z crona bez śledzenia nie jest pokazywany jako trwający, bo nie wiadomo, kiedy kończy.

@@ -147,12 +147,13 @@ function nazwaJednejLinii(nazwa) {
   return `<span class="nazwa-tekst" data-tip="${esc(nazwa)}">${esc(nazwa)}</span>`;
 }
 function wierszAutomatu(a) {
-  const slowo = N('stan_' + a.stan);
+  const t = TRWA.get(a.id);
+  const slowo = t ? N('stan_trwa') : N('stan_' + a.stan);
   const znak = (a.skill ? `<span class="znak skill" data-tip="${esc(N('skill_tip'))}">✦ ${esc(N('skill'))}</span>` : '')
     + (a.wstrzymany ? `<span class="znak wstrzymany" data-tip="${esc(N('wiersz_wstrzymany_tip'))}">${svgIkony('pauza')} ${esc(N('wiersz_wstrzymany'))}</span>` : '');
-  return `<div class="wiersz${ciagly(a) ? ' ciagly' : ''}" draggable="true" data-id="${esc(a.id)}" tabindex="0" aria-label="${esc(a.nazwa + ': ' + slowo)}">
+  return `<div class="wiersz${ciagly(a) ? ' ciagly' : ''}${t ? ' trwa' : ''}${t && t.agent ? ' agent' : ''}" draggable="true" data-id="${esc(a.id)}" tabindex="0" aria-label="${esc(a.nazwa + ': ' + slowo)}">
     <span class="uchwyt" data-tip="${esc(N('przeciagnij'))}">⋮⋮</span>
-    ${ikonaStanu(a.stan, slowo)}
+    ${ikonaStanu(t ? 'trwa' : a.stan, slowo)}
     <span class="nazwa-a"><span class="n">${nazwaJednejLinii(a.nazwa)} ${znak}${tarcza(a)}</span><span class="k">${esc(a.kiedy)}</span></span>
     ${ciagly(a) ? koncowkaCiagla(a) : koncowkaPorowa(a)}
   </div>`;
@@ -284,7 +285,10 @@ document.addEventListener('drop', async e => {
 
 async function start() {
   NAPISY = await (await fetch('/api/napisy')).json();
+  await odswiezTrwanie();
   await odswiez();
   setInterval(odswiez, ODSWIEZANIE_MS);
+  setInterval(odswiezTrwanie, TRWA_MS);
+  setInterval(tykTrwania, 1000);
 }
 start();

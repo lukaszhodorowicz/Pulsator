@@ -18,7 +18,7 @@ WIERSZE = {
     "padlo": ("krzyzyk", "s-blad"),
     "spozniony": ("wykrzyknik", "s-spozniony"),
     "bez_wyniku": ("pytajnik", "s-bez_wyniku"),
-    "czeka": ("zegar", "s-czeka"),
+    "czeka": ("klepsydra", "s-czeka"),
     "chodzi": ("kropka", "s-ok"),
     "stoi": ("kwadrat", "s-blad"),
 }

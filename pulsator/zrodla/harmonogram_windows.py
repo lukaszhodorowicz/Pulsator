@@ -94,6 +94,10 @@ class ZrodloHarmonogramWindows:
         zadanie = zadania.get(automat.id)
         return zadanie.nastepny if zadanie else None
 
+    def trwajace(self) -> dict[str, datetime | None]:
+        """Zadania, które właśnie pracują (Last Result = 0x41301), z chwilą startu przebiegu."""
+        return {i: z.ostatni for i, z in self._odczytaj().items() if z.kod == TRWA}
+
     def _konto(self) -> str:
         if self.uzytkownik is None:
             wynik = self.polecenia.uruchom(["whoami"], KODOWANIE_KONSOLI)

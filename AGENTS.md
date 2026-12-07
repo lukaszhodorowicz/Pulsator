@@ -1,6 +1,6 @@
 # Zasady pracy nad Pulsatorem
 
-Wymagania i lista skutków (S1..S35): `docs/wymagania.md`. Wzór wyglądu i zachowania panelu: `docs/szkic-panelu.html`.
+Wymagania i lista skutków (S1..S37): `docs/wymagania.md`. Wzór wyglądu i zachowania panelu: `docs/szkic-panelu.html`.
 
 1. **Krótkie pliki z opisem.** Plik z logiką (`*.py` w `pulsator/` i `tests/`) ma najwyżej 300 linii i zaczyna się jednozdaniowym opisem (docstring modułu).
    Sprawdzenie: `wc -l pulsator/**/*.py tests/*.py` nie pokazuje pliku ponad 300 linii, a pierwsza linia każdego pliku to docstring.

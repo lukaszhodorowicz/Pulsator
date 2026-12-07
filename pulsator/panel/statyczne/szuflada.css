@@ -57,3 +57,4 @@
 .szuflada details code, .szuflada details pre { display: block; background: var(--tlo); padding: 8px; border-radius: 6px; word-break: break-all; white-space: pre-wrap; margin-top: 6px; }
 .komunikat { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #18212f; color: #fff; padding: 9px 16px; border-radius: 8px; z-index: 60; display: none; }
 .szuflada .stan.maly { width: 20px; height: 20px; }
+.szuflada .s-trwa { background: var(--plan-jasny); color: var(--plan); }

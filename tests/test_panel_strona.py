@@ -62,7 +62,8 @@ def test_api_napisy_zwraca_plik_napisow(klient: TestClient) -> None:
 
 def test_kazdy_klucz_uzyty_w_panelu_jest_w_pl_json() -> None:
     """S8: każdy napis panelu (N('…') w JS, {{…}} w HTML) ma klucz w pulsator/napisy/pl.json."""
-    js = "".join((STATYCZNE / p).read_text(encoding="utf-8") for p in ["panel.js", "narzedzia.js"])
+    pliki = ["panel.js", "narzedzia.js", "trwa.js"]
+    js = "".join((STATYCZNE / p).read_text(encoding="utf-8") for p in pliki)
     html = (STATYCZNE / "index.html").read_text(encoding="utf-8")
     klucze = set(re.findall(r"\bN\('(\w+)'\s*[,)]", js))
     for para in re.findall(r"\bN\([^()']*\? '(\w+)' : '(\w+)'", js):
@@ -92,7 +93,7 @@ def test_klucze_skladane_w_js_sa_w_pl_json(przedrostek: str, konce: list[str]) -
 
 def test_js_nie_ma_wpisanych_polskich_napisow() -> None:
     """S8: polskie słowa siedzą w pl.json; w JS nie ma tekstu z polskimi znakami."""
-    for plik in ["panel.js", "narzedzia.js"]:
+    for plik in ["panel.js", "narzedzia.js", "trwa.js"]:
         tekst = (STATYCZNE / plik).read_text(encoding="utf-8")
         tekst = re.sub(r"/\*.*?\*/|//[^\n]*", "", tekst, flags=re.S)
         assert not re.search(r"[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]", tekst), plik
