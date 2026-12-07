@@ -1,6 +1,7 @@
 """Dodawanie, aktualizacja i usuwanie zdalnego komputera: instalacja Pulsatora przez SSH."""
 
 import json
+import platform
 import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -39,6 +40,7 @@ LIMIT_INSTALACJI_UV_S = 300.0
 LIMIT_KOPII_S = 300.0
 LIMIT_INSTALACJI_S = 900.0
 LIMIT_USLUGI_S = 120.0
+LIMIT_NAZWY = 40
 
 
 @dataclass(frozen=True)
@@ -194,6 +196,25 @@ def nazwa_z_adresu(adres: str) -> str:
     return adres.rsplit("@", 1)[-1]
 
 
+def ustal_nazwe(baza: Baza, adres: str, nazwa: str | None, z_panelu: bool = False) -> str:
+    """Nazwa komputera pod adresem: podana, dotychczasowa albo z adresu; pilnuje zasad nazwy."""
+    stary = komputery.komputer_po_adresie(baza, adres)
+    nazwa = (nazwa or "").strip() or (stary.nazwa if stary else nazwa_z_adresu(adres))
+    rada = napisy()["komputer_nazwa_rada_panel" if z_panelu else "komputer_nazwa_rada"]
+    zajety = komputery.znajdz_komputer(baza, nazwa)
+    if len(nazwa) > LIMIT_NAZWY:
+        klucz, pola = "komputer_nazwa_dluga", {"limit": LIMIT_NAZWY, "ile": len(nazwa)}
+    elif "/" in nazwa:
+        klucz, pola = "komputer_nazwa_ukosnik", {}
+    elif nazwa == platform.node():
+        klucz, pola = "komputer_nazwa_glownego", {}
+    elif zajety is not None and zajety.adres_ssh != adres:
+        klucz, pola = "komputer_nazwa_zajeta", {"adres": zajety.adres_ssh}
+    else:
+        return nazwa
+    raise BladKomputera(_n(klucz, rada=rada, **pola, nazwa=nazwa))
+
+
 def dodaj(
     baza: Baza,
     polecenia: Polecenia,
@@ -202,6 +223,7 @@ def dodaj(
     adres: str,
     nazwa: str | None,
     postep: Postep,
+    z_panelu: bool = False,
 ) -> Komputer:
     """Instaluje Pulsatora pod adresem SSH i zapisuje komputer; ten sam adres nie dubluje wpisu."""
     try:
@@ -211,10 +233,7 @@ def dodaj(
     if not zrodlo.commit:
         raise BladKomputera(napisy()["komputer_brak_commita"])
     stary = komputery.komputer_po_adresie(baza, adres)
-    nazwa = (nazwa or "").strip() or (stary.nazwa if stary else nazwa_z_adresu(adres))
-    zajety = komputery.znajdz_komputer(baza, nazwa)
-    if zajety is not None and zajety.adres_ssh != adres:
-        raise BladKomputera(_n("komputer_nazwa_zajeta", nazwa=nazwa, adres=zajety.adres_ssh))
+    nazwa = ustal_nazwe(baza, adres, nazwa, z_panelu)
     system = _polacz(polecenia, adres, postep)
     wpis = replace(stary, nazwa=nazwa) if stary else Komputer(nazwa, adres)
     nowy = _zainstaluj(

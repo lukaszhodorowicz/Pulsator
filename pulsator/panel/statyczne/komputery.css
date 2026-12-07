@@ -31,6 +31,7 @@ button.maszyna:hover, button.maszyna[aria-expanded="true"] { border-color: var(-
 .okno-komputer .klucz-ssh { background: var(--plan-jasny); border-radius: 8px; padding: 8px 11px; font-size: 13px; }
 .pole-adresu { display: block; margin-top: 14px; margin-bottom: 6px; }
 .adres-komputera { width: 100%; padding: 8px 10px; border: 1px solid var(--linia); border-radius: 8px; font: 14px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.nazwa-komputera { font-family: inherit; }
 .podpowiedz-adresu { font-size: 12px; margin-top: 4px; }
 .postep-komputera { margin: 14px 0 0; padding: 10px 12px 10px 30px; max-height: 240px; overflow-y: auto; background: #18212f; color: #d7dde7; border-radius: 10px; font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; }
 .postep-komputera[hidden] { display: none; }

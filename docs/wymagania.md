@@ -159,5 +159,5 @@ Wiele komputerów
 38. Gdy dodajesz komputer poleceniem `pulsator komputer dodaj <adres SSH>`, Pulsator instaluje się na nim przez SSH z tego samego commita co na komputerze głównym, a komputer trafia na listę.
 39. Gdy wybierasz komputer w przełączniku u góry panelu, kafle, oś doby, grupy, dzwonek i szczegóły pokazują automaty tamtego komputera, a przyciski działają na nim.
 40. Jeśli panel nie może odczytać zdalnego komputera, to pod nagłówkiem pokazuje, od której godziny nie ma połączenia, i ostatni odczyt.
-41. Gdy dodajesz komputer w oknie „Dodaj komputer”, panel pokazuje na żywo kroki instalacji, a na końcu komputer jest na liście i wybrany.
+41. Gdy dodajesz komputer w oknie „Dodaj komputer” (adres SSH i nieobowiązkowa własna nazwa), panel pokazuje na żywo kroki instalacji, a na końcu komputer jest na liście i wybrany.
 42. Komputer ze starszą wersją ma przycisk „Zaktualizuj” z postępem jak przy dodawaniu, a każdy zdalny komputer da się usunąć z panelu po potwierdzeniu.

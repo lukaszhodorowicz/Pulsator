@@ -123,9 +123,18 @@
       <p class="klucz-ssh">${esc(N('komputer_dodaj_klucz'))}</p>
       <label class="pole-adresu" for="adres-komputera"><b>${esc(N('komputer_dodaj_adres'))}</b></label>
       <input id="adres-komputera" class="adres-komputera" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(N('komputer_dodaj_przyklad'))}" aria-describedby="podpowiedz-adresu">
-      <div class="cichy podpowiedz-adresu" id="podpowiedz-adresu">${esc(N('komputer_dodaj_podpowiedz'))}</div>`, N('komputer_dodaj_zainstaluj'));
+      <div class="cichy podpowiedz-adresu" id="podpowiedz-adresu">${esc(N('komputer_dodaj_podpowiedz'))}</div>
+      <label class="pole-adresu" for="nazwa-komputera"><b>${esc(N('komputer_dodaj_nazwa'))}</b></label>
+      <input id="nazwa-komputera" class="adres-komputera nazwa-komputera" type="text" autocomplete="off" spellcheck="false" placeholder="${esc(N('komputer_dodaj_nazwa_przyklad'))}" aria-describedby="podpowiedz-nazwy">
+      <div class="cichy podpowiedz-adresu" id="podpowiedz-nazwy">${esc(N('komputer_dodaj_nazwa_podpowiedz'))}</div>`, N('komputer_dodaj_zainstaluj'));
     $('komputer-start').dataset.tryb = 'dodaj';
     $('adres-komputera').focus();
+  }
+  /* Placeholder pola nazwy: nazwa, którą komputer dostanie przy pustym polu (znana z listy albo z adresu). */
+  function podpowiedzNazwe() {
+    const adres = $('adres-komputera').value.trim();
+    const znany = KOMPUTERY.find(k => !k.glowny && k.adres === adres);
+    $('nazwa-komputera').placeholder = adres ? (znany ? znany.nazwa : adres.slice(adres.lastIndexOf('@') + 1)) : N('komputer_dodaj_nazwa_przyklad');
   }
   function otworzAktualizacje(nazwa) {
     pokazListe(false);
@@ -147,9 +156,12 @@
     b.textContent = tekst || ''; b.hidden = !tekst;
   }
   function wTrakcie(trwa) {
-    const start = $('komputer-start'), pole = $('adres-komputera');
+    const start = $('komputer-start');
     if (start) { start.disabled = trwa; start.textContent = trwa ? N('komputer_dodaj_trwa') : start.dataset.tryb === 'dodaj' ? N('komputer_dodaj_zainstaluj') : N('komputer_przycisk_zaktualizuj'); }
-    if (pole) pole.disabled = trwa;
+    blokujPola(trwa);
+  }
+  function blokujPola(blokada) {
+    for (const id of ['adres-komputera', 'nazwa-komputera']) { const pole = $(id); if (pole) pole.disabled = blokada; }
   }
   function rysujPostep(linie) {
     const ol = $('postep-komputera'); if (!ol) return;
@@ -168,14 +180,14 @@
       if (!adres) { pokazBlad(N('komputer_dodaj_puste')); return; }
       wTrakcie(true);
       rysujPostep([]);
-      odp = await fetch('/api/komputery', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ adres }) }).catch(() => null);
+      odp = await fetch('/api/komputery', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ adres, nazwa: $('nazwa-komputera').value.trim() }) }).catch(() => null);
     } else {
       wTrakcie(true);
       rysujPostep([]);
       odp = await fetch(`/api/komputery/${encodeURIComponent(start.dataset.nazwa)}/zaktualizuj`, { method: 'POST' }).catch(() => null);
     }
     const dane = odp ? await odp.json().catch(() => ({})) : {};
-    if (!odp || !odp.ok) { koniecZBledem(dane.blad || N('komputer_okno_blad_polaczenia')); return; }
+    if (!odp || !odp.ok) { koniecZBledem(dane.blad || N('komputer_okno_blad_polaczenia'), dane.pole); return; }
     const praca = { numer: dane.praca, tryb, nazwa: start.dataset.nazwa || null };
     pracaOkna = praca;
     rysujPostep(dane.linie || []);
@@ -195,10 +207,12 @@
       if (dane.koniec) { await zakonczPrace(praca, dane); return; }
     }
   }
-  function koniecZBledem(tekst) {
+  /* `pole` to pole okna, którego dotyczy błąd (np. nazwa): po odblokowaniu wraca do niego kursor. */
+  function koniecZBledem(tekst, pole) {
     pracaOkna = null;
     wTrakcie(false);
     pokazBlad(tekst);
+    if (pole === 'nazwa') $('nazwa-komputera')?.focus();
   }
   async function zakonczPrace(praca, dane) {
     if (dane.blad) { koniecZBledem(dane.blad); return; }
@@ -206,9 +220,9 @@
     const nazwa = dane.komputer || praca.nazwa;
     const ol = $('postep-komputera');
     if (ol) ol.insertAdjacentHTML('beforeend', `<li class="gotowe">${esc(N(praca.tryb === 'dodaj' ? 'komputer_okno_gotowe' : 'komputer_okno_gotowe_aktualizacja', { nazwa }))}</li>`);
-    const start = $('komputer-start'), zamknij = $('komputer-zamknij'), pole = $('adres-komputera');
+    const start = $('komputer-start'), zamknij = $('komputer-zamknij');
     if (start) start.remove();
-    if (pole) pole.disabled = true;
+    blokujPola(true);
     if (zamknij) { zamknij.textContent = N('komputer_okno_zamknij'); zamknij.className = 'glowny'; zamknij.focus(); }
     await pobierzKomputery();
     if (praca.tryb === 'dodaj') await wybierz(nazwa);
@@ -259,12 +273,13 @@
     if (t.closest('#komputer-zamknij') || t.id === 'tlo-komputer') zamknijOkno();
   });
   document.addEventListener('keydown', e => {
-    if (e.key === 'Enter' && e.target.id === 'adres-komputera') { zacznij(); return; }
+    if (e.key === 'Enter' && (e.target.id === 'adres-komputera' || e.target.id === 'nazwa-komputera')) { zacznij(); return; }
     if (e.key === 'Enter' && e.target.classList?.contains('komputer-poz')) { wybierz(e.target.dataset.komputer); return; }
     if (e.key !== 'Escape') return;
     if (tlo().classList.contains('otwarte')) zamknijOkno();
     else if (!$('lista-komputerow').hidden) pokazListe(false);
   });
+  document.addEventListener('input', e => { if (e.target.id === 'adres-komputera') podpowiedzNazwe(); });
   window.addEventListener('pulsator:narysowano', () => { rysujKropke(); rysujPasekOdczytu(); });
 
   pobierzKomputery();

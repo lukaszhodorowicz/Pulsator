@@ -61,7 +61,7 @@ def _postep(n: dict[str, str], commit: str) -> list[str]:
         w("komputer_krok_usluga"),
         w("komputer_krok_wersja"),
         w("komputer_krok_stan", commit=commit, ile="4"),
-        w("komputer_dodany", nazwa="mac-mini", adres=adres),
+        w("komputer_dodany", nazwa="Mac w biurze", adres=adres),
     ]
 
 
@@ -87,7 +87,7 @@ def zrob_zrzut(cel: Path) -> None:
         aplikacja = utworz_aplikacje(baza=baza, zegar=StalyZegar(TERAZ), dostep=nowy_dostep())
         klient = zaloguj(TestClient(aplikacja))
         praca = {"praca": "1", "linie": _postep(napisy(), commit), "koniec": True, "blad": None}
-        praca["komputer"] = "mac-mini"
+        praca["komputer"] = "Mac w biurze"
 
         def obsluz(route: Any) -> None:
             czesci = urlsplit(route.request.url)
@@ -120,7 +120,10 @@ def zrob_zrzut(cel: Path) -> None:
 
             strona.click("#dodaj-komputer")
             strona.fill("#adres-komputera", "jan@192.0.2.10")
-            wstaw_komputer(baza, "mac-mini", "jan@192.0.2.10", system="Darwin", commit=commit)
+            strona.fill("#nazwa-komputera", "Mac w biurze")
+            wstaw_komputer(
+                baza, "Mac w biurze", "jan@192.0.2.10", system="Darwin", commit=commit
+            )
             strona.click("#komputer-start")
             strona.wait_for_selector("#postep-komputera li.gotowe")
             strona.wait_for_timeout(300)

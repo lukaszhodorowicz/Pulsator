@@ -137,12 +137,16 @@ def trasy_komputerow(
             sprawdz_adres(adres)
         except BladAdresuSsh:
             return _blad("komputer_blad_adresu", 400, adres=adres)
+        try:  # zasady nazwy przed pracą: błąd wraca od razu i wskazuje pole okna
+            instalacja.ustal_nazwe(baza, adres, nazwa, z_panelu=True)
+        except BladKomputera as b:
+            return JSONResponse({"blad": str(b), "pole": "nazwa"}, status_code=400)
 
         def robota(postep: Callable[[str], None]) -> str:
             return w_osobnej_bazie(
                 lambda b: (
                     instalacja.dodaj(
-                        b, polecenia, zegar.teraz(), zrodlo_pakietu(), adres, nazwa, postep
+                        b, polecenia, zegar.teraz(), zrodlo_pakietu(), adres, nazwa, postep, True
                     ).nazwa
                 )
             )
