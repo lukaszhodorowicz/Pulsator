@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="/statyczne/szuflada.css">
 <link rel="stylesheet" href="/statyczne/trwa.css">
 <link rel="stylesheet" href="/statyczne/nowy_automat.css">
+<link rel="stylesheet" href="/statyczne/komputery.css">
 </head>
 <body>
 
@@ -16,7 +17,10 @@
     <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" fill="#18212f"/><path d="M4 14h4l2-5 3 10 3-7 2 2h4" fill="none" stroke="#3ddc84" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
     {{tytul}}
   </div>
-  <div class="maszyna" data-tip="{{maszyna_tip}}"><span class="kropka"></span><b id="nazwa-maszyny"></b><span id="system-maszyny"></span><span id="strefa-maszyny"></span></div>
+  <div class="komputery-ramka">
+    <button type="button" class="maszyna" id="przelacznik-komputerow" aria-haspopup="listbox" aria-expanded="false" aria-controls="lista-komputerow" data-tip="{{maszyna_tip}}"><span class="kropka" id="kropka-maszyny"></span><b id="nazwa-maszyny"></b><span id="system-maszyny"></span><span id="strefa-maszyny"></span><span class="strzalka-komputerow" aria-hidden="true">▾</span></button>
+    <section class="lista-komputerow" id="lista-komputerow" aria-label="{{komputery_lista}}" hidden></section>
+  </div>
   <input class="szukaj" id="szukaj" type="search" placeholder="{{szukaj}}" aria-label="{{szukaj}}">
   <button class="glowny" id="nowy">{{nowy_przycisk}}</button>
   <div class="dzwonek-ramka">
@@ -27,6 +31,7 @@
     <section class="lista-zdarzen" id="lista-zdarzen" hidden><h2>{{zdarzenia}}</h2><ul class="zdarzenia" id="zdarzenia"></ul></section>
   </div>
 </header>
+<div class="pasek-odczytu" id="pasek-odczytu" role="status" hidden></div>
 <div class="pasek-trwa" id="pasek-trwa" hidden><span class="trwa-kropka" aria-hidden="true"></span><b>{{trwa_teraz}}</b><span class="trwa-lista" id="pasek-trwa-lista"></span></div>
 
 <div class="strona">
@@ -51,6 +56,7 @@
 <aside class="szuflada" id="szuflada" aria-label="{{szuflada_etykieta}}"></aside>
 <div class="tlo-okna" id="tlo-okna"></div>
 <div class="tlo-okna" id="tlo-usun"></div>
+<div class="tlo-okna" id="tlo-komputer"></div>
 <div class="dymek" id="dymek"></div>
 <div class="komunikat" id="komunikat" role="status"></div>
 <footer class="pasek-wersji" id="pasek-wersji"></footer>
@@ -60,5 +66,6 @@
 <script src="/statyczne/panel.js"></script>
 <script src="/statyczne/szuflada.js"></script>
 <script src="/statyczne/nowy_automat.js"></script>
+<script src="/statyczne/komputery.js"></script>
 </body>
 </html>

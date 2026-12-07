@@ -30,15 +30,15 @@ from pulsator.operacje import (
 )
 from pulsator.panel.akcje import trasy_akcji
 from pulsator.panel.bramka import Bramka, trasy_logowania
+from pulsator.panel.komputery import trasy_komputerow
 from pulsator.panel.leniwy_harmonogram import LeniwyHarmonogram
 from pulsator.sledzenie import napraw_sciezki_w_crontabie
 from pulsator.sterowanie import Sterownik, domyslne_sterowniki
 from pulsator.system import Polecenia, SystemowePolecenia
 from pulsator.szczegoly import parametry_stronicowania
-from pulsator.wersja import ustal_wersje
+from pulsator.wersja import ZrodloKodu, ustal_wersje, zrodlo_kodu
 from pulsator.zbieracz import Zrodla, petla_zbieracza
 from pulsator.zdalne import (
-    komputery_do_panelu,
     odswiez_komputer,
     petla_zdalnych,
     pobierz_skille_zdalne,
@@ -100,11 +100,13 @@ def utworz_aplikacje(
     katalog_claude: Path | None = None,
     dostep: Dostep | None = None,
     program: str | None = None,
+    zrodlo_pakietu: Callable[[], ZrodloKodu] | None = None,
 ) -> Starlette:
     """Panel za bramką logowania; bez podanego dostępu hasło z pliku ustawień (brak = BrakHasla).
 
     `program` to ścieżka `pulsator` do wierszy crona (domyślnie obok bieżącego Pythona).
     Wersję (pasek na dole panelu i okna logowania) panel ustala raz, przy starcie.
+    `zrodlo_pakietu` podaje commit i repozytorium do instalacji na zdalnym komputerze.
     """
     zegar_panelu = zegar or SystemowyZegar()
     dostep_panelu = dostep or Dostep.z_pliku(zegar_panelu)
@@ -162,11 +164,6 @@ def utworz_aplikacje(
 
     async def strona(_: Request) -> Response:
         return HTMLResponse(strona_z_napisami())
-
-    async def lista_komputerow_panelu(_: Request) -> Response:
-        return JSONResponse(
-            {"komputery": komputery_do_panelu(baza_panelu, zegar_panelu.teraz(), wersja)}
-        )
 
     async def stan(zapytanie: Request) -> Response:
         teraz = zegar_panelu.teraz()
@@ -241,7 +238,6 @@ def utworz_aplikacje(
         trasy_logowania(dostep_panelu, wersja)
         + [
             Route("/", strona),
-            Route("/api/komputery", lista_komputerow_panelu),
             Route("/api/stan", stan),
             Route("/api/trwa", trwa),
             Route("/api/automat/{id}", automat),
@@ -252,6 +248,13 @@ def utworz_aplikacje(
         ]
         + trasy_akcji(
             baza_panelu, sterowniki_panelu, polecenia_panelu, zegar_panelu, program_panelu
+        )
+        + trasy_komputerow(
+            baza_panelu,
+            polecenia_panelu,
+            zegar_panelu,
+            wersja,
+            zrodlo_pakietu or (lambda: zrodlo_kodu(polecenia_panelu)),
         )
     )
     return Starlette(

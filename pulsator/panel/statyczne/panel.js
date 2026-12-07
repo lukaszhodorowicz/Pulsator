@@ -5,7 +5,7 @@ const ODSWIEZANIE_MS = 30000;
 const DOBA_MS = 864e5;
 const SERIA = 30;
 let filtr = null, szukane = '', wleczony = null;
-let trwaOdswiezanie = false, wcisniety = false, czekaRysowanie = false;
+let trwaOdswiezanie = false, ponowStan = false, wcisniety = false, czekaRysowanie = false;
 const ostatniHtml = {};
 const zwiniete = new Set(), rozwinieteDoba = new Set();
 const automaty = () => D.automaty;
@@ -198,7 +198,7 @@ function pokazZdarzenia(widac) {
   $('dzwonek').setAttribute('aria-expanded', String(widac));
 }
 function rysujNaglowek() {
-  $('nazwa-maszyny').textContent = D.maszyna;
+  $('nazwa-maszyny').textContent = wybranyKomputer() || D.maszyna;
   $('system-maszyny').textContent = '· ' + D.system + ' · ' + liczbaAutomatow(automaty().length);
   $('strefa-maszyny').textContent = '· ' + napisStrefy(D.strefa);
 }
@@ -212,20 +212,36 @@ function rysujPasekWersji() {
   if (w.start_panelu) czesci.push(esc(N('wersja_panel_od', { kiedy: odKiedy(w.start_panelu) })));
   $('pasek-wersji').innerHTML = czesci.join(' · ');
 }
-function rysuj() { czekaRysowanie = false; rysujNaglowek(); rysujPasekWersji(); rysujKafle(); rysujDobe(); rysujGrupy(); rysujZdarzenia(); }
+function rysuj() {
+  czekaRysowanie = false; rysujNaglowek(); rysujPasekWersji(); rysujKafle(); rysujDobe(); rysujGrupy(); rysujZdarzenia();
+  window.dispatchEvent(new Event('pulsator:narysowano'));
+}
 function dokonczRysowanie() { if (czekaRysowanie && !wleczony && !wcisniety) rysuj(); }
 
+/* Stan wybranego komputera (?komputer=X). Odpowiedź dla komputera wybranego przed przełączeniem
+   idzie do kosza i stan pobiera się od nowa; komputera, którego nie ma już na liście, panel zapomina. */
 async function pobierzStan() {
-  if (trwaOdswiezanie) return;
+  if (trwaOdswiezanie) { ponowStan = true; return; }
   trwaOdswiezanie = true;
+  ponowStan = false;
   try {
-    const odp = await fetch('/api/stan', { cache: 'no-store' });
+    const komputer = wybranyKomputer();
+    const odp = await fetch(adresZKomputerem('/api/stan', komputer), { cache: 'no-store' });
+    if (odp.status === 404 && komputer && komputer === wybranyKomputer()) {
+      wybierzKomputer(null);
+      komunikat(N('komputer_niedostepny_wybor', { nazwa: komputer }));
+      ponowStan = true;
+      return;
+    }
     if (!odp.ok) throw new Error(String(odp.status));
-    ustawStan(await odp.json());
+    const dane = await odp.json();
+    if (komputer !== wybranyKomputer()) { ponowStan = true; return; }
+    ustawStan(dane);
     if (wleczony || wcisniety) czekaRysowanie = true;
     else rysuj();
   } finally {
     trwaOdswiezanie = false;
+    if (ponowStan) { ponowStan = false; setTimeout(odswiez, 0); }
   }
 }
 async function odswiez() {
@@ -274,7 +290,7 @@ document.addEventListener('drop', async e => {
   const a = automaty().find(x => x.id === wleczony), cel = g.dataset.grupa;
   wleczony = null;
   if (!a || a.grupa === cel) return;
-  const odp = await fetch(`/api/automat/${encodeURIComponent(a.id)}/grupa`, {
+  const odp = await fetch(adresZKomputerem(`/api/automat/${encodeURIComponent(a.id)}/grupa`), {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ grupa: cel }),
   }).catch(() => null);
   if (!odp || !odp.ok) { komunikat(N('blad_przeniesienia', { nazwa: a.nazwa })); return; }

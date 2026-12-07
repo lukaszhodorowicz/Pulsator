@@ -142,7 +142,7 @@
     let odp;
     let dane;
     try {
-      odp = await fetch('/api/automat/' + encodeURIComponent(id), { signal: kontroler.signal });
+      odp = await fetch(adresZKomputerem('/api/automat/' + encodeURIComponent(id)), { signal: kontroler.signal });
       dane = await odp.json();
     } catch (err) {
       if (err?.name !== 'AbortError' && moj === numerOtwarcia) komunikat(N.szczegoly_blad_polaczenia);
@@ -162,7 +162,7 @@
     const id = biezacy.id, moj = numerOtwarcia;
     przycisk.disabled = true;
     try {
-      const url = `/api/automat/${encodeURIComponent(id)}?pomin=${zaladowane}&limit=${PORCJA_WIECEJ}`;
+      const url = adresZKomputerem(`/api/automat/${encodeURIComponent(id)}?pomin=${zaladowane}&limit=${PORCJA_WIECEJ}`);
       const odp = await fetch(url);
       if (!odp.ok || moj !== numerOtwarcia) return;
       const dane = await odp.json();
@@ -215,7 +215,7 @@
   async function wyslijAkcje(a, nazwa, opcje = {}) {
     let odp;
     try {
-      odp = await fetch(`/api/automat/${encodeURIComponent(a.id)}/${nazwa}`, { method: 'POST', ...opcje });
+      odp = await fetch(adresZKomputerem(`/api/automat/${encodeURIComponent(a.id)}/${nazwa}`), { method: 'POST', ...opcje });
     } catch {
       return wstaw(N.akcja_blad_polaczenia, { nazwa: a.nazwa });
     }
@@ -357,4 +357,5 @@
   window.addEventListener('hashchange', zAdresu);
   zAdresu();
   window.otworzSzuflade = otworzSzuflade;
+  window.zamknijSzuflade = zamknij;
 })();

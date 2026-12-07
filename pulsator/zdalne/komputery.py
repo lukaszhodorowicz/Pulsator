@@ -149,6 +149,7 @@ def komputery_do_panelu(baza: Baza, teraz: datetime, wersja_glowna: Wersja) -> l
     zdalne = [
         {
             "nazwa": k.nazwa,
+            "adres": k.adres_ssh,
             "glowny": False,
             "system": k.system,
             "wersja": k.wersja,
@@ -193,4 +194,9 @@ def stan_z_migawki(komputer: Komputer, teraz: datetime) -> dict[str, Any]:
                 "start_panelu": None,
             },
         }
-    return {**dane, "odczyt": komputer.ostatni_odczyt, "blad": komputer.ostatni_blad}
+    return {
+        **dane,
+        "odczyt": komputer.ostatni_odczyt,
+        "blad": komputer.ostatni_blad,
+        "teraz_panelu": teraz.isoformat(),
+    }

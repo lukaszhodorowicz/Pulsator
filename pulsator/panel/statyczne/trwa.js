@@ -31,6 +31,14 @@ function rysujPasekTrwania() {
 const kluczTrwania = lista => lista.map(t => t.id + (t.agent ? '+' : '')).join('|');
 /* Zmiana listy rysuje wiersze od razu (poświata, ikona) i pobiera stan, żeby koniec pracy pokazał wynik. */
 async function odswiezTrwanie() {
+  if (wybranyKomputer()) {
+    // /api/trwa mówi o tym komputerze; przy zdalnym pasek i poświata wierszy znikają.
+    const bylo = TRWA.size;
+    TRWA = new Map();
+    rysujPasekTrwania();
+    if (bylo && D) rysujGrupy();
+    return;
+  }
   let dane;
   try {
     const odp = await fetch('/api/trwa', { cache: 'no-store' });

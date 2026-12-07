@@ -7,16 +7,29 @@ let D = null;
 let TRWA = new Map();
 let START = Date.now();
 let TERAZ0 = Date.now();
-/* Wybrany komputer zdalny (null = komputer główny panelu); przełącznik komputerów ustawia go tutaj. */
-let WYBRANY_KOMPUTER = new URLSearchParams(window.location.search).get('komputer') || null;
+/* Wybrany komputer zdalny (null = komputer główny panelu); przełącznik komputerów ustawia go tutaj.
+   Na starcie bierze ?komputer=X z adresu, a bez niego wybór zapamiętany w przeglądarce. */
+const KLUCZ_KOMPUTERA = 'pulsator_komputer';
+function zapamietanyKomputer() { try { return localStorage.getItem(KLUCZ_KOMPUTERA); } catch { return null; } }
+let WYBRANY_KOMPUTER = new URLSearchParams(window.location.search).get('komputer') || zapamietanyKomputer() || null;
 function wybranyKomputer() { return WYBRANY_KOMPUTER || null; }
 function ustawWybranyKomputer(nazwa) { WYBRANY_KOMPUTER = (nazwa && String(nazwa).trim()) || null; }
+/* Wybór z przełącznika: zmienna, pamięć przeglądarki i ?komputer=X w adresie (bez przeładowania). */
+function wybierzKomputer(nazwa) {
+  ustawWybranyKomputer(nazwa);
+  const k = wybranyKomputer();
+  try { if (k) localStorage.setItem(KLUCZ_KOMPUTERA, k); else localStorage.removeItem(KLUCZ_KOMPUTERA); } catch { /* bez pamięci przeglądarki wybór trwa do przeładowania */ }
+  const adres = new URL(window.location.href);
+  if (k) adres.searchParams.set('komputer', k); else adres.searchParams.delete('komputer');
+  history.replaceState(history.state, '', adres.pathname + adres.search + adres.hash);
+}
 function adresZKomputerem(sciezka, komputer = wybranyKomputer()) {
   if (!komputer) return sciezka;
   return sciezka + (sciezka.includes('?') ? '&' : '?') + 'komputer=' + encodeURIComponent(komputer);
 }
 window.wybranyKomputer = wybranyKomputer;
 window.ustawWybranyKomputer = ustawWybranyKomputer;
+window.wybierzKomputer = wybierzKomputer;
 window.adresZKomputerem = adresZKomputerem;
 
 /* Każde żądanie zmieniające dane niesie token CSRF z ciasteczka; wygasła sesja wraca do logowania. */

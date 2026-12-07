@@ -1,0 +1,39 @@
+/* Przełącznik komputerów w nagłówku, linia odczytu zdalnego komputera i okno »Dodaj komputer«. */
+.komputery-ramka { position: relative; }
+button.maszyna { font: inherit; background: var(--karta); cursor: pointer; }
+button.maszyna:hover, button.maszyna[aria-expanded="true"] { border-color: var(--plan); }
+.strzalka-komputerow { color: var(--cichy); font-size: 11px; }
+.kropka.k-polaczony { background: var(--ok); }
+.kropka.k-brak { background: var(--blad); }
+.kropka.k-starszy { background: var(--spoz); }
+.kropka.k-czeka { background: var(--szary); }
+.lista-komputerow { position: absolute; left: 0; top: calc(100% + 8px); width: min(460px, calc(100vw - 28px)); background: var(--karta); border: 1px solid var(--linia); border-radius: 12px; box-shadow: 0 10px 30px rgba(24, 33, 47, .16); padding: 10px 8px 8px; z-index: 20; }
+.lista-komputerow[hidden] { display: none; }
+.lista-komputerow h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--cichy); margin: 0 8px 6px; }
+.komputer-poz { display: grid; grid-template-columns: 10px 1fr auto; align-items: center; gap: 10px; padding: 8px; border-radius: 8px; cursor: pointer; }
+.komputer-poz:hover { background: var(--tlo); }
+.komputer-poz.wybrany { background: var(--plan-jasny); }
+.komputer-opis { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px; min-width: 0; }
+.komputer-opis .cichy { color: var(--cichy); }
+.komputer-stan { flex-basis: 100%; color: var(--cichy); font-size: 12px; }
+.komputer-przyciski { display: flex; gap: 6px; }
+.komputer-akcja { font: inherit; font-size: 12px; border: 1px solid var(--linia); background: var(--karta); border-radius: 7px; padding: 4px 9px; cursor: pointer; white-space: nowrap; }
+.komputer-akcja.zaktualizuj { border-color: var(--spoz); color: #8a5800; background: var(--spoz-jasny); font-weight: 600; }
+.komputer-akcja.usun { color: var(--cichy); }
+.komputer-akcja.usun:hover { color: var(--blad); border-color: var(--blad); }
+.dodaj-komputer { display: block; width: 100%; margin-top: 6px; padding: 9px 8px; border: 1px dashed var(--linia); border-radius: 8px; background: none; color: var(--plan); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.dodaj-komputer:hover { border-color: var(--plan); background: var(--plan-jasny); }
+.pasek-odczytu { padding: 3px 20px; background: var(--tlo); border-bottom: 1px solid var(--linia); color: var(--cichy); font-size: 12px; line-height: 1.5; }
+.pasek-odczytu.blad { background: var(--blad-jasny); color: var(--blad); border-bottom-color: #f2b8b8; font-weight: 500; }
+.pasek-odczytu[hidden] { display: none; }
+.okno-komputer { width: min(560px, 100%); }
+.okno-komputer p { margin: 8px 0; }
+.okno-komputer .klucz-ssh { background: var(--plan-jasny); border-radius: 8px; padding: 8px 11px; font-size: 13px; }
+.pole-adresu { display: block; margin-top: 14px; margin-bottom: 6px; }
+.adres-komputera { width: 100%; padding: 8px 10px; border: 1px solid var(--linia); border-radius: 8px; font: 14px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.podpowiedz-adresu { font-size: 12px; margin-top: 4px; }
+.postep-komputera { margin: 14px 0 0; padding: 10px 12px 10px 30px; max-height: 240px; overflow-y: auto; background: #18212f; color: #d7dde7; border-radius: 10px; font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; }
+.postep-komputera[hidden] { display: none; }
+.postep-komputera li.gotowe { color: #3ddc84; font-weight: 600; }
+.okno-komputer .ostrzezenie { white-space: pre-wrap; }
+@media (max-width: 640px) { .pasek-odczytu { padding: 3px 14px; } .komputer-poz { grid-template-columns: 10px 1fr; } .komputer-przyciski { grid-column: 2; } }

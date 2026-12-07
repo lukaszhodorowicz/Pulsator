@@ -53,6 +53,8 @@ pulsator komputer usun <nazwa> [--odinstaluj]
 - `zaktualizuj` idzie tą samą drogą, gdy commit tamtego komputera różni się od commita komputera głównego.
 - `usun` wypisuje komputer z listy. Z `--odinstaluj` najpierw woła tam `pulsator odinstaluj`; dane i hasło tam zostają.
 
+To samo zrobisz w panelu. Nazwa komputera u góry panelu to przełącznik: lista komputerów z kropką stanu (zielona: połączony, czerwona: brak połączenia od podanej godziny, pomarańczowa: starsza wersja). Wybór przełącza kafle, oś doby, grupy, dzwonek i szczegóły na ten komputer, a przyciski w szczegółach działają na nim; panel pamięta wybór w przeglądarce i pokazuje go w adresie (`?komputer=<nazwa>`). Pod nagłówkiem zdalnego komputera cienka linia mówi, jak stary jest odczyt („Odczyt sprzed 40 s”) albo od kiedy nie ma połączenia. Na końcu listy jest »Dodaj komputer«: okno z adresem SSH i przyciskiem »Zainstaluj«, które pokazuje na żywo te same kroki co `pulsator komputer dodaj`. Komputer ze starszą wersją ma na liście przycisk »Zaktualizuj«, a każdy zdalny »Usuń z panelu« (bez odinstalowania tam).
+
 Komputer główny musi być zainstalowany z repozytorium (jak w rozdziale Instalacja) albo działać z jego klonu; Pulsator wgrany przez SSH nie przygotuje pakietu dla kolejnego komputera, jeśli nie zna adresu repozytorium.
 
 ## Odinstalowanie
