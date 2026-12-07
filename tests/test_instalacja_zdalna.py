@@ -26,6 +26,7 @@ from tests.test_instalacja import (
     _udawane,
     _z_haslem,
 )
+from tests.udawany_launchd import UdawanyLaunchd
 
 LINGER_ROOT = ("loginctl", "show-user", "root", "--property=Linger", "--value")
 BEZ_SZYNY = WynikPolecenia(1, "", "Failed to connect to bus: No medium found")
@@ -189,12 +190,10 @@ def test_mac_ssh_zalogowany_przy_ekranie_laduje_do_gui(tmp_path: Path, baza: Baz
     """S34, S46: domena gui/<uid> istnieje, więc agent zbieracza idzie do niej z sesji SSH."""
     kontekst = _kontekst(tmp_path, "Darwin", tylko_zbieracz=True)
     plik = tmp_path / "dom" / "Library" / "LaunchAgents" / PLIST_ZBIERACZ
-    polecenia = _udawane(
-        (("launchctl", "print", "gui/501"), OK),
-        (("launchctl", "bootstrap", "gui/501", str(plik)), OK),
-    )
-    zainstaluj(kontekst, polecenia, baza, _bez_pytania)
-    assert polecenia.wywolania[-1] == ["launchctl", "bootstrap", "gui/501", str(plik)]
+    polecenia = UdawanyLaunchd()
+    zainstaluj(kontekst, polecenia, baza, _bez_pytania, polecenia.czekaj)
+    assert polecenia.bootstrapy() == [["launchctl", "bootstrap", "gui/501", str(plik)]]
+    assert polecenia.zaladowane == {"gui/501/pl.pulsator.zbieracz"}
     assert plistlib.loads(plik.read_bytes())["ProgramArguments"][-1] == "zbieraj"
 
 
@@ -202,17 +201,10 @@ def test_mac_ssh_bez_logowania_przy_ekranie_laduje_do_user(tmp_path: Path, baza:
     """S34: nikt nie jest zalogowany przy ekranie (brak gui/<uid>), agent idzie do user/<uid>."""
     kontekst = _z_haslem(_kontekst(tmp_path, "Darwin"))
     plik = tmp_path / "dom" / "Library" / "LaunchAgents" / PLIST
-    polecenia = _udawane(
-        (("launchctl", "print", "gui/501"), BRAK_DOMENY),
-        (("launchctl", "bootstrap", "user/501", str(plik)), OK),
-    )
-    assert zainstaluj(kontekst, polecenia, baza, _bez_pytania) == str(plik)
-    assert polecenia.wywolania == [
-        ["launchctl", "print", "gui/501"],
-        ["launchctl", "bootout", "gui/501/pl.pulsator.panel"],
-        ["launchctl", "bootout", "user/501/pl.pulsator.panel"],
-        ["launchctl", "bootstrap", "user/501", str(plik)],
-    ]
+    polecenia = UdawanyLaunchd(przy_ekranie=False)
+    assert zainstaluj(kontekst, polecenia, baza, _bez_pytania, polecenia.czekaj) == str(plik)
+    assert polecenia.bootstrapy() == [["launchctl", "bootstrap", "user/501", str(plik)]]
+    assert polecenia.zaladowane == {"user/501/pl.pulsator.panel"}
 
 
 def test_mac_ssh_odmowa_w_user_daje_czytelny_blad(tmp_path: Path, baza: Baza) -> None:
@@ -224,6 +216,6 @@ def test_mac_ssh_odmowa_w_user_daje_czytelny_blad(tmp_path: Path, baza: Baza) ->
         (("launchctl", "bootstrap", "user/501", str(plik)), odmowa),
     )
     with pytest.raises(BladInstalacji, match="Input/output error") as blad:
-        zainstaluj(kontekst, polecenia, baza, _bez_pytania)
+        zainstaluj(kontekst, polecenia, baza, _bez_pytania, lambda _s: None)
     assert "Zaloguj się przy ekranie" in str(blad.value)
     assert "pulsator zainstaluj" in str(blad.value)

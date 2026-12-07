@@ -5,8 +5,8 @@ import plistlib
 from pathlib import Path
 
 from pulsator.baza import Baza
-from pulsator.instalacja import Kontekst, wymagaj
-from pulsator.system import Polecenia
+from pulsator.instalacja import BladInstalacji, Czekaj, Kontekst, blad_polecenia
+from pulsator.system import Polecenia, WynikPolecenia
 
 ETYKIETA = "pl.pulsator.panel"
 ETYKIETA_ZBIERACZA = "pl.pulsator.zbieracz"
@@ -59,24 +59,84 @@ def tresc_plist(kontekst: Kontekst) -> bytes:
     return plistlib.dumps(dane)
 
 
-RADA_GUI = "Powtórz: pulsator zainstaluj"
+RADA_GUI = "Powtórz: {polecenie}"
 RADA_USER = (
     "Nikt nie jest zalogowany przy ekranie tego Maca, a launchd odmówił także w domenie"
-    " użytkownika. Zaloguj się przy ekranie i powtórz: pulsator zainstaluj"
+    " użytkownika. Zaloguj się przy ekranie i powtórz: {polecenie}"
 )
+LIMIT_WYLADOWANIA_S = 15.0
+ODSTEP_WYLADOWANIA_S = 0.2
+POWTORKI_BOOTSTRAPU = 3
+ODSTEP_BOOTSTRAPU_S = 1.0
+# 5 (Input/output error) i 37 (Operation already in progress): launchd jeszcze sprząta starą usługę.
+KODY_PRZEJSCIOWE = (5, 37)
+
+
+def polecenie_instalacji(kontekst: Kontekst) -> str:
+    """Polecenie, które zakłada tę samą usługę jeszcze raz (zdalny komputer: sam zbieracz)."""
+    return "pulsator zainstaluj --zdalny" if kontekst.tylko_zbieracz else "pulsator zainstaluj"
 
 
 def _domeny(kontekst: Kontekst) -> list[str]:
     return [f"gui/{kontekst.uid}", f"user/{kontekst.uid}"]
 
 
-def _wyladuj(kontekst: Kontekst, polecenia: Polecenia, etykieta: str) -> None:
-    """Agent mógł trafić do każdej z domen (instalacja przy ekranie albo przez SSH)."""
+def _zaladowana(kontekst: Kontekst, polecenia: Polecenia, etykieta: str) -> bool:
+    """Czy launchd ma jeszcze usługę o tej etykiecie w którejś z domen."""
+    return any(
+        polecenia.uruchom(["launchctl", "print", f"{domena}/{etykieta}"]).kod == 0
+        for domena in _domeny(kontekst)
+    )
+
+
+def _wyladuj(
+    kontekst: Kontekst, polecenia: Polecenia, etykieta: str, czekaj: Czekaj | None = None
+) -> None:
+    """Agent mógł trafić do każdej z domen (instalacja przy ekranie albo przez SSH).
+
+    Bootout wraca, zanim stary proces się zamknie; z `czekaj` odpytuję launchd do 15 s,
+    aż usługa zniknie z obu domen, bo bootstrap w trakcie usuwania kończy się błędem.
+    """
     for domena in _domeny(kontekst):
         polecenia.uruchom(["launchctl", "bootout", f"{domena}/{etykieta}"])
+    if czekaj is None:
+        return
+    for _ in range(round(LIMIT_WYLADOWANIA_S / ODSTEP_WYLADOWANIA_S)):
+        if not _zaladowana(kontekst, polecenia, etykieta):
+            return
+        czekaj(ODSTEP_WYLADOWANIA_S)
 
 
-def zainstaluj(kontekst: Kontekst, polecenia: Polecenia, baza: Baza) -> str:
+def _przejsciowy(wynik: WynikPolecenia) -> bool:
+    opis = wynik.blad or wynik.wyjscie
+    return wynik.kod in KODY_PRZEJSCIOWE or (
+        wynik.kod != 0 and any(f"Bootstrap failed: {kod}:" in opis for kod in KODY_PRZEJSCIOWE)
+    )
+
+
+def _zaladuj(
+    kontekst: Kontekst, polecenia: Polecenia, domena: str, plik: Path, rada: str, czekaj: Czekaj
+) -> None:
+    """Bootstrap z powtórką przy błędzie 5 albo 37 i dowodem, że launchd ma usługę."""
+    bootstrap = ["launchctl", "bootstrap", domena, str(plik)]
+    wynik = polecenia.uruchom(bootstrap)
+    for _ in range(POWTORKI_BOOTSTRAPU):
+        if not _przejsciowy(wynik):
+            break
+        czekaj(ODSTEP_BOOTSTRAPU_S)
+        wynik = polecenia.uruchom(bootstrap)
+    if wynik.kod != 0:
+        raise blad_polecenia(bootstrap, wynik, rada)
+    cel = f"{domena}/{etykieta_uslugi(kontekst)}"
+    wynik = polecenia.uruchom(["launchctl", "print", cel])
+    if wynik.kod != 0:
+        raise BladInstalacji(
+            f"Po launchctl bootstrap usługi {cel} nie ma w launchd"
+            f" (launchctl print zwraca kod {wynik.kod}).\n{rada}"
+        )
+
+
+def zainstaluj(kontekst: Kontekst, polecenia: Polecenia, baza: Baza, czekaj: Czekaj) -> str:
     """Zapisuje plist i ładuje agenta od nowa; poprzednią usługę (panel lub zbieracz) usuwa.
 
     Domena gui/<uid> istnieje tylko, gdy użytkownik jest zalogowany przy ekranie; bez niej
@@ -92,15 +152,14 @@ def zainstaluj(kontekst: Kontekst, polecenia: Polecenia, baza: Baza) -> str:
     gui, user = _domeny(kontekst)
     przy_ekranie = polecenia.uruchom(["launchctl", "print", gui]).kod == 0
     if kontekst.tylko_zbieracz or stary_plik.exists():
-        _wyladuj(kontekst, polecenia, poprzednia)
+        _wyladuj(kontekst, polecenia, poprzednia, czekaj)
     if stary_plik.exists():
         os.remove(stary_plik)
-    _wyladuj(kontekst, polecenia, etykieta)
-    wymagaj(
-        polecenia,
-        ["launchctl", "bootstrap", gui if przy_ekranie else user, str(plik)],
-        RADA_GUI if przy_ekranie else RADA_USER,
+    _wyladuj(kontekst, polecenia, etykieta, czekaj)
+    rada = (RADA_GUI if przy_ekranie else RADA_USER).replace(
+        "{polecenie}", polecenie_instalacji(kontekst)
     )
+    _zaladuj(kontekst, polecenia, gui if przy_ekranie else user, plik, rada, czekaj)
     return str(plik)
 
 

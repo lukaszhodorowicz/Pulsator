@@ -41,8 +41,8 @@
     const wybrany = wybranyKomputer();
     const aktywny = k.glowny ? !wybrany || wybrany === k.nazwa : k.nazwa === wybrany;
     const przyciski = k.glowny ? '' :
-      (stanKomputera(k) === 'starszy' || (k.commit && !k.aktualny)
-        ? `<button type="button" class="komputer-akcja zaktualizuj" data-zaktualizuj="${esc(k.nazwa)}" data-tip="${esc(N('komputer_przycisk_zaktualizuj_tip'))}">${esc(N('komputer_przycisk_zaktualizuj'))}</button>` : '') +
+      (stanKomputera(k) === 'starszy' || (k.commit && !k.aktualny) || k.usluga_nie_dziala
+        ? `<button type="button" class="komputer-akcja zaktualizuj" data-zaktualizuj="${esc(k.nazwa)}" data-tip="${esc(N(k.usluga_nie_dziala && k.aktualny ? 'komputer_przycisk_napraw_tip' : 'komputer_przycisk_zaktualizuj_tip'))}">${esc(N('komputer_przycisk_zaktualizuj'))}</button>` : '') +
       `<button type="button" class="komputer-akcja usun" data-usun-komputer="${esc(k.nazwa)}">${esc(N('komputer_przycisk_usun'))}</button>`;
     const opis = [k.system, opisStanu(k)].filter(Boolean).join(' · ');
     const tip = k.blad ? N('odczyt_blad_tip', { blad: k.blad }) : k.adres || '';

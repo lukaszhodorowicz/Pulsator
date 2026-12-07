@@ -153,6 +153,12 @@ def nie_zbiera(komputer: Komputer, teraz: datetime) -> bool:
     return komputer.ostatni_blad == powod_bez_danych(dane, teraz)
 
 
+def usluga_nie_dziala(komputer: Komputer) -> bool:
+    """Prawda, gdy ostatnia migawka mówi wprost, że usługa Pulsatora tam nie działa."""
+    zbieracz = (_migawka(komputer) or {}).get("zbieracz")
+    return isinstance(zbieracz, dict) and zbieracz.get("usluga_dziala") is False
+
+
 def komputery_do_panelu(baza: Baza, teraz: datetime, wersja_glowna: Wersja) -> list[dict[str, Any]]:
     """Lista komputerów dla GET /api/komputery; główny (platform.node()) zawsze pierwszy."""
     glowny: dict[str, Any] = {
@@ -177,6 +183,7 @@ def komputery_do_panelu(baza: Baza, teraz: datetime, wersja_glowna: Wersja) -> l
             "ostatni_odczyt": k.ostatni_odczyt,
             "blad": k.ostatni_blad,
             "nie_zbiera": nie_zbiera(k, teraz),
+            "usluga_nie_dziala": usluga_nie_dziala(k),
         }
         for k in lista_komputerow(baza)
     ]

@@ -49,6 +49,7 @@ skrypt.chmod(0o755)
 
 # Udawane systemctl, loginctl, launchctl i journalctl. Start usługi (restart albo bootstrap)
 # zapisuje obieg zbieracza w bazie, chyba że w HOME leży plik `usluga-nie-wstaje`.
+# Plik `usluga-wylaczona` udaje usługę, której nie ma, dopóki ktoś nie założy jej od nowa.
 UDAWANY_SYSTEM = """#!{python}
 import os
 import platform
@@ -61,22 +62,30 @@ dom = Path(os.environ["HOME"])
 nazwa = Path(sys.argv[0]).name
 arg = sys.argv[1:]
 zepsuta = (dom / "usluga-nie-wstaje").exists()
+wylaczona = dom / "usluga-wylaczona"
+zaladowana = dom / "launchd-zaladowana"
 if nazwa == "journalctl":
     plik = dom / "usluga-dziennik"
     sys.stdout.write(plik.read_text(encoding="utf-8") if plik.exists() else "")
     sys.exit(0)
 if "is-active" in arg:
-    print("activating" if zepsuta else "active")
-    sys.exit(3 if zepsuta else 0)
+    stan = "inactive" if wylaczona.exists() else "activating" if zepsuta else "active"
+    print(stan)
+    sys.exit(0 if stan == "active" else 3)
 if nazwa == "launchctl" and arg[:1] == ["print"] and arg[-1].count("/") == 2:
-    if zepsuta:
+    if wylaczona.exists() or not zaladowana.exists():
         sys.exit(113)
-    print("state = running")
+    print("state = waiting" if zepsuta else "state = running")
     sys.exit(0)
 with (dom / "system-wywolania.log").open("a", encoding="utf-8") as plik:
     plik.write(nazwa + " " + " ".join(arg) + "\\n")
 if nazwa == "loginctl":
     print("yes")
+if "bootout" in arg:
+    zaladowana.unlink(missing_ok=True)
+if "restart" in arg or "bootstrap" in arg:
+    wylaczona.unlink(missing_ok=True)
+    zaladowana.touch()
 if ("restart" in arg or "bootstrap" in arg) and not zepsuta:
     c = sqlite3.connect(Path(os.environ["XDG_DATA_HOME"]) / "pulsator" / "pulsator.sqlite")
     c.execute("INSERT OR REPLACE INTO maszyna VALUES (?, ?)", (platform.node(), platform.system()))
@@ -118,6 +127,13 @@ class ZdalnyKomputer:
 
     def curl(self) -> list[str]:
         return self._linie("curl-wywolania.log")
+
+    def wylacz_usluge(self) -> None:
+        """Usługi Pulsatora tam nie ma (jak po nieudanym bootstrapie), aż ktoś ją założy."""
+        (self.home / "usluga-wylaczona").touch()
+
+    def usluga_wylaczona(self) -> bool:
+        return (self.home / "usluga-wylaczona").exists()
 
 
 def przygotuj_zdalny(

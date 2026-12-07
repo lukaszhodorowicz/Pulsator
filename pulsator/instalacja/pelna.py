@@ -35,6 +35,6 @@ def zainstaluj_i_sprawdz(
     else:
         sprawdz_port(kontekst, polecenia)
     od = zegar.teraz()
-    gdzie = zainstaluj(kontekst, polecenia, baza, pytaj)
+    gdzie = zainstaluj(kontekst, polecenia, baza, pytaj, czekaj)
     poczekaj_na_usluge(kontekst, polecenia, baza, od, czekaj)
     return Wynik(gdzie, kontekst)

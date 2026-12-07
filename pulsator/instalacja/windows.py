@@ -5,7 +5,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 from pulsator.baza import Baza
-from pulsator.instalacja import Kontekst, wymagaj
+from pulsator.instalacja import Czekaj, Kontekst, wymagaj
 from pulsator.system import Polecenia
 
 ZADANIE = "Pulsator"
@@ -71,7 +71,7 @@ def tresc_zadania(kontekst: Kontekst) -> str:
 """
 
 
-def zainstaluj(kontekst: Kontekst, polecenia: Polecenia, baza: Baza) -> str:
+def zainstaluj(kontekst: Kontekst, polecenia: Polecenia, baza: Baza, czekaj: Czekaj) -> str:
     """Zakłada (albo podmienia) zadanie z pliku XML, zatrzymuje stare i uruchamia je od nowa."""
     plik = plik_zadania(kontekst)
     plik.parent.mkdir(parents=True, exist_ok=True)

@@ -4,6 +4,7 @@ import getpass
 import os
 import platform
 import sys
+import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -22,6 +23,7 @@ from pulsator.system import Polecenia, WynikPolecenia
 
 PRZEKAZYWANE_ZMIENNE = ("PATH", "XDG_DATA_HOME")
 KATALOGI_SESJI = Path("/run/user")
+Czekaj = Callable[[float], None]
 
 
 class BladInstalacji(Exception):
@@ -57,7 +59,9 @@ class Kontekst:
 class Instalator(Protocol):
     """Moduł jednego systemu (linux, macos, windows) z tymi dwiema funkcjami."""
 
-    def zainstaluj(self, kontekst: Kontekst, polecenia: Polecenia, baza: Baza) -> str: ...
+    def zainstaluj(
+        self, kontekst: Kontekst, polecenia: Polecenia, baza: Baza, czekaj: Czekaj
+    ) -> str: ...
     def odinstaluj(self, kontekst: Kontekst, polecenia: Polecenia, baza: Baza) -> None: ...
 
 
@@ -95,13 +99,18 @@ def kontekst_systemu(
     )
 
 
+def blad_polecenia(polecenie: list[str], wynik: WynikPolecenia, rada: str = "") -> BladInstalacji:
+    """Błąd instalacji z opisem nieudanego polecenia i radą, co zrobić."""
+    opis = (wynik.blad or wynik.wyjscie).strip() or f"kod {wynik.kod}"
+    tresc = f"Polecenie {' '.join(polecenie)} nie powiodło się: {opis}"
+    return BladInstalacji(f"{tresc}\n{rada}" if rada else tresc)
+
+
 def wymagaj(polecenia: Polecenia, polecenie: list[str], rada: str = "") -> WynikPolecenia:
     """Uruchamia polecenie; kod różny od zera kończy instalację czytelnym błędem."""
     wynik = polecenia.uruchom(polecenie)
     if wynik.kod != 0:
-        opis = (wynik.blad or wynik.wyjscie).strip() or f"kod {wynik.kod}"
-        tresc = f"Polecenie {' '.join(polecenie)} nie powiodło się: {opis}"
-        raise BladInstalacji(f"{tresc}\n{rada}" if rada else tresc)
+        raise blad_polecenia(polecenie, wynik, rada)
     return wynik
 
 
@@ -126,13 +135,17 @@ def zainstaluj(
     polecenia: Polecenia,
     baza: Baza,
     pytaj: Callable[[str], str] = getpass.getpass,
+    czekaj: Czekaj = time.sleep,
 ) -> str:
-    """Ustawia hasło panelu (gdy to nie sam zbieracz i hasła nie ma) i zakłada usługę."""
+    """Ustawia hasło panelu (gdy to nie sam zbieracz i hasła nie ma) i zakłada usługę.
+
+    `czekaj` to przerwa między odpytaniami systemu (Mac czeka, aż stara usługa się zamknie).
+    """
     if not kontekst.tylko_zbieracz:
         plik_ustawien = sciezka_ustawien(kontekst.dane)
         if not ma_haslo(plik_ustawien):
             ustaw_haslo(pytaj_o_haslo(pytaj), plik_ustawien)
-    return _instalator(kontekst).zainstaluj(kontekst, polecenia, baza)
+    return _instalator(kontekst).zainstaluj(kontekst, polecenia, baza, czekaj)
 
 
 def odinstaluj(kontekst: Kontekst, polecenia: Polecenia, baza: Baza) -> None:

@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 
 from pulsator.baza import Baza
-from pulsator.instalacja import Kontekst, wymagaj
+from pulsator.instalacja import Czekaj, Kontekst, wymagaj
 from pulsator.system import Polecenia
 
 JEDNOSTKA = "pulsator.service"
@@ -82,7 +82,7 @@ def _ustaw(baza: Baza, klucz: str, wartosc: str | None) -> None:
             )
 
 
-def zainstaluj(kontekst: Kontekst, polecenia: Polecenia, baza: Baza) -> str:
+def zainstaluj(kontekst: Kontekst, polecenia: Polecenia, baza: Baza, czekaj: Czekaj) -> str:
     """Linger przed usługą: bez niego menedżer użytkownika nie rusza przed zalogowaniem (S35)."""
     if not _linger_wlaczony(kontekst, polecenia):
         wymagaj(
