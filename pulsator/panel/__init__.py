@@ -33,6 +33,13 @@ from pulsator.system import Polecenia, SystemowePolecenia
 from pulsator.szczegoly import parametry_stronicowania
 from pulsator.wersja import ustal_wersje
 from pulsator.zbieracz import Zrodla, petla_zbieracza
+from pulsator.zdalne import (
+    komputery_do_panelu,
+    petla_zdalnych,
+    pobierz_szczegoly_zdalne,
+    rozpoznaj_komputer,
+    stan_z_migawki,
+)
 from pulsator.zegar import SystemowyZegar, Zegar
 from pulsator.zrodla.cron import cron_na_obiegi
 from pulsator.zrodla.harmonogram_windows import ZrodloHarmonogramWindows
@@ -134,28 +141,56 @@ def utworz_aplikacje(
         zadanie = asyncio.create_task(
             petla_zbieracza(baza_panelu, zrodla_panelu, zegar_panelu, przed_obiegiem=napraw_sciezki)
         )
+        zadanie_zdalne = asyncio.create_task(
+            petla_zdalnych(baza_panelu, polecenia_panelu, zegar_panelu)
+        )
         try:
             yield
         finally:
-            zadanie.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await zadanie
+            for z in (zadanie, zadanie_zdalne):
+                z.cancel()
+            for z in (zadanie, zadanie_zdalne):
+                with contextlib.suppress(asyncio.CancelledError):
+                    await z
 
     async def strona(_: Request) -> Response:
         return HTMLResponse(strona_z_napisami())
 
-    async def stan(_: Request) -> Response:
-        return JSONResponse(pobierz_stan(baza_panelu, zegar_panelu.teraz(), wersja, start_panelu))
+    async def lista_komputerow_panelu(_: Request) -> Response:
+        return JSONResponse(
+            {"komputery": komputery_do_panelu(baza_panelu, zegar_panelu.teraz(), wersja)}
+        )
+
+    async def stan(zapytanie: Request) -> Response:
+        teraz = zegar_panelu.teraz()
+        nazwa_komputera = zapytanie.query_params.get("komputer")
+        try:
+            zdalny = rozpoznaj_komputer(baza_panelu, nazwa_komputera)
+        except BladOperacji as blad:
+            return JSONResponse({"blad": blad.komunikat}, status_code=blad.kod_http)
+        if zdalny is not None:
+            return JSONResponse(stan_z_migawki(zdalny, teraz))
+        dane = pobierz_stan(baza_panelu, teraz, wersja, start_panelu)
+        if nazwa_komputera:
+            return JSONResponse({**dane, "odczyt": teraz.isoformat(), "blad": None})
+        return JSONResponse(dane)
 
     async def trwa(_: Request) -> Response:
         return JSONResponse(await czujnik_trwania.trwajace())
 
     async def automat(zapytanie: Request) -> Response:
         limit, pomin = parametry_stronicowania(zapytanie.query_params)
+        automat_id = str(zapytanie.path_params["id"])
         try:
-            dane = pobierz_szczegoly(
-                baza_panelu, zapytanie.path_params["id"], zegar_panelu.teraz(), limit, pomin
-            )
+            zdalny = rozpoznaj_komputer(baza_panelu, zapytanie.query_params.get("komputer"))
+            if zdalny is not None:
+                dane = await asyncio.to_thread(
+                    pobierz_szczegoly_zdalne, polecenia_panelu, zdalny, automat_id, limit, pomin
+                )
+            else:
+                dane = pobierz_szczegoly(
+                    baza_panelu, automat_id, zegar_panelu.teraz(), limit, pomin
+                )
         except BladOperacji as blad:
             return JSONResponse({"blad": blad.komunikat}, status_code=blad.kod_http)
         return JSONResponse(dane)
@@ -184,6 +219,7 @@ def utworz_aplikacje(
         trasy_logowania(dostep_panelu, wersja)
         + [
             Route("/", strona),
+            Route("/api/komputery", lista_komputerow_panelu),
             Route("/api/stan", stan),
             Route("/api/trwa", trwa),
             Route("/api/automat/{id}", automat),

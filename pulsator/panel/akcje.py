@@ -19,6 +19,7 @@ from pulsator.operacje import (
 )
 from pulsator.sterowanie import Sterownik
 from pulsator.system import Polecenia
+from pulsator.zdalne import Komputer, odswiez_komputer, rozpoznaj_komputer, wykonaj_akcje_zdalna
 from pulsator.zegar import Zegar
 
 AKCJE_ZASLEPKI = [
@@ -43,22 +44,46 @@ def trasy_akcji(
 ) -> list[Route]:
     """Buduje trasy POST modyfikujące pojedynczy automat (pod bramką sesji i CSRF)."""
 
+    async def _wykonaj_na_zdalnym(
+        zdalny: Komputer, automat_id: str, czynnosc: str, *, grupa: str | None = None
+    ) -> JSONResponse:
+        wynik = await asyncio.to_thread(
+            wykonaj_akcje_zdalna, polecenia, zdalny, automat_id, czynnosc, grupa=grupa
+        )
+        await odswiez_komputer(baza, polecenia, zegar, zdalny)
+        return JSONResponse(wynik)
+
     async def grupa(zadanie: Request) -> Response:
+        try:
+            zdalny = rozpoznaj_komputer(baza, zadanie.query_params.get("komputer"))
+        except BladOperacji as blad:
+            return _odpowiedz_bledu(blad)
         try:
             dane = await zadanie.json()
         except ValueError:
             return _blad("nieprawidlowe_dane", 400)
         if not isinstance(dane, dict):
             return _blad("nieprawidlowe_dane", 400)
+        automat_id = str(zadanie.path_params["id"])
         try:
-            wynik = zmien_grupe(baza, str(zadanie.path_params["id"]), dane.get("grupa"))
+            if zdalny is not None:
+                wartosc = dane.get("grupa")
+                if not isinstance(wartosc, str) or not wartosc.strip():
+                    raise BladOperacji.z_klucza("pusta_nazwa_grupy", 400)
+                return await _wykonaj_na_zdalnym(zdalny, automat_id, "grupa", grupa=wartosc.strip())
+            wynik = zmien_grupe(baza, automat_id, dane.get("grupa"))
         except BladOperacji as blad:
             return _odpowiedz_bledu(blad)
         return JSONResponse(wynik)
 
     async def widocznosc(zadanie: Request, schowany: bool) -> Response:
+        automat_id = str(zadanie.path_params["id"])
         try:
-            wynik = ustaw_widocznosc(baza, str(zadanie.path_params["id"]), schowany)
+            zdalny = rozpoznaj_komputer(baza, zadanie.query_params.get("komputer"))
+            if zdalny is not None:
+                czynnosc = "schowaj" if schowany else "odkryj"
+                return await _wykonaj_na_zdalnym(zdalny, automat_id, czynnosc)
+            wynik = ustaw_widocznosc(baza, automat_id, schowany)
         except BladOperacji as blad:
             return _odpowiedz_bledu(blad)
         return JSONResponse(wynik)
@@ -71,10 +96,12 @@ def trasy_akcji(
 
     async def trasa_sterowania(zadanie: Request, akcja: str) -> Response:
         """Przycisk w szczegółach: polecenie dla źródła automatu (S30, S31), po kliknięciu."""
+        automat_id = str(zadanie.path_params["id"])
         try:
-            wynik = await asyncio.to_thread(
-                steruj, baza, sterowniki, str(zadanie.path_params["id"]), akcja
-            )
+            zdalny = rozpoznaj_komputer(baza, zadanie.query_params.get("komputer"))
+            if zdalny is not None:
+                return await _wykonaj_na_zdalnym(zdalny, automat_id, akcja)
+            wynik = await asyncio.to_thread(steruj, baza, sterowniki, automat_id, akcja)
         except BladOperacji as blad:
             return _odpowiedz_bledu(blad)
         return JSONResponse(wynik)
@@ -92,6 +119,10 @@ def trasy_akcji(
         return await trasa_sterowania(zadanie, "usun")
 
     async def sledz(zadanie: Request) -> Response:
+        try:
+            zdalny = rozpoznaj_komputer(baza, zadanie.query_params.get("komputer"))
+        except BladOperacji as blad:
+            return _odpowiedz_bledu(blad)
         surowe = await zadanie.body()
         wylacz = False
         if surowe.strip():
@@ -107,15 +138,21 @@ def trasy_akcji(
             wylacz = flaga
         elif zadanie.query_params.get("wylacz", "").lower() in ("1", "true", "tak"):
             wylacz = True
+        automat_id = str(zadanie.path_params["id"])
         try:
-            wynik = zmien_sledzenie(
-                baza, polecenia, zegar, str(zadanie.path_params["id"]), program, wylacz=wylacz
-            )
+            if zdalny is not None:
+                czynnosc = "wylacz-sledzenie" if wylacz else "sledz"
+                return await _wykonaj_na_zdalnym(zdalny, automat_id, czynnosc)
+            wynik = zmien_sledzenie(baza, polecenia, zegar, automat_id, program, wylacz=wylacz)
         except BladOperacji as blad:
             return _odpowiedz_bledu(blad)
         return JSONResponse(wynik)
 
-    async def zaslepka(_: Request) -> Response:
+    async def zaslepka(zadanie: Request) -> Response:
+        try:
+            rozpoznaj_komputer(baza, zadanie.query_params.get("komputer"))
+        except BladOperacji as blad:
+            return _odpowiedz_bledu(blad)
         return _blad("nie_zaimplementowane", 501)
 
     return [

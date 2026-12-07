@@ -340,5 +340,9 @@
   "wersja_panel_od": "panel działa od {kiedy}",
   "wersja_commit_nieznany": "commit nieznany",
   "nieznana_akcja": "Nieznana akcja automatu",
-  "ssh_zly_adres": "Nieprawidłowy adres SSH"
+  "ssh_zly_adres": "Nieprawidłowy adres SSH",
+  "nieznany_komputer": "Nieznany komputer",
+  "zdalny_przekroczony_czas": "Przekroczony czas połączenia ze zdalnym komputerem",
+  "zdalny_blad_polaczenia": "Błąd połączenia SSH (kod {kod})",
+  "zdalny_zly_json": "Nieprawidłowa odpowiedź ze zdalnego komputera"
 }

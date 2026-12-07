@@ -1,5 +1,24 @@
-"""Obsługa zdalnych komputerów Pulsatora przez SSH."""
+"""Obsługa zdalnych komputerów Pulsatora przez SSH: polecenia, rejestr i odpytywanie."""
 
+from pulsator.zdalne.komputery import (
+    Komputer,
+    komputery_do_panelu,
+    lista_komputerow,
+    rozpoznaj_komputer,
+    stan_z_migawki,
+    zapisz_blad,
+    zapisz_odczyt,
+    znajdz_komputer,
+)
+from pulsator.zdalne.odpytywacz import (
+    LIMIT_ODCZYTU_S,
+    ODSTEP_ZDALNYCH_S,
+    obieg_zdalnych,
+    odswiez_komputer,
+    petla_zdalnych,
+    pobierz_szczegoly_zdalne,
+    wykonaj_akcje_zdalna,
+)
 from pulsator.zdalne.ssh import (
     LIMIT_POLACZENIA_S,
     LIMIT_POLECENIA_S,
@@ -15,13 +34,28 @@ from pulsator.zdalne.ssh import (
 
 __all__ = [
     "BladAdresuSsh",
+    "Komputer",
+    "LIMIT_ODCZYTU_S",
     "LIMIT_POLACZENIA_S",
     "LIMIT_POLECENIA_S",
+    "ODSTEP_ZDALNYCH_S",
     "WynikSsh",
+    "komputery_do_panelu",
+    "lista_komputerow",
+    "obieg_zdalnych",
+    "odswiez_komputer",
+    "petla_zdalnych",
+    "pobierz_szczegoly_zdalne",
     "polecenie_pulsatora",
+    "rozpoznaj_komputer",
     "sprawdz_adres",
+    "stan_z_migawki",
     "uruchom_pulsator",
     "uruchom_ssh",
+    "wykonaj_akcje_zdalna",
     "zacytuj_polecenie",
+    "zapisz_blad",
+    "zapisz_odczyt",
     "zbuduj_polecenie_ssh",
+    "znajdz_komputer",
 ]
