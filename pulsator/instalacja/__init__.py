@@ -3,7 +3,6 @@
 import getpass
 import os
 import platform
-import secrets
 import sys
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
@@ -22,7 +21,6 @@ from pulsator.dostep import (
 from pulsator.system import Polecenia, WynikPolecenia
 
 PRZEKAZYWANE_ZMIENNE = ("PATH", "XDG_DATA_HOME")
-HOST_LOKALNY = "127.0.0.1"
 KATALOGI_SESJI = Path("/run/user")
 
 
@@ -45,9 +43,15 @@ class Kontekst:
     port: int = DOMYSLNY_PORT
     maszyna: str = ""
     katalog_sesji: Path | None = None
+    tylko_zbieracz: bool = False
 
     def polecenie_panelu(self) -> list[str]:
         return [*self.program, "panel", "--host", self.host, "--port", str(self.port)]
+
+    def polecenie_uslugi(self) -> list[str]:
+        if self.tylko_zbieracz:
+            return [*self.program, "zbieraj"]
+        return self.polecenie_panelu()
 
 
 class Instalator(Protocol):
@@ -66,8 +70,10 @@ def katalog_sesji(
     return katalogi / str(uid)
 
 
-def kontekst_systemu(host: str = DOMYSLNY_HOST, port: int = DOMYSLNY_PORT) -> Kontekst:
-    """Kontekst tego komputera; panel startuje tym samym Pythonem, który ma pakiet."""
+def kontekst_systemu(
+    host: str = DOMYSLNY_HOST, port: int = DOMYSLNY_PORT, tylko_zbieracz: bool = False
+) -> Kontekst:
+    """Kontekst tego komputera; usługa startuje tym samym Pythonem, który ma pakiet."""
     srodowisko = {k: os.environ[k] for k in PRZEKAZYWANE_ZMIENNE if os.environ.get(k)}
     uzytkownik = getpass.getuser()
     if platform.system() == "Windows" and os.environ.get("USERDOMAIN"):
@@ -85,6 +91,7 @@ def kontekst_systemu(host: str = DOMYSLNY_HOST, port: int = DOMYSLNY_PORT) -> Ko
         port=port,
         maszyna=platform.machine(),
         katalog_sesji=katalog_sesji(os.environ, uid),
+        tylko_zbieracz=tylko_zbieracz,
     )
 
 
@@ -119,16 +126,12 @@ def zainstaluj(
     polecenia: Polecenia,
     baza: Baza,
     pytaj: Callable[[str], str] = getpass.getpass,
-    losuj_haslo: bool = False,
 ) -> str:
-    """Ustawia hasło, gdy go nie ma, i zakłada usługę panelu; zwraca, gdzie ją założono.
-
-    `losuj_haslo` (instalacja przez SSH) nie pyta: zapisuje skrót wylosowanego hasła.
-    """
-    plik_ustawien = sciezka_ustawien(kontekst.dane)
-    if not ma_haslo(plik_ustawien):
-        haslo = secrets.token_urlsafe(24) if losuj_haslo else pytaj_o_haslo(pytaj)
-        ustaw_haslo(haslo, plik_ustawien)
+    """Ustawia hasło panelu (gdy to nie sam zbieracz i hasła nie ma) i zakłada usługę."""
+    if not kontekst.tylko_zbieracz:
+        plik_ustawien = sciezka_ustawien(kontekst.dane)
+        if not ma_haslo(plik_ustawien):
+            ustaw_haslo(pytaj_o_haslo(pytaj), plik_ustawien)
     return _instalator(kontekst).zainstaluj(kontekst, polecenia, baza)
 
 

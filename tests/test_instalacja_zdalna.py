@@ -10,7 +10,6 @@ from pulsator import cli
 from pulsator.baza import Baza
 from pulsator.dostep import haslo_pasuje, ma_haslo, sciezka_ustawien, wczytaj_ustawienia
 from pulsator.instalacja import (
-    HOST_LOKALNY,
     BladInstalacji,
     Kontekst,
     katalog_sesji,
@@ -31,6 +30,7 @@ from tests.test_instalacja import (
 LINGER_ROOT = ("loginctl", "show-user", "root", "--property=Linger", "--value")
 BEZ_SZYNY = WynikPolecenia(1, "", "Failed to connect to bus: No medium found")
 PLIST = "pl.pulsator.panel.plist"
+PLIST_ZBIERACZ = "pl.pulsator.zbieracz.plist"
 BRAK_DOMENY = WynikPolecenia(113, "", "Could not find domain for user gui: 501")
 
 
@@ -101,18 +101,19 @@ def test_linux_ssh_linger_wylaczony_i_odmowa_podaje_polecenie(tmp_path: Path, ba
     assert all("systemctl" not in w for w in polecenia.wywolania)
 
 
-def test_zdalna_instalacja_losuje_haslo_bez_pytania(tmp_path: Path, baza: Baza) -> None:
-    """S33: bez pytania; skrót wylosowanego hasła leży w ustawienia.json jak przy zwykłej."""
-    kontekst = _kontekst(tmp_path, "Linux", host=HOST_LOKALNY)
-    zainstaluj(kontekst, _udawane(*LINUX_OK), baza, _bez_pytania, losuj_haslo=True)
+def test_zdalna_instalacja_nie_pyta_o_haslo_i_nie_tworzy_pliku_hasla(
+    tmp_path: Path, baza: Baza
+) -> None:
+    """S46: sam zbieracz nie ma panelu, więc nie pyta o hasło i nie zakłada pliku ustawień."""
+    kontekst = _kontekst(tmp_path, "Linux", tylko_zbieracz=True)
+    zainstaluj(kontekst, _udawane(*LINUX_OK), baza, _bez_pytania)
     plik = sciezka_ustawien(kontekst.dane)
-    assert ma_haslo(plik)
-    assert plik.stat().st_mode & 0o777 == 0o600
+    assert not ma_haslo(plik)
 
 
 def test_zdalna_instalacja_zostawia_istniejace_haslo(tmp_path: Path, baza: Baza) -> None:
-    kontekst = _z_haslem(_kontekst(tmp_path, "Linux", host=HOST_LOKALNY))
-    zainstaluj(kontekst, _udawane(*LINUX_OK), baza, _bez_pytania, losuj_haslo=True)
+    kontekst = _z_haslem(_kontekst(tmp_path, "Linux", tylko_zbieracz=True))
+    zainstaluj(kontekst, _udawane(*LINUX_OK), baza, _bez_pytania)
     skrot = wczytaj_ustawienia(sciezka_ustawien(kontekst.dane))["haslo_skrot"]
     assert haslo_pasuje("stare-haslo-1", skrot)
 
@@ -135,40 +136,40 @@ def _cli_zdalny(
     return dane
 
 
-def test_pulsator_zainstaluj_zdalny_panel_tylko_lokalnie_i_json(
+def test_pulsator_zainstaluj_zdalny_sam_zbieracz_i_json(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     baza: Baza,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """S34: --zdalny nie pyta o hasło, panel na 127.0.0.1, ostatnia linia to JSON, kod 0."""
+    """S34, S46: --zdalny zakłada usługę `zbieraj` bez panelu i portu, ostatnia linia to JSON."""
     dane = _cli_zdalny(monkeypatch, tmp_path, baza, UdawanaUsluga(baza.sciezka, *LINUX_OK))
     assert cli.main(["zainstaluj", "--zdalny"]) == 0
     jednostka = tmp_path / "dom" / ".config" / "systemd" / "user" / "pulsator.service"
     tresc = jednostka.read_text(encoding="utf-8")
-    assert '"--host" "127.0.0.1"' in tresc
-    assert "0.0.0.0" not in tresc
+    assert '"zbieraj"' in tresc
+    assert all(s not in tresc for s in ("panel", "--host", "--port", "0.0.0.0", "127.0.0.1"))
     wyjscie = capsys.readouterr().out
-    assert str(sciezka_ustawien(dane)) in wyjscie
     assert json.loads(wyjscie.strip().splitlines()[-1]) == {
         "wersja": TESTOWA_WERSJA.numer,
         "commit": TESTOWA_WERSJA.commit,
         "system": "Linux",
         "maszyna": "x86_64",
-        "port": 8790,
         "komunikaty": [],
     }
-    assert ma_haslo(sciezka_ustawien(dane))
+    assert not ma_haslo(sciezka_ustawien(dane))
 
 
 def test_pulsator_zainstaluj_zdalny_nie_wychodzi_na_siec_mimo_host(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, baza: Baza
 ) -> None:
-    """--zdalny wygrywa z --host: panel na serwerze nie może wyjść na publiczny adres."""
+    """S46: --zdalny ignoruje --host i --port, zakłada usługę zbieracza bez serwera WWW."""
     _cli_zdalny(monkeypatch, tmp_path, baza, UdawanaUsluga(baza.sciezka, *LINUX_OK))
     assert cli.main(["zainstaluj", "--zdalny", "--host", "0.0.0.0", "--port", "9000"]) == 0
     jednostka = tmp_path / "dom" / ".config" / "systemd" / "user" / "pulsator.service"
-    assert '"--host" "127.0.0.1" "--port" "9000"' in jednostka.read_text(encoding="utf-8")
+    tresc = jednostka.read_text(encoding="utf-8")
+    assert '"zbieraj"' in tresc
+    assert all(s not in tresc for s in ("panel", "--host", "--port", "0.0.0.0", "9000"))
 
 
 def test_pulsator_zainstaluj_zdalny_blad_bez_json_i_kod_1(
@@ -185,16 +186,16 @@ def test_pulsator_zainstaluj_zdalny_blad_bez_json_i_kod_1(
 
 
 def test_mac_ssh_zalogowany_przy_ekranie_laduje_do_gui(tmp_path: Path, baza: Baza) -> None:
-    """S34: domena gui/<uid> istnieje, więc agent idzie do niej także z sesji SSH."""
-    kontekst = _z_haslem(_kontekst(tmp_path, "Darwin", host=HOST_LOKALNY))
-    plik = tmp_path / "dom" / "Library" / "LaunchAgents" / PLIST
+    """S34, S46: domena gui/<uid> istnieje, więc agent zbieracza idzie do niej z sesji SSH."""
+    kontekst = _kontekst(tmp_path, "Darwin", tylko_zbieracz=True)
+    plik = tmp_path / "dom" / "Library" / "LaunchAgents" / PLIST_ZBIERACZ
     polecenia = _udawane(
         (("launchctl", "print", "gui/501"), OK),
         (("launchctl", "bootstrap", "gui/501", str(plik)), OK),
     )
     zainstaluj(kontekst, polecenia, baza, _bez_pytania)
     assert polecenia.wywolania[-1] == ["launchctl", "bootstrap", "gui/501", str(plik)]
-    assert "127.0.0.1" in plistlib.loads(plik.read_bytes())["ProgramArguments"]
+    assert plistlib.loads(plik.read_bytes())["ProgramArguments"][-1] == "zbieraj"
 
 
 def test_mac_ssh_bez_logowania_przy_ekranie_laduje_do_user(tmp_path: Path, baza: Baza) -> None:

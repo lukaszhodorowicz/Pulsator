@@ -1,6 +1,5 @@
-"""Testy zajętego portu przy instalacji i usługi, która po instalacji nie wstaje (S43)."""
+"""Testy zajętego portu przy instalacji i usługi, która po instalacji nie wstaje (S43, S46)."""
 
-import json
 from datetime import timedelta
 from pathlib import Path
 
@@ -65,69 +64,29 @@ def _podepnij(
     return przeczekane
 
 
-def test_zdalna_instalacja_przy_zajetym_porcie_bierze_nastepny_wolny(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-    baza: Baza,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """S43: --zdalny przy obcym procesie na 8790 zakłada usługę na 8791 i mówi, czemu."""
-    polecenia = UdawanaUsluga(
-        baza.sciezka, *LINUX_OK, _ss(8790, OBCY_PID), _ps(OBCY_PID, OBCY), _ss(8791)
-    )
-    _podepnij(monkeypatch, tmp_path, baza, polecenia)
-    assert cli.main(["zainstaluj", "--zdalny"]) == 0
-    assert '"--port" "8791"' in (tmp_path / JEDNOSTKA).read_text(encoding="utf-8")
-    wyjscie = capsys.readouterr().out
-    opis = json.loads(wyjscie.strip().splitlines()[-1])
-    assert opis["port"] == 8791
-    (zdanie,) = opis["komunikaty"]
-    assert "8790" in zdanie and "8791" in zdanie and OBCY in zdanie and OBCY_PID in zdanie
-    assert zdanie in wyjscie.splitlines()
-    # Obcego procesu nikt nie zatrzymuje ani nie zabija.
-    assert not any(w[0] in ("kill", "pkill", "fuser") for w in polecenia.wywolania)
-
-
-def test_zdalna_instalacja_zostawia_port_ktory_trzyma_panel_pulsatora(
+def test_zdalna_instalacja_nie_sprawdza_portu_nawet_gdy_wszystkie_zajete(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, baza: Baza
 ) -> None:
-    """S43: ponowna instalacja (aktualizacja) nie ucieka z portu własnego, działającego panelu."""
-    polecenia = UdawanaUsluga(baza.sciezka, *LINUX_OK, _ss(8790, "77"), _ps("77", PANEL))
-    _podepnij(monkeypatch, tmp_path, baza, polecenia)
-    assert cli.main(["zainstaluj", "--zdalny"]) == 0
-    assert '"--port" "8790"' in (tmp_path / JEDNOSTKA).read_text(encoding="utf-8")
-
-
-def test_zdalna_instalacja_wraca_na_port_panelu_gdy_8790_trzyma_obcy(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, baza: Baza
-) -> None:
-    """S43: kolejna aktualizacja zostaje na 8791, na którym już działa panel Pulsatora."""
-    polecenia = UdawanaUsluga(
-        baza.sciezka,
-        *LINUX_OK,
-        _ss(8790, OBCY_PID),
-        _ps(OBCY_PID, OBCY),
-        _ss(8791, "77"),
-        _ps("77", PANEL),
-    )
-    _podepnij(monkeypatch, tmp_path, baza, polecenia)
-    assert cli.main(["zainstaluj", "--zdalny"]) == 0
-    assert '"--port" "8791"' in (tmp_path / JEDNOSTKA).read_text(encoding="utf-8")
-
-
-def test_zdalna_instalacja_bez_wolnego_portu_do_8799_konczy_bledem(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-    baza: Baza,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+    """S46: --zdalny nie otwiera portu, więc zajęte 8790-8799 niczego nie blokują."""
     zajete = [_ss(port, OBCY_PID) for port in range(8790, 8800)]
     polecenia = UdawanaUsluga(baza.sciezka, *LINUX_OK, *zajete, _ps(OBCY_PID, OBCY))
     _podepnij(monkeypatch, tmp_path, baza, polecenia)
-    assert cli.main(["zainstaluj", "--zdalny"]) == 1
-    assert "8799" in capsys.readouterr().err
-    assert not (tmp_path / JEDNOSTKA).exists()
-    assert ["ss", "-H", "-ltnp", "sport", "=", ":8800"] not in polecenia.wywolania
+    assert cli.main(["zainstaluj", "--zdalny"]) == 0
+    tresc = (tmp_path / JEDNOSTKA).read_text(encoding="utf-8")
+    assert '"zbieraj"' in tresc
+    assert all(s not in tresc for s in ("panel", "--host", "--port"))
+    zakazane = ("ss", "lsof", "ps", "kill", "pkill", "fuser")
+    assert not any(w[0] in zakazane for w in polecenia.wywolania)
+
+
+def test_zwykla_instalacja_zostawia_port_ktory_trzyma_panel_pulsatora(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, baza: Baza
+) -> None:
+    """S43: ponowna instalacja komputera głównego nie odmawia, gdy port trzyma panel Pulsatora."""
+    polecenia = UdawanaUsluga(baza.sciezka, *LINUX_OK, _ss(8790, "77"), _ps("77", PANEL))
+    _podepnij(monkeypatch, tmp_path, baza, polecenia)
+    assert cli.main(["zainstaluj"]) == 0
+    assert '"--port" "8790"' in (tmp_path / JEDNOSTKA).read_text(encoding="utf-8")
 
 
 def test_zwykla_instalacja_przy_zajetym_porcie_konczy_bledem_bez_uslugi(

@@ -9,7 +9,6 @@ import pytest
 
 from pulsator import cli
 from pulsator.baza import Baza
-from pulsator.dostep import ma_haslo, sciezka_ustawien
 from pulsator.schemat import iso_utc
 from pulsator.wersja import ZrodloKodu
 from pulsator.zdalne.instalacja import ADRES_INSTALATORA_UV
@@ -97,7 +96,9 @@ def test_dodaj_na_czystym_home_instaluje_i_zapisuje_komputer(glowny: Glowny) -> 
     assert instalacja[:3] == ["tool", "install", "--force"]
     assert instalacja[3] == f"{zdalny.home}/.cache/pulsator/pulsator-0a1b2c3.tar.gz"
     assert not Path(instalacja[3]).exists()  # pakiet po instalacji nie zalega
-    assert ma_haslo(sciezka_ustawien(zdalny.dane / "pulsator"))  # zainstaluj --zdalny przeszło
+    uslugi = list(zdalny.home.rglob("pulsator.service")) + list(zdalny.home.rglob("*.plist"))
+    assert len(uslugi) == 1
+    assert "zbieraj" in uslugi[0].read_text(encoding="utf-8")
     assert zdalny.system()  # usługa założona udawanym systemctl albo launchctl
     assert zdalny.curl() == []
 

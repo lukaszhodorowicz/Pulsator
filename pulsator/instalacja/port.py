@@ -1,12 +1,11 @@
-"""Port panelu przed założeniem usługi: kto go trzyma i który wolny bierze instalacja zdalna."""
+"""Port panelu przed założeniem usługi komputera głównego: kto go trzyma i czy jest wolny."""
 
 import re
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 from pulsator.instalacja import BladInstalacji, Kontekst
 from pulsator.system import Polecenia
 
-ILE_PORTOW = 10
 WZOR_PID = re.compile(r"pid=(\d+)")
 WZOR_NAZWY = re.compile(r'\(\("([^"]+)"')
 
@@ -66,35 +65,18 @@ def kto_trzyma(kontekst: Kontekst, polecenia: Polecenia, port: int) -> Zajety | 
     return None
 
 
-def wybierz_port(
-    kontekst: Kontekst, polecenia: Polecenia, zdalny: bool
-) -> tuple[Kontekst, str | None]:
-    """Kontekst z portem, na którym panel wstanie, i zdanie o zmianie portu (albo None).
+def sprawdz_port(kontekst: Kontekst, polecenia: Polecenia) -> None:
+    """Sprawdza, czy port panelu jest wolny albo trzyma go panel Pulsatora; inaczej błąd.
 
-    Port wolny albo trzymany przez panel Pulsatora (ponowna instalacja) zostaje. Zajęty przez
-    coś innego: instalacja zdalna bierze pierwszy wolny z dziesięciu kolejnych, zwykła kończy
-    się błędem, zanim powstanie usługa. Obcego procesu nie ruszam.
+    Port wolny albo trzymany przez panel Pulsatora (ponowna instalacja) przechodzi. Zajęty
+    przez inny program kończy instalację błędem, zanim powstanie usługa; obcego procesu nie rusza.
     """
     port = kontekst.port
     kto = kto_trzyma(kontekst, polecenia, port)
     if kto is None or kto.pulsator:
-        return kontekst, None
-    if not zdalny:
-        raise BladInstalacji(
-            f"Port {port} jest zajęty przez inny program: {kto.opis}.\n"
-            "Usługi nie zakładam. Zwolnij ten port albo podaj inny:"
-            " pulsator zainstaluj --port <numer>"
-        )
-    ostatni = port + ILE_PORTOW - 1
-    for kandydat in range(port + 1, ostatni + 1):
-        inny = kto_trzyma(kontekst, polecenia, kandydat)
-        if inny is None or inny.pulsator:
-            zdanie = (
-                f"Port {port} zajmuje inny program ({kto.opis}), więc panel dostaje"
-                f" pierwszy wolny port: {kandydat}."
-            )
-            return replace(kontekst, port=kandydat), zdanie
+        return
     raise BladInstalacji(
-        f"Port {port} jest zajęty przez inny program ({kto.opis}), a porty do {ostatni}"
-        " też są zajęte.\nZwolnij któryś z nich i powtórz instalację."
+        f"Port {port} jest zajęty przez inny program: {kto.opis}.\n"
+        "Usługi nie zakładam. Zwolnij ten port albo podaj inny:"
+        " pulsator zainstaluj --port <numer>"
     )

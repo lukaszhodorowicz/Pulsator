@@ -23,8 +23,9 @@ def usluga_dziala(kontekst: Kontekst, polecenia: Polecenia) -> bool | None:
         # Bez słowa stanu (brak systemctl albo szyny użytkownika) nie wiadomo, więc nie straszę.
         return stan == "active" if stan and wynik.kod != BRAK_POLECENIA else None
     if kontekst.system == "Darwin":
+        etykieta = macos.aktywna_etykieta(kontekst)
         for domena in (f"gui/{kontekst.uid}", f"user/{kontekst.uid}"):
-            wynik = polecenia.uruchom(["launchctl", "print", f"{domena}/{macos.ETYKIETA}"])
+            wynik = polecenia.uruchom(["launchctl", "print", f"{domena}/{etykieta}"])
             if wynik.kod == BRAK_POLECENIA:
                 return None
             if wynik.kod == 0:
@@ -38,7 +39,7 @@ def zrodlo_dziennika(kontekst: Kontekst) -> str:
     if kontekst.system == "Linux":
         return " ".join(DZIENNIK_LINUX)
     if kontekst.system == "Darwin":
-        return str(kontekst.dane / "panel.log")
+        return str(macos.plik_dziennika(kontekst))
     return ""
 
 
@@ -49,7 +50,7 @@ def dziennik_uslugi(kontekst: Kontekst, polecenia: Polecenia, ile: int) -> list[
         tekst = wynik.wyjscie if wynik.kod == 0 else ""
     elif kontekst.system == "Darwin":
         try:
-            tekst = (kontekst.dane / "panel.log").read_text(encoding="utf-8", errors="replace")
+            tekst = macos.plik_dziennika(kontekst).read_text(encoding="utf-8", errors="replace")
         except OSError:
             tekst = ""
     else:

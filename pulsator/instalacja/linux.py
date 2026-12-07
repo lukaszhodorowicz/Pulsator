@@ -29,14 +29,19 @@ def _cudzyslow(tekst: str) -> str:
 
 
 def tresc_jednostki(kontekst: Kontekst) -> str:
-    """Usługa panelu: rusza z menedżerem użytkownika (default.target), wstaje po awarii."""
+    """Usługa Pulsatora (panelu albo samego zbieracza): rusza z menedżerem użytkownika."""
     srodowisko = "".join(
         f"Environment={_cudzyslow(f'{k}={v}')}\n" for k, v in sorted(kontekst.srodowisko.items())
     )
-    polecenie = " ".join(_cudzyslow(s) for s in kontekst.polecenie_panelu())
+    polecenie = " ".join(_cudzyslow(s) for s in kontekst.polecenie_uslugi())
+    opis = (
+        "Pulsator: zbieracz automatów w tle"
+        if kontekst.tylko_zbieracz
+        else "Pulsator: panel automatów w tle"
+    )
     return (
         "[Unit]\n"
-        "Description=Pulsator: panel automatów w tle\n"
+        f"Description={opis}\n"
         "After=network-online.target\n"
         "Wants=network-online.target\n"
         "\n"

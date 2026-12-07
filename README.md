@@ -22,7 +22,7 @@ Pulsator startuje razem z komputerem:
 
 Instalację możesz powtórzyć: zastępuje poprzednią usługę i zostawia hasło.
 
-Instalacja przez SSH na innym komputerze: `pulsator zainstaluj --zdalny`. Nie pyta o hasło (losuje je i zapisuje sam skrót; własne ustawisz poleceniem `pulsator haslo`), panel słucha tylko na `127.0.0.1`, a ostatnia linia wydruku to JSON z wersją, commitem, systemem i maszyną, portem i komunikatami. Gdy port 8790 zajmuje tam inny program, instalacja bierze pierwszy wolny port do 8799 i mówi o tym; tamtego programu nie rusza.
+Instalacja przez SSH na innym komputerze: `pulsator zainstaluj --zdalny`. Zakłada usługę samego zbieracza (`pulsator zbieraj`), bez serwera WWW, bez otwierania żadnego portu i bez pytania o hasło; ostatnia linia wydruku to JSON z wersją, commitem, systemem i maszyną. Komputer dodany przez SSH nie otwiera portu i nie ma własnego panelu — jego automaty ogląda się na komputerze głównym. Aktualizacja komputera z dawną usługą panelu zastępuje ją usługą zbieracza i zwalnia zajmowany wcześniej port.
 
 ## Aktualizacja
 
@@ -38,7 +38,7 @@ Po aktualizacji commit w pasku na dole panelu (i na stronie logowania) ma się z
 
 ## Wiele komputerów
 
-Jeden Pulsator (komputer główny) może zainstalować Pulsatora na drugim komputerze przez SSH i zapisać go na swojej liście. Tamten Pulsator zbiera automaty i przebiegi u siebie, także gdy komputer główny jest wyłączony.
+Jeden Pulsator (komputer główny) może zainstalować Pulsatora na drugim komputerze przez SSH i zapisać go na swojej liście. Tamten Pulsator zbiera automaty i przebiegi u siebie, także gdy komputer główny jest wyłączony; nie otwiera żadnego portu i nie ma własnego panelu — jego automaty ogląda się na komputerze głównym.
 
 Wymaganie: z komputera głównego polecenie `ssh <adres>` łączy się kluczem SSH, bez pytania o hasło. Adres to nazwa z `~/.ssh/config` (np. `vps`) albo `użytkownik@host`; inny port ustawiasz w `~/.ssh/config`. Tamten komputer to Linux albo Mac; nie potrzebuje dostępu do repozytorium Pulsatora, tylko internetu (uv pobiera Pythona i zależności).
 

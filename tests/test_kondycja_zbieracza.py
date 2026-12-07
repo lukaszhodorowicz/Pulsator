@@ -159,26 +159,27 @@ def test_odczyt_przez_ssh_zdrowego_komputera_czysci_blad_a_brak_polaczenia_to_ni
     assert "Connection refused" in zdalny["blad"] and zdalny["nie_zbiera"] is False
 
 
-def test_dodaj_przy_zajetym_porcie_tam_mowi_w_postepie_ktory_port_wzial(
+def test_dodaj_przy_zajetym_porcie_tam_instaluje_zbieracza_bez_portu(
     glowny: Glowny,  # noqa: F811
 ) -> None:
-    """S43: »komputer dodaj« przekazuje zdanie o porcie z tamtego komputera i kończy sukcesem."""
+    """S46: »komputer dodaj« przy zajętym porcie 8790 zakłada zbieracza bez żadnego portu."""
     zdalny = przygotuj_zdalny(glowny.ssh, "vps")
     ss = zdalny.katalog_bin / "ss"
     linia = 'LISTEN 0 5 127.0.0.1:8790 0.0.0.0:* users:(("python",pid=41,fd=3))'
-    ss.write_text(f"#!/bin/sh\ncase \"$*\" in *:8790) echo '{linia}';; esac\n", encoding="utf-8")
+    ss.write_text(f"#!/bin/sh\necho '{linia}'\n", encoding="utf-8")
     ps = zdalny.katalog_bin / "ps"
     ps.write_text("#!/bin/sh\necho 'python3 -m http.server 8790'\n", encoding="utf-8")
     for plik in (ss, ps):
         plik.chmod(0o755)
 
-    kod, wydruk, blad = glowny.komputer("dodaj", "vps")
+    kod, _wydruk, blad = glowny.komputer("dodaj", "vps")
 
     assert kod == 0, blad
-    (zdanie,) = [w for w in wydruk.splitlines() if "8791" in w]
-    assert "python3 -m http.server 8790" in zdanie and "PID 41" in zdanie
     jednostki = list(zdalny.home.rglob("pulsator.service")) + list(zdalny.home.rglob("*.plist"))
-    assert any("8791" in j.read_text(encoding="utf-8", errors="replace") for j in jednostki)
+    assert len(jednostki) == 1
+    tresc = jednostki[0].read_text(encoding="utf-8", errors="replace")
+    assert "zbieraj" in tresc
+    assert all(s not in tresc for s in ("panel", "--host", "--port", "8790", "8791"))
     (wpis,) = glowny.wpisy()
     assert wpis.ostatni_blad is None
 

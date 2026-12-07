@@ -25,11 +25,16 @@ def plik_zadania(kontekst: Kontekst) -> Path:
 
 def tresc_zadania(kontekst: Kontekst) -> str:
     """Wyzwalacz startu systemu, logowanie S4U (bez hasła i bez sesji), bez limitu czasu."""
-    program, *argumenty = kontekst.polecenie_panelu()
+    program, *argumenty = kontekst.polecenie_uslugi()
+    opis = (
+        "Pulsator: zbieracz automatów w tle"
+        if kontekst.tylko_zbieracz
+        else "Pulsator: panel automatów w tle"
+    )
     return f"""<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
-    <Description>Pulsator: panel automatów w tle</Description>
+    <Description>{opis}</Description>
   </RegistrationInfo>
   <Triggers>
     <BootTrigger>

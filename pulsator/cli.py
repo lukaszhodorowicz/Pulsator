@@ -10,7 +10,7 @@ from pathlib import Path
 
 import uvicorn
 
-from pulsator import cli_instalacja, cli_komputer, cli_zbiorcze, instalacja, kondycja
+from pulsator import cli_instalacja, cli_komputer, cli_zbiorcze, instalacja, kondycja, tlo
 from pulsator.baza import Baza
 from pulsator.dostep import (
     DOMYSLNY_HOST,
@@ -49,6 +49,7 @@ kontekst_instalacji = instalacja.kontekst_systemu
 pytaj_o_haslo = getpass.getpass
 czekaj = time.sleep
 zrodlo_pakietu = zrodlo_kodu
+zrodla_systemu = tlo.domyslne_zrodla
 BRAK_HASLA = (
     "Panel nie wystartuje bez hasła. Ustaw je poleceniem:\n"
     "    pulsator haslo\n"
@@ -111,6 +112,7 @@ def parser_polecen() -> argparse.ArgumentParser:
         "--host", default=DOMYSLNY_HOST, help="adres nasłuchu (domyślnie wszystkie adresy)"
     )
     panel.add_argument("--port", type=int, default=DOMYSLNY_PORT)
+    pod.add_parser("zbieraj", help="zbiera automaty i przebiegi w tle bez serwera WWW")
     pod.add_parser("haslo", help="ustawia albo zmienia hasło panelu")
     uruchom = pod.add_parser("uruchom", help="nakładka przebiegu automatu")
     uruchom.add_argument("id", help="identyfikator automatu")
@@ -128,8 +130,8 @@ def parser_polecen() -> argparse.ArgumentParser:
     zainstaluj.add_argument(
         "--zdalny",
         action="store_true",
-        help="instalacja przez SSH: panel tylko na 127.0.0.1, hasło losowane bez pytania, "
-        "na końcu linia JSON z wersją",
+        help="instalacja przez SSH: usługa samego zbieracza bez serwera WWW i portu, "
+        "bez pytania o hasło, na końcu linia JSON z wersją",
     )
     pod.add_parser("odinstaluj", help="usuwa usługę panelu i autostart; dane zostają")
     stan = pod.add_parser("stan", help="wypisuje bieżący stan automatów jako JSON")
@@ -183,6 +185,15 @@ def uruchom_panel(host: str, port: int) -> int:
     )
     uruchom_serwer(aplikacja, host=host, port=port, timeout_keep_alive=UTRZYMANIE_POLACZENIA_S)
     return 0
+
+
+def uruchom_zbieracz() -> int:
+    """Uruchamia pętlę zbieracza i odczytu bez serwera WWW i bez otwierania portu."""
+    zegar = zegar_systemu()
+    polecenia = polecenia_systemu()
+    return tlo.uruchom_zbieracz(
+        otworz_baze(), polecenia, zegar, sciezka_pulsatora(), zrodla_systemu(zegar, polecenia)
+    )
 
 
 def _instalacja(arg: argparse.Namespace) -> int:
@@ -251,6 +262,8 @@ def main(argumenty: list[str] | None = None) -> int:
         parser.error("wymagane podpolecenie")
     if arg.polecenie == "panel":
         return uruchom_panel(arg.host, arg.port)
+    if arg.polecenie == "zbieraj":
+        return uruchom_zbieracz()
     if arg.polecenie == "haslo":
         return ustaw_haslo_panelu()
     if arg.polecenie in ("zainstaluj", "odinstaluj"):

@@ -7,7 +7,6 @@ from collections.abc import Callable
 
 from pulsator import instalacja
 from pulsator.baza import Baza
-from pulsator.dostep import sciezka_ustawien
 from pulsator.instalacja.pelna import Wynik, zainstaluj_i_sprawdz
 from pulsator.system import Polecenia
 from pulsator.wersja import Wersja
@@ -30,8 +29,7 @@ def wykonaj(
             instalacja.odinstaluj(kontekst_instalacji(), polecenia, baza)
             print("Pulsator odinstalowany; dane i hasło zostały w " + str(baza.sciezka.parent))
             return 0
-        host = instalacja.HOST_LOKALNY if arg.zdalny else arg.host
-        kontekst = kontekst_instalacji(host, arg.port)
+        kontekst = kontekst_instalacji(arg.host, arg.port)
         wynik = zainstaluj_i_sprawdz(kontekst, polecenia, baza, zegar, pytaj, czekaj, arg.zdalny)
     except instalacja.BladInstalacji as e:
         print(e, file=sys.stderr)
@@ -50,16 +48,12 @@ def wykonaj(
 def _wynik_zdalny(wynik: Wynik, wersja: Wersja) -> int:
     """Opis dla człowieka, a w ostatniej linii JSON dla Pulsatora, który instalował przez SSH."""
     kontekst = wynik.kontekst
-    adres = f"{kontekst.host}:{kontekst.port}"
-    print(f"Pulsator zainstalowany ({wynik.gdzie}). Panel tylko lokalnie: {adres}")
-    plik = sciezka_ustawien(kontekst.dane)
-    print(f"Skrót hasła panelu leży w {plik}; własne hasło ustawisz poleceniem: pulsator haslo")
+    print(f"Pulsator zainstalowany ({wynik.gdzie}). Sam zbieracz bez serwera WWW i portu.")
     opis = {
         "wersja": wersja.numer,
         "commit": wersja.commit,
         "system": kontekst.system,
         "maszyna": kontekst.maszyna,
-        "port": kontekst.port,
         "komunikaty": wynik.komunikaty,
     }
     print(json.dumps(opis, ensure_ascii=False))
