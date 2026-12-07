@@ -4,12 +4,13 @@ import argparse
 import getpass
 import json
 import sys
+import time
 from collections.abc import Mapping
 from pathlib import Path
 
 import uvicorn
 
-from pulsator import cli_komputer, instalacja
+from pulsator import cli_instalacja, cli_komputer, instalacja, kondycja
 from pulsator.baza import Baza
 from pulsator.dostep import (
     DOMYSLNY_HOST,
@@ -46,6 +47,7 @@ otworz_baze = Baza
 pobierz_haslo = getpass.getpass
 kontekst_instalacji = instalacja.kontekst_systemu
 pytaj_o_haslo = getpass.getpass
+czekaj = time.sleep
 zrodlo_pakietu = zrodlo_kodu
 BRAK_HASLA = (
     "Panel nie wystartuje bez hasła. Ustaw je poleceniem:\n"
@@ -183,42 +185,17 @@ def uruchom_panel(host: str, port: int) -> int:
 
 
 def _instalacja(arg: argparse.Namespace) -> int:
-    baza = otworz_baze()
-    try:
-        if arg.polecenie == "odinstaluj":
-            instalacja.odinstaluj(kontekst_instalacji(), polecenia_systemu(), baza)
-            print("Pulsator odinstalowany; dane i hasło zostały w " + str(baza.sciezka.parent))
-            return 0
-        host = instalacja.HOST_LOKALNY if arg.zdalny else arg.host
-        kontekst = kontekst_instalacji(host, arg.port)
-        polecenia = polecenia_systemu()
-        gdzie = instalacja.zainstaluj(kontekst, polecenia, baza, pytaj_o_haslo, arg.zdalny)
-    except instalacja.BladInstalacji as e:
-        print(e, file=sys.stderr)
-        return 1
-    finally:
-        baza.zamknij()
-    if not arg.zdalny:
-        print(f"Pulsator zainstalowany ({gdzie}). Panel: http://<adres komputera>:{kontekst.port}")
-        return 0
-    return _wynik_zdalny(kontekst, polecenia, gdzie)
-
-
-def _wynik_zdalny(kontekst: instalacja.Kontekst, polecenia: Polecenia, gdzie: str) -> int:
-    """Opis dla człowieka, a w ostatniej linii JSON dla Pulsatora, który instalował przez SSH."""
-    adres = f"{kontekst.host}:{kontekst.port}"
-    print(f"Pulsator zainstalowany ({gdzie}). Panel tylko lokalnie: {adres}")
-    plik = sciezka_ustawien(kontekst.dane)
-    print(f"Skrót hasła panelu leży w {plik}; własne hasło ustawisz poleceniem: pulsator haslo")
-    wersja = ustal_wersje(polecenia)
-    opis = {
-        "wersja": wersja.numer,
-        "commit": wersja.commit,
-        "system": kontekst.system,
-        "maszyna": kontekst.maszyna,
-    }
-    print(json.dumps(opis, ensure_ascii=False))
-    return 0
+    polecenia = polecenia_systemu()
+    return cli_instalacja.wykonaj(
+        arg,
+        otworz_baze(),
+        kontekst_instalacji,
+        polecenia,
+        zegar_systemu(),
+        pytaj_o_haslo,
+        czekaj,
+        lambda: ustal_wersje(polecenia),
+    )
 
 
 def _polecenie_json(arg: argparse.Namespace) -> int:
@@ -231,7 +208,10 @@ def _polecenie_json(arg: argparse.Namespace) -> int:
     baza = otworz_baze()
     try:
         if arg.polecenie == "stan":
-            wynik = pobierz_stan(baza, zegar.teraz(), ustal_wersje(polecenia))
+            teraz = zegar.teraz()
+            wynik = pobierz_stan(baza, teraz, ustal_wersje(polecenia))
+            kontekst = kontekst_instalacji(instalacja.DOMYSLNY_HOST, instalacja.DOMYSLNY_PORT)
+            wynik["zbieracz"] = kondycja.opis_zbieracza(baza, teraz, kontekst, polecenia)
         elif arg.polecenie == "automat":
             wynik = pobierz_szczegoly(baza, arg.id, zegar.teraz(), arg.limit, arg.pomin)
         elif arg.polecenie == "nowy":

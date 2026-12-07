@@ -8,6 +8,7 @@ from datetime import datetime
 from typing import Any
 
 from pulsator.baza import Baza
+from pulsator.kondycja import powod_bez_danych
 from pulsator.operacje import BladOperacji
 from pulsator.wersja import Wersja
 from pulsator.widok import KUBEL_MIN, NAPRZOD, WSTECZ
@@ -134,6 +135,24 @@ def rozpoznaj_komputer(baza: Baza, nazwa: str | None) -> Komputer | None:
     raise BladOperacji.z_klucza("nieznany_komputer", 404)
 
 
+def _migawka(komputer: Komputer) -> dict[str, Any] | None:
+    if not komputer.migawka_stanu:
+        return None
+    try:
+        dane = json.loads(komputer.migawka_stanu)
+    except ValueError:
+        return None
+    return dane if isinstance(dane, dict) else None
+
+
+def nie_zbiera(komputer: Komputer, teraz: datetime) -> bool:
+    """Prawda, gdy ostatni błąd to »tamten Pulsator nie zbiera danych«, a nie brak połączenia."""
+    dane = _migawka(komputer)
+    if not komputer.ostatni_blad or dane is None:
+        return False
+    return komputer.ostatni_blad == powod_bez_danych(dane, teraz)
+
+
 def komputery_do_panelu(baza: Baza, teraz: datetime, wersja_glowna: Wersja) -> list[dict[str, Any]]:
     """Lista komputerów dla GET /api/komputery; główny (platform.node()) zawsze pierwszy."""
     glowny: dict[str, Any] = {
@@ -157,6 +176,7 @@ def komputery_do_panelu(baza: Baza, teraz: datetime, wersja_glowna: Wersja) -> l
             "aktualny": bool(wersja_glowna.commit and k.commit == wersja_glowna.commit),
             "ostatni_odczyt": k.ostatni_odczyt,
             "blad": k.ostatni_blad,
+            "nie_zbiera": nie_zbiera(k, teraz),
         }
         for k in lista_komputerow(baza)
     ]
@@ -165,14 +185,7 @@ def komputery_do_panelu(baza: Baza, teraz: datetime, wersja_glowna: Wersja) -> l
 
 def stan_z_migawki(komputer: Komputer, teraz: datetime) -> dict[str, Any]:
     """Buduje odpowiedź GET /api/stan?komputer=X z zapisanej migawki (bez SSH)."""
-    dane: dict[str, Any] | None = None
-    if komputer.migawka_stanu:
-        try:
-            odczytane = json.loads(komputer.migawka_stanu)
-            if isinstance(odczytane, dict):
-                dane = odczytane
-        except ValueError:
-            dane = None
+    dane = _migawka(komputer)
     if dane is None:
         dane = {
             "teraz": teraz.isoformat(),
@@ -198,5 +211,6 @@ def stan_z_migawki(komputer: Komputer, teraz: datetime) -> dict[str, Any]:
         **dane,
         "odczyt": komputer.ostatni_odczyt,
         "blad": komputer.ostatni_blad,
+        "nie_zbiera": nie_zbiera(komputer, teraz),
         "teraz_panelu": teraz.isoformat(),
     }

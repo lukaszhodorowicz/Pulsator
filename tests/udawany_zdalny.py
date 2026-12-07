@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from pulsator.system import WynikPolecenia
+from pulsator.zbieracz import KLUCZ_OBIEGU
 from tests.udawany_ssh import PoleceniaTylkoUdawanySsh, UdawanySsh
 
 KATALOG_PROJEKTU = Path(__file__).resolve().parent.parent
@@ -46,9 +47,44 @@ skrypt.write_text(
 skrypt.chmod(0o755)
 """
 
-UDAWANY_SYSTEM = """#!/bin/sh
-echo "{nazwa} $*" >> "$HOME/system-wywolania.log"
-{wydruk}
+# Udawane systemctl, loginctl, launchctl i journalctl. Start usługi (restart albo bootstrap)
+# zapisuje obieg zbieracza w bazie, chyba że w HOME leży plik `usluga-nie-wstaje`.
+UDAWANY_SYSTEM = """#!{python}
+import os
+import platform
+import sqlite3
+import sys
+from datetime import UTC, datetime
+from pathlib import Path
+
+dom = Path(os.environ["HOME"])
+nazwa = Path(sys.argv[0]).name
+arg = sys.argv[1:]
+zepsuta = (dom / "usluga-nie-wstaje").exists()
+if nazwa == "journalctl":
+    plik = dom / "usluga-dziennik"
+    sys.stdout.write(plik.read_text(encoding="utf-8") if plik.exists() else "")
+    sys.exit(0)
+if "is-active" in arg:
+    print("activating" if zepsuta else "active")
+    sys.exit(3 if zepsuta else 0)
+if nazwa == "launchctl" and arg[:1] == ["print"] and arg[-1].count("/") == 2:
+    if zepsuta:
+        sys.exit(113)
+    print("state = running")
+    sys.exit(0)
+with (dom / "system-wywolania.log").open("a", encoding="utf-8") as plik:
+    plik.write(nazwa + " " + " ".join(arg) + "\\n")
+if nazwa == "loginctl":
+    print("yes")
+if ("restart" in arg or "bootstrap" in arg) and not zepsuta:
+    c = sqlite3.connect(Path(os.environ["XDG_DATA_HOME"]) / "pulsator" / "pulsator.sqlite")
+    c.execute("INSERT OR REPLACE INTO maszyna VALUES (?, ?)", (platform.node(), platform.system()))
+    c.execute(
+        "REPLACE INTO ustawienia VALUES (?, ?)", ({klucz_obiegu!r}, datetime.now(UTC).isoformat())
+    )
+    c.commit()
+    c.close()
 """
 
 UDAWANY_CURL = """#!/bin/sh
@@ -102,9 +138,13 @@ def przygotuj_zdalny(
         shutil.copy(zapas / "uv", katalog_bin / "uv")
     if z_curl:
         _program(katalog_bin / "curl", UDAWANY_CURL.format(uv=zapas / "uv"))
-    for nazwa, wydruk in (("systemctl", ""), ("loginctl", "echo yes"), ("launchctl", "")):
-        _program(katalog_bin / nazwa, UDAWANY_SYSTEM.format(nazwa=nazwa, wydruk=wydruk))
+    for nazwa in ("systemctl", "loginctl", "launchctl", "journalctl"):
+        _program(
+            katalog_bin / nazwa,
+            UDAWANY_SYSTEM.format(python=sys.executable, klucz_obiegu=KLUCZ_OBIEGU),
+        )
     ssh.zmien_konfig("path", str(katalog_bin), adres)
+    ssh.zmien_konfig("zbieracz", False, adres)  # obieg zapisuje tu dopiero start usługi
     return ZdalnyKomputer(home, dane, katalog_bin)
 
 

@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from pulsator.baza import Baza
+from pulsator.kondycja import powod_bez_danych
 from pulsator.napisy import napisy
 from pulsator.operacje import BladOperacji
 from pulsator.system import Polecenia
@@ -162,7 +163,10 @@ async def odswiez_komputer(
     komputer: Komputer,
     limit_s: float = LIMIT_ODCZYTU_S,
 ) -> bool:
-    """Pobiera `pulsator stan --json` jednego komputera i zapisuje migawkę albo błąd."""
+    """Pobiera `pulsator stan --json` jednego komputera i zapisuje migawkę albo błąd.
+
+    Stan, z którego wynika, że tamten zbieracz nie pracuje, daje migawkę i błąd z powodem.
+    """
     try:
         dane = await asyncio.to_thread(
             _wywolaj_json, polecenia, komputer.adres_ssh, ["stan", "--json"], limit_s
@@ -190,6 +194,10 @@ async def odswiez_komputer(
         wersja=numer,
         commit=commit,
     )
+    powod = powod_bez_danych(dane, zegar.teraz())
+    if powod is not None:
+        zapisz_blad(baza, komputer.nazwa, powod)
+        return False
     return True
 
 

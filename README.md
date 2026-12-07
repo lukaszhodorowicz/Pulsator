@@ -12,7 +12,7 @@ uv tool install git+https://github.com/lukaszhodorowicz/Pulsator && pulsator zai
 
 Zamiast uv możesz użyć pipx: `pipx install git+https://github.com/lukaszhodorowicz/Pulsator && pulsator zainstaluj`.
 
-Przy pierwszej instalacji `pulsator zainstaluj` pyta o hasło panelu (zmienisz je później poleceniem `pulsator haslo`); tym hasłem logujesz się do panelu. Potem panel otwiera się z każdego urządzenia w Twojej sieci pod adresem `http://<adres komputera>:8790`. Inny port ustawisz poleceniem `pulsator zainstaluj --port 9000`.
+Przy pierwszej instalacji `pulsator zainstaluj` pyta o hasło panelu (zmienisz je później poleceniem `pulsator haslo`); tym hasłem logujesz się do panelu. Potem panel otwiera się z każdego urządzenia w Twojej sieci pod adresem `http://<adres komputera>:8790`. Inny port ustawisz poleceniem `pulsator zainstaluj --port 9000`. Gdy port jest zajęty przez inny program, instalacja kończy się błędem i mówi, co go trzyma. Instalacja czeka do 30 s, aż usługa ruszy i zbierze pierwsze dane; jeśli nie ruszy, pokazuje ostatnie linie jej dziennika.
 
 Pulsator startuje razem z komputerem:
 
@@ -22,7 +22,7 @@ Pulsator startuje razem z komputerem:
 
 Instalację możesz powtórzyć: zastępuje poprzednią usługę i zostawia hasło.
 
-Instalacja przez SSH na innym komputerze: `pulsator zainstaluj --zdalny`. Nie pyta o hasło (losuje je i zapisuje sam skrót; własne ustawisz poleceniem `pulsator haslo`), panel słucha tylko na `127.0.0.1`, a ostatnia linia wydruku to JSON z wersją, commitem, systemem i maszyną.
+Instalacja przez SSH na innym komputerze: `pulsator zainstaluj --zdalny`. Nie pyta o hasło (losuje je i zapisuje sam skrót; własne ustawisz poleceniem `pulsator haslo`), panel słucha tylko na `127.0.0.1`, a ostatnia linia wydruku to JSON z wersją, commitem, systemem i maszyną, portem i komunikatami. Gdy port 8790 zajmuje tam inny program, instalacja bierze pierwszy wolny port do 8799 i mówi o tym; tamtego programu nie rusza.
 
 ## Aktualizacja
 

@@ -15,7 +15,8 @@
   };
   const czyZdalnyWybrany = () => { const k = wybranyKomputer(); return !!k && !KOMPUTERY.find(x => x.nazwa === k)?.glowny; };
 
-  /* Kropka stanu: połączony, brak połączenia, starsza wersja albo czeka na pierwszy odczyt. */
+  /* Kropka stanu: połączony, brak połączenia albo danych (nie_zbiera: powód w k.blad), starsza wersja
+     albo czeka na pierwszy odczyt. */
   function stanKomputera(k) {
     if (!k || k.glowny) return 'polaczony';
     if (k.blad) return 'brak';
@@ -25,6 +26,7 @@
   }
   function opisStanu(k) {
     const s = stanKomputera(k);
+    if (s === 'brak' && k.nie_zbiera) return k.blad;
     if (s === 'brak') return k.ostatni_odczyt ? N('komputer_stan_brak', { godzina: odKiedy(k.ostatni_odczyt) }) : N('komputer_stan_brak_nigdy');
     if (s === 'starszy') return N('komputer_stan_starszy', { tam: k.commit, tutaj: glowny()?.commit || '?' });
     if (s === 'czeka') return N('komputer_stan_czeka');
@@ -81,7 +83,8 @@
     const p = $('pasek-odczytu'), k = wybranyKomputer();
     if (!k || !D || !('odczyt' in D) || !czyZdalnyWybrany()) { p.hidden = true; return; }
     let tekst;
-    if (D.blad) tekst = D.odczyt ? N('odczyt_blad', { komputer: k, godzina: odKiedy(D.odczyt) }) : N('odczyt_blad_bez_odczytu', { komputer: k, blad: D.blad });
+    if (D.blad && D.nie_zbiera) tekst = D.blad;
+    else if (D.blad) tekst = D.odczyt ? N('odczyt_blad', { komputer: k, godzina: odKiedy(D.odczyt) }) : N('odczyt_blad_bez_odczytu', { komputer: k, blad: D.blad });
     else tekst = D.odczyt ? N('odczyt_sprzed', { czas: ileTemu(D.odczyt) }) : N('odczyt_czeka', { komputer: k });
     if (p.textContent !== tekst) p.textContent = tekst;
     p.classList.toggle('blad', !!D.blad);

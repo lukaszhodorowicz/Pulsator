@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 
 from pulsator.system import SystemowePolecenia, WynikPolecenia
+from pulsator.zbieracz import KLUCZ_OBIEGU
 
 _PRAWDZIWE_URUCHOM = SystemowePolecenia.uruchom
 
@@ -70,6 +71,32 @@ if cel.get("path"):
 elif katalog_pythona not in czesci_path:
     srodowisko["PATH"] = katalog_pythona + (os.pathsep + stary_path if stary_path else "")
 
+if not cel.get("path"):
+    srodowisko["PATH"] = konfig["system"] + os.pathsep + srodowisko.get("PATH", "")
+
+if cel.get("zbieracz", True):
+    # Tamten komputer ma pracujący zbieracz: świeży obieg w jego bazie przed każdym poleceniem.
+    import platform
+    import sqlite3
+    from datetime import UTC, datetime
+
+    plik_bazy = Path(cel["xdg_data_home"]) / "pulsator" / "pulsator.sqlite"
+    plik_bazy.parent.mkdir(parents=True, exist_ok=True)
+    c = sqlite3.connect(plik_bazy, timeout=30)
+    c.execute(
+        "CREATE TABLE IF NOT EXISTS maszyna"
+        " (nazwa TEXT PRIMARY KEY, system TEXT NOT NULL DEFAULT '')"
+    )
+    c.execute(
+        "CREATE TABLE IF NOT EXISTS ustawienia (klucz TEXT PRIMARY KEY, wartosc TEXT NOT NULL)"
+    )
+    c.execute("INSERT OR REPLACE INTO maszyna VALUES (?, ?)", (platform.node(), platform.system()))
+    c.execute(
+        "REPLACE INTO ustawienia VALUES (?, ?)", ({klucz_obiegu!r}, datetime.now(UTC).isoformat())
+    )
+    c.commit()
+    c.close()
+
 wynik = subprocess.run(
     ["/bin/sh", "-c", zdalne],
     env=srodowisko,
@@ -77,6 +104,16 @@ wynik = subprocess.run(
     check=False,
 )
 sys.exit(wynik.returncode)
+"""
+
+# Udawane systemctl, journalctl i launchctl zdalnego komputera: stan usługi z pliku w jego HOME.
+UDAWANY_SYSTEM = """#!/bin/sh
+stan=$(cat "$HOME/usluga-stan" 2>/dev/null || echo active)
+case "$(basename "$0") $*" in
+  systemctl*is-active*) echo "$stan"; [ "$stan" = active ] ;;
+  journalctl*) cat "$HOME/usluga-dziennik" 2>/dev/null ;;
+  launchctl*print*) [ "$stan" = active ] && echo "state = running" ;;
+esac
 """
 
 
@@ -138,6 +175,11 @@ class UdawanySsh:
         (konfig["hosty"][adres] if adres else konfig)[klucz] = wartosc
         self.plik_konfig.write_text(json.dumps(konfig), encoding="utf-8")
 
+    def ustaw_usluge(self, home: Path, stan: str, dziennik: str = "") -> None:
+        """Stan usługi (np. active, failed) i dziennik, które pokaże udawany systemd tego HOME."""
+        (home / "usluga-stan").write_text(stan + "\n", encoding="utf-8")
+        (home / "usluga-dziennik").write_text(dziennik, encoding="utf-8")
+
     def wywolania(self) -> list[dict[str, Any]]:
         if not self.plik_logu.exists():
             return []
@@ -151,8 +193,12 @@ def udawany_ssh(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> UdawanySsh:
     katalog_bin = tmp_path / "udawany_bin"
     home = tmp_path / "zdalny_home"
     xdg_data_home = tmp_path / "zdalny_dane"
-    for katalog in (katalog_bin, home, xdg_data_home):
+    katalog_systemu = tmp_path / "udawany_system"
+    for katalog in (katalog_bin, home, xdg_data_home, katalog_systemu):
         katalog.mkdir(parents=True, exist_ok=True)
+    for nazwa in ("systemctl", "journalctl", "launchctl"):
+        (katalog_systemu / nazwa).write_text(UDAWANY_SYSTEM, encoding="utf-8")
+        (katalog_systemu / nazwa).chmod(0o755)
 
     plik_konfig = tmp_path / "udawany_ssh.json"
     plik_logu = tmp_path / "udawany_ssh_log.jsonl"
@@ -162,6 +208,7 @@ def udawany_ssh(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> UdawanySsh:
                 "domyslny": {"home": str(home), "xdg_data_home": str(xdg_data_home)},
                 "hosty": {},
                 "log": str(plik_logu),
+                "system": str(katalog_systemu),
             }
         ),
         encoding="utf-8",
@@ -169,7 +216,9 @@ def udawany_ssh(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> UdawanySsh:
 
     skrypt = katalog_bin / "ssh"
     skrypt.write_text(
-        SKRYPT_SSH.format(python=sys.executable, konfig=str(plik_konfig)),
+        SKRYPT_SSH.format(
+            python=sys.executable, konfig=str(plik_konfig), klucz_obiegu=KLUCZ_OBIEGU
+        ),
         encoding="utf-8",
     )
     skrypt.chmod(skrypt.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)

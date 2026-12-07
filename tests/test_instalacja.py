@@ -1,5 +1,6 @@
 """Testy instalacji na udawanym systemie: jednostka systemd, plist, zadanie schtasks (S34, S35)."""
 
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -9,6 +10,7 @@ from pulsator.dostep import ma_haslo, sciezka_ustawien, ustaw_haslo
 from pulsator.instalacja import BladInstalacji, Kontekst, odinstaluj, zainstaluj
 from pulsator.instalacja.linux import KLUCZ_LINGER, tresc_jednostki
 from pulsator.system import UdawanePolecenia, WynikPolecenia
+from pulsator.zbieracz import zapisz_obieg
 
 OK = WynikPolecenia(0, "", "")
 PROGRAM = ["/home/ola/.local/share/uv/tools/pulsator/bin/python", "-m", "pulsator"]
@@ -35,6 +37,30 @@ def _bez_pytania(_: str) -> str:
 
 def _udawane(*wyniki: tuple[tuple[str, ...], WynikPolecenia]) -> UdawanePolecenia:
     return UdawanePolecenia(dict(wyniki))
+
+
+class UdawanaUsluga(UdawanePolecenia):
+    """Udawany systemd, w którym start usługi kończy się obiegiem zbieracza w podanej bazie."""
+
+    def __init__(self, sciezka_bazy: Path, *wyniki: tuple[tuple[str, ...], WynikPolecenia]) -> None:
+        super().__init__(dict(wyniki))
+        self.sciezka_bazy = sciezka_bazy
+
+    def uruchom(
+        self,
+        polecenie: list[str],
+        kodowanie: str | None = None,
+        limit_s: float | None = None,
+        wejscie: str | None = None,
+    ) -> WynikPolecenia:
+        wynik = super().uruchom(polecenie, kodowanie, limit_s, wejscie)
+        if polecenie[-2:] == ["restart", "pulsator.service"] and wynik.kod == 0:
+            zdalna = Baza(self.sciezka_bazy)
+            zapisz_obieg(zdalna, datetime.now(UTC) + timedelta(seconds=1))
+            zdalna.zamknij()
+        if polecenie[-2:] == ["is-active", "pulsator.service"]:
+            return WynikPolecenia(0, "active\n", "")
+        return wynik
 
 
 def _z_haslem(kontekst: Kontekst) -> Kontekst:

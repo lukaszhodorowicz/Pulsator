@@ -18,7 +18,7 @@ from pulsator.dostep import (
 )
 from pulsator.instalacja import BladInstalacji, pytaj_o_haslo, zainstaluj
 from pulsator.instalacja.linux import KLUCZ_LINGER
-from tests.test_instalacja import LINUX_OK, OK, _kontekst, _udawane
+from tests.test_instalacja import LINUX_OK, OK, UdawanaUsluga, _kontekst, _udawane
 
 
 def _odpowiedzi(*teksty: str):  # noqa: ANN202
@@ -80,7 +80,8 @@ def test_bez_hasla_nie_zaklada_uslugi(tmp_path: Path, baza: Baza) -> None:
 def _cli(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, baza: Baza, *wyniki):  # noqa: ANN001, ANN202
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
     dane = tmp_path / "xdg" / "pulsator"
-    polecenia = _udawane(*wyniki)
+    polecenia = UdawanaUsluga(baza.sciezka, *wyniki)
+    monkeypatch.setattr(cli, "czekaj", lambda _s: None)
     monkeypatch.setattr(cli, "polecenia_systemu", lambda: polecenia)
     monkeypatch.setattr(cli, "otworz_baze", lambda: Baza(baza.sciezka))
     monkeypatch.setattr(

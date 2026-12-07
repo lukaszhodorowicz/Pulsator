@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import platform
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
@@ -21,6 +22,7 @@ TERMINY_NAPRZOD = timedelta(hours=12)
 ODSTEP_S = 60.0
 POLA_UZYTKOWNIKA = ("grupa", "grupa_uzytkownika", "schowany", "wstrzymany")
 WPIS_PULSATORA = re.compile(r"uruchom\s+(pulsator:[\w.-]+)")
+KLUCZ_OBIEGU = "zbieracz:obieg"
 
 Zrodla = Mapping[str, ZrodloAutomatow]
 log = logging.getLogger(__name__)
@@ -143,6 +145,25 @@ def ostatni_odczyt(baza: Baza, zrodlo: str) -> datetime | None:
     return datetime.fromisoformat(tekst) if tekst else None
 
 
+def zapisz_obieg(baza: Baza, teraz: datetime) -> None:
+    """Wiersz tej maszyny i chwila skończonego obiegu: znak, że zbieracz naprawdę pracuje."""
+    with baza.polaczenie:
+        baza.polaczenie.execute(
+            "INSERT OR REPLACE INTO maszyna (nazwa, system) VALUES (?, ?)",
+            (platform.node(), platform.system()),
+        )
+        baza.polaczenie.execute(
+            "REPLACE INTO ustawienia VALUES (?, ?)", (KLUCZ_OBIEGU, teraz.isoformat())
+        )
+
+
+def ostatni_obieg(baza: Baza) -> datetime | None:
+    """Chwila ostatniego skończonego obiegu zbieracza; None, gdy nie było żadnego."""
+    tekst = baza.ustawienie(KLUCZ_OBIEGU)
+    jest = baza.polaczenie.execute("SELECT 1 FROM maszyna LIMIT 1").fetchone()
+    return datetime.fromisoformat(tekst) if tekst and jest else None
+
+
 def zbierz(baza: Baza, zrodla: Zrodla, teraz: datetime) -> Raport:
     """Jeden obieg: każde dostępne źródło do bazy, potem czyszczenie historii starszej niż 30 dni.
 
@@ -164,6 +185,7 @@ def zbierz(baza: Baza, zrodla: Zrodla, teraz: datetime) -> Raport:
         except Exception:
             log.exception("źródło %s zawiodło w tym obiegu", nazwa)
     raport.usuniete_przebiegi = baza.usun_starsze(teraz - HISTORIA)
+    zapisz_obieg(baza, teraz)
     return raport
 
 

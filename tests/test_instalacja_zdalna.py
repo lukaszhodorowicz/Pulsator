@@ -18,7 +18,15 @@ from pulsator.instalacja import (
 )
 from pulsator.system import UdawanePolecenia, WynikPolecenia
 from tests.conftest import TESTOWA_WERSJA
-from tests.test_instalacja import LINUX_OK, OK, _bez_pytania, _kontekst, _udawane, _z_haslem
+from tests.test_instalacja import (
+    LINUX_OK,
+    OK,
+    UdawanaUsluga,
+    _bez_pytania,
+    _kontekst,
+    _udawane,
+    _z_haslem,
+)
 
 LINGER_ROOT = ("loginctl", "show-user", "root", "--property=Linger", "--value")
 BEZ_SZYNY = WynikPolecenia(1, "", "Failed to connect to bus: No medium found")
@@ -113,6 +121,7 @@ def _cli_zdalny(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, baza: Baza, polecenia: UdawanePolecenia
 ) -> Path:
     dane = tmp_path / "xdg" / "pulsator"
+    monkeypatch.setattr(cli, "czekaj", lambda _s: None)
     monkeypatch.setattr(cli, "polecenia_systemu", lambda: polecenia)
     monkeypatch.setattr(cli, "otworz_baze", lambda: Baza(baza.sciezka))
     monkeypatch.setattr(
@@ -133,7 +142,7 @@ def test_pulsator_zainstaluj_zdalny_panel_tylko_lokalnie_i_json(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """S34: --zdalny nie pyta o hasło, panel na 127.0.0.1, ostatnia linia to JSON, kod 0."""
-    dane = _cli_zdalny(monkeypatch, tmp_path, baza, _udawane(*LINUX_OK))
+    dane = _cli_zdalny(monkeypatch, tmp_path, baza, UdawanaUsluga(baza.sciezka, *LINUX_OK))
     assert cli.main(["zainstaluj", "--zdalny"]) == 0
     jednostka = tmp_path / "dom" / ".config" / "systemd" / "user" / "pulsator.service"
     tresc = jednostka.read_text(encoding="utf-8")
@@ -146,6 +155,8 @@ def test_pulsator_zainstaluj_zdalny_panel_tylko_lokalnie_i_json(
         "commit": TESTOWA_WERSJA.commit,
         "system": "Linux",
         "maszyna": "x86_64",
+        "port": 8790,
+        "komunikaty": [],
     }
     assert ma_haslo(sciezka_ustawien(dane))
 
@@ -154,7 +165,7 @@ def test_pulsator_zainstaluj_zdalny_nie_wychodzi_na_siec_mimo_host(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, baza: Baza
 ) -> None:
     """--zdalny wygrywa z --host: panel na serwerze nie może wyjść na publiczny adres."""
-    _cli_zdalny(monkeypatch, tmp_path, baza, _udawane(*LINUX_OK))
+    _cli_zdalny(monkeypatch, tmp_path, baza, UdawanaUsluga(baza.sciezka, *LINUX_OK))
     assert cli.main(["zainstaluj", "--zdalny", "--host", "0.0.0.0", "--port", "9000"]) == 0
     jednostka = tmp_path / "dom" / ".config" / "systemd" / "user" / "pulsator.service"
     assert '"--host" "127.0.0.1" "--port" "9000"' in jednostka.read_text(encoding="utf-8")

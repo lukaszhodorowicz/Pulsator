@@ -102,8 +102,11 @@ def test_S1_S17_stan_json_rowny_api_stan_bez_hasla_i_zapisow(
 
     assert dane_cli["wersja"]["start_panelu"] is None
     assert dane_http["wersja"]["start_panelu"] == TERAZ.isoformat()
+    # CLI dokłada kondycję zbieracza (Pulsator-46); pyta o nią systemd, niczego nie zapisuje.
+    assert dane_cli.pop("zbieracz")["ostatni_obieg"] is None
     assert dane_cli == {**dane_http, "wersja": {**dane_http["wersja"], "start_panelu": None}}
-    assert system.wywolania == []
+    odczyty = {"is-active", "journalctl", "print"}
+    assert all(odczyty & set(w) for w in system.wywolania)
 
 
 def test_S7_automat_json_rowny_api_automat(

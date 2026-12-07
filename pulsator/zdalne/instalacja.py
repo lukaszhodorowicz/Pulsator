@@ -147,6 +147,8 @@ def _wgraj(
     wynik = uruchom_pulsator(polecenia, adres, ["zainstaluj", "--zdalny"], limit_s=LIMIT_USLUGI_S)
     if wynik.kod != 0:
         raise BladKomputera(_n("komputer_blad_uslugi", adres=adres, opis=_opis(wynik)))
+    for komunikat in (_json(wynik) or {}).get("komunikaty") or []:
+        postep(str(komunikat))
     postep(_n("komputer_krok_wersja"))
     wynik = uruchom_pulsator(polecenia, adres, ["--version", "--json"])
     wersja = _json(wynik)

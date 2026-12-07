@@ -206,4 +206,5 @@ def test_zdalny_fixture_typ(glowny: Glowny) -> None:
     """Udawany zdalny komputer nie ma w PATH prawdziwego uv ani systemctl."""
     zdalny: ZdalnyKomputer = przygotuj_zdalny(glowny.ssh, "vps", z_uv=False)
     assert not (zdalny.katalog_bin / "uv").exists()
-    assert (zdalny.katalog_bin / "systemctl").read_text(encoding="utf-8").startswith("#!/bin/sh")
+    systemctl = zdalny.katalog_bin / "systemctl"
+    assert not systemctl.is_symlink() and "usluga-nie-wstaje" in systemctl.read_text("utf-8")

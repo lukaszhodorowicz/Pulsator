@@ -173,7 +173,10 @@ function rysujGrupy() {
       <span class="zdrowie" data-tip="${esc(tip)}">${segm}</span></button>
       <div class="wiersze">${w.map(wierszAutomatu).join('')}</div></div>`;
   }
-  ustawHtml('grupy', h || `<div class="karta">${esc(N(automaty().length ? 'nic_nie_pasuje' : 'brak_automatow'))}</div>`);
+  /* Zdalny komputer, którego zbieracz nie pracuje: zamiast »nie znaleziono automatów« powód na czerwono. */
+  const pusto = D.nie_zbiera && !automaty().length ? `<div class="karta bez-danych" role="alert">${esc(D.blad)}</div>`
+    : `<div class="karta">${esc(N(automaty().length ? 'nic_nie_pasuje' : 'brak_automatow'))}</div>`;
+  ustawHtml('grupy', h || pusto);
 }
 /* Zdarzenia w dzwonku: błędy z ostatnich 24 godzin i automaty, które dziś są spóźnione. */
 function zdarzenia() {

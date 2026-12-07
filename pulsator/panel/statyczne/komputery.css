@@ -26,6 +26,7 @@ button.maszyna:hover, button.maszyna[aria-expanded="true"] { border-color: var(-
 .pasek-odczytu { padding: 3px 20px; background: var(--tlo); border-bottom: 1px solid var(--linia); color: var(--cichy); font-size: 12px; line-height: 1.5; }
 .pasek-odczytu.blad { background: var(--blad-jasny); color: var(--blad); border-bottom-color: #f2b8b8; font-weight: 500; }
 .pasek-odczytu[hidden] { display: none; }
+.karta.bez-danych { background: var(--blad-jasny); color: var(--blad); border: 1px solid #f2b8b8; font-weight: 500; }
 .okno-komputer { width: min(560px, 100%); }
 .okno-komputer p { margin: 8px 0; }
 .okno-komputer .klucz-ssh { background: var(--plan-jasny); border-radius: 8px; padding: 8px 11px; font-size: 13px; }
