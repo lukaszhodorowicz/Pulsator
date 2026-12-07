@@ -1,4 +1,4 @@
-/* Pulsator: rysowanie panelu z /api/stan (kafle, doba, grupy, bok), filtr, szukanie, przeciąganie. */
+/* Pulsator: rysowanie panelu z /api/stan (kafle, doba, grupy, dzwonek zdarzeń), filtr, szukanie, przeciąganie. */
 'use strict';
 
 const ODSWIEZANIE_MS = 30000;
@@ -78,21 +78,36 @@ function komorkiPasa(os, przyszle) {
   }
   return `<div class="komorki" style="grid-template-columns:repeat(${n},1fr)">${h}<span class="teraz" style="left:${100 * D.wstecz / n}%"></span></div>`;
 }
+/* Co ile kratek napis godziny: co 2 godziny, a gdy brakuje miejsca co 3, 4 albo 6. */
+const MIN_ODSTEP_PX = 44;
+function krokEtykiet(n) {
+  const os = document.querySelector('#doba .os');
+  const szer = os ? os.clientWidth : 0;
+  const kroki = [8, 12, 16, 24].filter(k => n % k === 0);
+  return kroki.find(k => !szer || szer * k / n >= MIN_ODSTEP_PX) || kroki[kroki.length - 1] || 8;
+}
+/* Plakietki przy grupie na osi: »1 padło«, »3 spóźnione« zamiast samej kropki. */
+function plakietkiGrupy(lista) {
+  const padlo = lista.filter(a => kafelAutomatu(a) === 'padlo').length;
+  const spoz = lista.filter(a => a.stan === 'spozniony').length;
+  return (padlo ? `<span class="plakietka-grupy p-blad">${esc(N('grupa_padlo', { n: padlo }))}</span>` : '')
+    + (spoz ? `<span class="plakietka-grupy p-spoz">${esc(odmiana(spoz, 'grupa_spozniony'))}</span>` : '');
+}
 function rysujDobe() {
-  const n = D.wstecz + D.naprzod, K = kubel();
+  const n = D.wstecz + D.naprzod, K = kubel(), krok = krokEtykiet(n);
   let os = '';
-  for (let i = 0; i <= n; i += 8) os += `<span style="left:${100 * i / n}%">${godz(TERAZ0 - D.wstecz * K + i * K)}</span>`;
+  for (let i = 0; i <= n; i += krok) os += `<span${i === 0 ? ' class="poczatek"' : i === n ? ' class="koniec"' : ''} style="left:${100 * i / n}%">${godz(TERAZ0 - D.wstecz * K + i * K)}</span>`;
   os += `<span class="teraz-napis" style="left:${100 * D.wstecz / n}%">${esc(N('teraz'))}</span>`;
   let h = `<div class="godziny"><span></span><div class="os">${os}</div></div>`;
   for (const [g, lista] of grupy()) {
     const suma = Array.from({ length: D.wstecz }, (_, i) => [0, 1, 2, 3].map(j => lista.reduce((s, a) => s + (((a.os || [])[i] || [])[j] || 0), 0)));
     const przysz = Array.from({ length: D.naprzod }, (_, i) => lista.reduce((s, a) => s + ((a.przyszle || [])[i] || 0), 0));
-    const zly = lista.some(a => kafelAutomatu(a) === 'padlo' || a.stan === 'spozniony');
     const otwarta = rozwinieteDoba.has(g);
-    h += `<div class="pas grupowy"><button class="etykieta" data-doba="${esc(g)}" aria-expanded="${otwarta}">${otwarta ? '▾' : '▸'} ${esc(g)} ${zly ? '<span style="color:var(--blad)">●</span>' : ''}</button>${komorkiPasa(suma, przysz)}</div>`;
+    h += `<div class="pas grupowy"><button class="etykieta" data-doba="${esc(g)}" aria-expanded="${otwarta}">${otwarta ? '▾' : '▸'} <span class="nazwa-grupy">${esc(g)}</span>${plakietkiGrupy(lista)}</button>${komorkiPasa(suma, przysz)}</div>`;
     if (otwarta) for (const a of lista) h += `<div class="pas szczegol"><span class="etykieta">${esc(a.nazwa)}</span>${komorkiPasa(a.os || [], a.przyszle || [])}</div>`;
   }
   $('doba').innerHTML = h;
+  if (krokEtykiet(n) !== krok) { rysujDobe(); return; }
   const pojemnik = document.querySelector('.doba'), etykieta = document.querySelector('.pas .etykieta');
   if (etykieta && pojemnik.scrollWidth > pojemnik.clientWidth && !pojemnik.dataset.przewiniety) {
     const e = etykieta.offsetWidth;
@@ -151,19 +166,27 @@ function rysujGrupy() {
   }
   $('grupy').innerHTML = h || `<div class="karta">${esc(N(automaty().length ? 'nic_nie_pasuje' : 'brak_automatow'))}</div>`;
 }
-function rysujBok() {
-  const nast = automaty().filter(a => a.nastepny).sort((x, y) => new Date(x.nastepny) - new Date(y.nastepny)).slice(0, 8);
-  $('najblizej').innerHTML = nast.map(a => `<li data-otworz="${esc(a.id)}">${pierscien(a)}${nazwaJednejLinii(a.nazwa)}<span class="za">${esc(kiedyZa(a.nastepny))}</span></li>`).join('') ||
-    `<li><span></span><span>${esc(N('nic_zaplanowanego'))}</span><span></span></li>`;
-  const zd = [];
+/* Zdarzenia w dzwonku: błędy z ostatnich 24 godzin i automaty, które dziś są spóźnione. */
+function zdarzenia() {
+  const zd = [], od = teraz() - DOBA_MS;
   for (const a of automaty()) {
-    for (const b of a.bledy_lista || []) zd.push({ t: czasBledu(b), a, rodzaj: 'blad' });
+    for (const b of a.bledy_lista || []) if (new Date(czasBledu(b)).getTime() >= od) zd.push({ t: czasBledu(b), a, rodzaj: 'blad' });
     if (a.stan === 'spozniony' && a.ostatni) zd.push({ t: a.ostatni.t, a, rodzaj: 'spozniony' });
   }
-  zd.sort((x, y) => new Date(y.t) - new Date(x.t));
-  $('zdarzenia').innerHTML = zd.slice(0, 8).map(z => `<li data-otworz="${esc(z.a.id)}"><span class="stan s-${z.rodzaj}">${IKONY[z.rodzaj]}</span>` +
+  return zd.sort((x, y) => new Date(y.t) - new Date(x.t));
+}
+function rysujZdarzenia() {
+  const zd = zdarzenia(), licznik = $('dzwonek-licznik');
+  licznik.hidden = !zd.length;
+  licznik.textContent = String(zd.length);
+  licznik.className = 'plakietka ' + (zd.some(z => z.rodzaj === 'blad') ? 'blad' : 'spoz');
+  $('zdarzenia').innerHTML = zd.map(z => `<li data-otworz="${esc(z.a.id)}"><span class="stan s-${z.rodzaj}">${IKONY[z.rodzaj]}</span>` +
     `<span class="z-tresc">${nazwaJednejLinii(z.a.nazwa)}<span class="kiedy-z">${esc(N(z.rodzaj === 'blad' ? 'zdarzenie_blad' : 'zdarzenie_spozniony'))}</span></span><span class="kiedy-z">${esc(kiedyTemu(z.t))}</span></li>`).join('') ||
-    `<li><span></span><span>${esc(N('bez_bledow'))}</span><span></span></li>`;
+    `<li><span></span><span>${esc(N('bez_zdarzen'))}</span><span></span></li>`;
+}
+function pokazZdarzenia(widac) {
+  $('lista-zdarzen').hidden = !widac;
+  $('dzwonek').setAttribute('aria-expanded', String(widac));
 }
 function rysujNaglowek() {
   $('nazwa-maszyny').textContent = D.maszyna;
@@ -180,7 +203,7 @@ function rysujPasekWersji() {
   if (w.start_panelu) czesci.push(esc(N('wersja_panel_od', { kiedy: odKiedy(w.start_panelu) })));
   $('pasek-wersji').innerHTML = czesci.join(' · ');
 }
-function rysuj() { rysujNaglowek(); rysujPasekWersji(); rysujKafle(); rysujDobe(); rysujGrupy(); rysujBok(); }
+function rysuj() { rysujNaglowek(); rysujPasekWersji(); rysujKafle(); rysujDobe(); rysujGrupy(); rysujZdarzenia(); }
 
 async function pobierzStan() {
   const odp = await fetch('/api/stan', { cache: 'no-store' });
@@ -200,10 +223,15 @@ function komunikat(t) { const k = $('komunikat'); k.textContent = t; k.style.dis
 
 document.addEventListener('click', e => {
   const t = e.target;
+  if (t.closest('#dzwonek')) { pokazZdarzenia($('lista-zdarzen').hidden); return; }
+  if (!t.closest('#lista-zdarzen') || t.closest('[data-otworz]')) pokazZdarzenia(false);
   const f = t.closest('[data-filtr]'); if (f) { filtr = filtr === f.dataset.filtr ? null : f.dataset.filtr; rysujKafle(); rysujGrupy(); return; }
   const z = t.closest('[data-zwin]'); if (z) { const g = z.dataset.zwin; zwiniete.has(g) ? zwiniete.delete(g) : zwiniete.add(g); rysujGrupy(); return; }
   const d = t.closest('[data-doba]'); if (d) { const g = d.dataset.doba; rozwinieteDoba.has(g) ? rozwinieteDoba.delete(g) : rozwinieteDoba.add(g); rysujDobe(); }
 });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('lista-zdarzen').hidden) pokazZdarzenia(false); });
+let zmianaRozmiaru = null;
+addEventListener('resize', () => { clearTimeout(zmianaRozmiaru); zmianaRozmiaru = setTimeout(() => { if (D) rysujDobe(); }, 50); });
 document.addEventListener('input', e => { if (e.target.id === 'szukaj') { szukane = e.target.value.trim().toLowerCase(); rysujGrupy(); } });
 
 /* Przeciąganie między grupami: zapis przez POST /api/automat/{id}/grupa (S23). */

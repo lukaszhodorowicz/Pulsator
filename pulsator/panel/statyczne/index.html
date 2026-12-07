@@ -18,6 +18,13 @@
   <div class="maszyna" data-tip="{{maszyna_tip}}"><span class="kropka"></span><b id="nazwa-maszyny"></b><span id="system-maszyny"></span><span id="strefa-maszyny"></span></div>
   <input class="szukaj" id="szukaj" type="search" placeholder="{{szukaj}}" aria-label="{{szukaj}}">
   <button class="glowny" id="nowy">{{nowy_przycisk}}</button>
+  <div class="dzwonek-ramka">
+    <button class="dzwonek" id="dzwonek" aria-expanded="false" aria-controls="lista-zdarzen" aria-label="{{zdarzenia}}" data-tip="{{zdarzenia_tip}}">
+      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4Z M10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      <span class="plakietka" id="dzwonek-licznik" hidden></span>
+    </button>
+    <section class="lista-zdarzen" id="lista-zdarzen" hidden><h2>{{zdarzenia}}</h2><ul class="zdarzenia" id="zdarzenia"></ul></section>
+  </div>
 </header>
 
 <div class="strona">
@@ -36,13 +43,7 @@
     <div class="doba"><div class="doba-siatka" id="doba"></div></div>
   </section>
 
-  <div class="dol">
-    <section id="grupy" aria-label="{{automaty_w_grupach}}"></section>
-    <aside class="bok">
-      <section class="karta"><h2>{{najblizej}}</h2><ul class="najblizej" id="najblizej"></ul></section>
-      <section class="karta"><h2>{{zdarzenia}}</h2><ul class="zdarzenia" id="zdarzenia"></ul></section>
-    </aside>
-  </div>
+  <section id="grupy" aria-label="{{automaty_w_grupach}}"></section>
 </div>
 
 <aside class="szuflada" id="szuflada" aria-label="{{szuflada_etykieta}}"></aside>

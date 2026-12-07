@@ -55,7 +55,7 @@ Każdy, kto używa Claude Code na własnej subskrypcji: właściciel projektu i 
    - oś „ostatnia doba i najbliższe 12 godzin”: pas na grupę, kratka co 15 min w kolorze wyniku, kreska „teraz”, zaplanowane przebiegi na niebiesko; klik rozwija pasy automatów grupy;
    - grupy z paskiem zdrowia, grupy z problemem na górze, przeciąganie za uchwyt;
    - wiersz automatu: ikona stanu, znak „skill” przy sesjach agenta, 30 ostatnich przebiegów jako słupki (kolor = wynik, wysokość = czas trwania), „ostatni: 3 min temu”, pierścień odliczania do następnego przebiegu, odsetek udanych z 7 dni;
-   - z boku: „Najbliżej” (najbliższe przebiegi) i „Zdarzenia” (ostatnie błędy);
+   - bez kolumny bocznej (decyzja właściciela projektu 6.12.2026, odchodzi od szkicu): „Najbliżej” usunięte; „Zdarzenia” (błędy z ostatnich 24 godzin i spóźnione automaty) to dzwonek z liczbą w prawym górnym rogu nagłówka, rozwijany kliknięciem; grupy i oś doby na całą szerokość; oś od 1024 px mieści się bez poziomego paska; przy grupie na osi plakietka z liczbą i słowem („1 padło”, „3 spóźnione”);
    - klik w automat: szczegóły z przyciskami Uruchom teraz, Śledź wynik, Wstrzymaj, liczby z 7 dni, wykres i lista przebiegów, szczegóły techniczne pod rozwinięciem;
    - „+ Nowy automat ze skilla”: skill, pora (codziennie o; co N minut albo godzin; w wybrane dni o), grupa, poziom zgody, zdanie podsumowania.
 6. **Powiadomienia:** w pierwszej wersji żadnych poza panelem.

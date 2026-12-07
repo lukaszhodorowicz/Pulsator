@@ -20,6 +20,16 @@ header { display: flex; align-items: center; gap: 14px; padding: 12px 20px; back
 .maszyna b { color: var(--tekst); }
 .kropka { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); display: inline-block; }
 .szukaj { flex: 1; max-width: 320px; margin-left: auto; padding: 7px 12px; border: 1px solid var(--linia); border-radius: 8px; font: inherit; }
+.dzwonek-ramka { position: relative; flex: none; }
+.dzwonek { position: relative; display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid var(--linia); border-radius: 8px; background: var(--karta); color: var(--tekst); }
+.dzwonek[aria-expanded="true"] { background: var(--plan-jasny); border-color: var(--plan); }
+.plakietka { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+.plakietka[hidden] { display: none; }
+.plakietka.blad { background: var(--blad); }
+.plakietka.spoz { background: var(--spoz); }
+.lista-zdarzen { position: absolute; right: 0; top: calc(100% + 8px); width: min(380px, calc(100vw - 28px)); max-height: 70vh; overflow-y: auto; background: var(--karta); border: 1px solid var(--linia); border-radius: 12px; box-shadow: 0 10px 30px rgba(24, 33, 47, .16); padding: 12px 14px; z-index: 20; }
+.lista-zdarzen[hidden] { display: none; }
+.lista-zdarzen h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--cichy); margin: 0 0 6px; }
 .glowny { background: var(--plan); color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 600; white-space: nowrap; }
 
 .pasek-wersji { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; padding: 3px 20px; background: var(--tlo); border-top: 1px solid var(--linia); color: var(--szary); font-size: 11px; line-height: 1.4; }
@@ -47,14 +57,20 @@ header { display: flex; align-items: center; gap: 14px; padding: 12px 20px; back
 
 /* Doba */
 .doba { overflow-x: auto; }
-.doba-siatka { min-width: 860px; position: relative; }
-.godziny { display: grid; grid-template-columns: 170px 1fr; font-size: 11px; color: var(--cichy); }
+.doba-siatka { min-width: 0; position: relative; }
+.godziny { display: grid; grid-template-columns: 240px 1fr; font-size: 11px; color: var(--cichy); }
 .godziny .os { position: relative; height: 16px; }
-.godziny .os span { position: absolute; transform: translateX(-50%); }
-.pas { display: grid; grid-template-columns: 170px 1fr; align-items: center; min-height: 22px; }
+.godziny .os span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.godziny .os span.poczatek { transform: none; }
+.godziny .os span.koniec { transform: translateX(-100%); }
+.pas { display: grid; grid-template-columns: 240px 1fr; align-items: center; min-height: 22px; }
 .pas .etykieta, .godziny > span:first-child { position: sticky; left: 0; z-index: 2; background: var(--karta); align-self: stretch; }
 .pas .etykieta { display: flex; align-items: center; gap: 6px; font-size: 13px; padding-right: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--karta); border: 0; text-align: left; color: inherit; }
 .pas.grupowy .etykieta { font-weight: 600; }
+.pas .etykieta .nazwa-grupy { min-width: 4em; overflow: hidden; text-overflow: ellipsis; }
+.plakietka-grupy { flex: none; font-size: 11px; font-weight: 600; line-height: 16px; padding: 0 6px; border-radius: 8px; }
+.plakietka-grupy.p-blad { background: var(--blad-jasny); color: var(--blad); }
+.plakietka-grupy.p-spoz { background: var(--spoz-jasny); color: #a86a00; }
 .pas.szczegol .etykieta { padding-left: 18px; color: var(--cichy); font-size: 12px; }
 .komorki { display: grid; gap: 1px; height: 16px; position: relative; }
 .komorki i { display: block; border-radius: 2px; background: var(--szary-jasny); opacity: .55; }
@@ -67,8 +83,7 @@ header { display: flex; align-items: center; gap: 14px; padding: 12px 20px; back
 .teraz { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--tekst); pointer-events: none; }
 .os .teraz-napis { position: absolute; transform: translateX(-50%); font-weight: 700; color: var(--tekst); background: var(--karta); padding: 0 4px; }
 
-/* Układ dolny */
-.dol { display: grid; grid-template-columns: 1fr 330px; gap: 14px; align-items: start; }
+/* Grupy */
 .grupa { background: var(--karta); border-radius: 12px; margin-top: 14px; border: 2px solid transparent; }
 .grupa.cel-upuszczenia { border-color: var(--plan); background: var(--plan-jasny); }
 .g-glowa { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border: 0; background: none; width: 100%; text-align: left; color: inherit; }
@@ -95,7 +110,7 @@ header { display: flex; align-items: center; gap: 14px; padding: 12px 20px; back
 .nazwa-a .n { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
 .nazwa-tekst { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nazwa-a .n .nazwa-tekst { flex: 0 1 auto; }
-.najblizej li > *, .zdarzenia li > * { min-width: 0; }
+.zdarzenia li > * { min-width: 0; }
 .zdarzenia .z-tresc .kiedy-z { display: block; }
 .nazwa-a .k { color: var(--cichy); font-size: 12px; }
 .znak { font-size: 11px; border-radius: 4px; padding: 0 5px; font-weight: 600; flex: none; }
@@ -112,12 +127,10 @@ header { display: flex; align-items: center; gap: 14px; padding: 12px 20px; back
 .pierscien svg { flex: none; }
 .proc { font-size: 12px; font-weight: 600; text-align: right; }
 
-/* Boczna kolumna */
-.bok .karta { margin-top: 14px; }
-.najblizej li, .zdarzenia li { display: grid; grid-template-columns: 34px 1fr auto; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--linia); font-size: 13px; cursor: pointer; }
-.najblizej li:first-child, .zdarzenia li:first-child { border-top: 0; }
+/* Lista zdarzeń w dzwonku */
+.zdarzenia li { display: grid; grid-template-columns: 34px 1fr auto; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--linia); font-size: 13px; cursor: pointer; }
+.zdarzenia li:first-child { border-top: 0; }
 ul { list-style: none; margin: 0; padding: 0; }
-.za { font-weight: 700; color: var(--plan); white-space: nowrap; }
 .kiedy-z { color: var(--cichy); font-size: 12px; white-space: nowrap; }
 
 
@@ -125,10 +138,11 @@ ul { list-style: none; margin: 0; padding: 0; }
 .komunikat { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #18212f; color: #fff; padding: 9px 16px; border-radius: 8px; z-index: 60; display: none; }
 
 @media (max-width: 1100px) {
-  .dol { grid-template-columns: 1fr; }
   .wiersz { grid-template-columns: 18px 30px 1fr 150px 168px; }
   .wiersz .ostatni, .wiersz .proc { display: none; }
 }
+/* Poniżej 1024 px oś zachowuje czytelne kratki i przewija się w poziomie. */
+@media (max-width: 1023px) { .doba-siatka { min-width: 860px; } }
 @media (max-width: 640px) {
   header { flex-wrap: wrap; }
   .szukaj { order: 3; max-width: none; flex-basis: 100%; }
@@ -150,4 +164,6 @@ ul { list-style: none; margin: 0; padding: 0; }
 .usluga { grid-column: 4 / -1; font-size: 13px; font-weight: 600; }
 .usluga.chodzi { color: var(--ok); }
 .usluga.stoi { color: var(--blad); }
+/* Poniżej 1024 px oś zachowuje czytelne kratki i przewija się w poziomie. */
+@media (max-width: 1023px) { .doba-siatka { min-width: 860px; } }
 @media (max-width: 640px) { .usluga { grid-column: 3 / -1; } }

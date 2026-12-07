@@ -118,12 +118,14 @@ function procentTekst(p) { return (p >= 99.95 ? '100' : liczba(p.toFixed(1))) + 
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
-function liczbaAutomatow(n) {
+/* Liczba ze słowem w polskiej odmianie: klucz_1, klucz_2_4 albo klucz_5 z pl.json. */
+function odmiana(n, klucz) {
   const j = n % 10, d = n % 100;
-  if (n === 1) return N('automatow_1', { n });
-  if (j >= 2 && j <= 4 && !(d >= 12 && d <= 14)) return N('automatow_2_4', { n });
-  return N('automatow_5', { n });
+  if (n === 1) return N(klucz + '_1', { n });
+  if (j >= 2 && j <= 4 && !(d >= 12 && d <= 14)) return N(klucz + '_2_4', { n });
+  return N(klucz + '_5', { n });
 }
+const liczbaAutomatow = n => odmiana(n, 'automatow');
 
 /* Kafel, do którego liczy się automat: czekający działa, stojąca usługa padła (S14). */
 const KAFEL = { dziala: 'dziala', czeka: 'dziala', chodzi: 'dziala', padlo: 'padlo', stoi: 'padlo', spozniony: 'spozniony', bez_wyniku: 'bez_wyniku' };

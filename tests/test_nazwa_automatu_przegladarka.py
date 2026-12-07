@@ -29,22 +29,10 @@ def _stan_z_dluga_nazwa() -> dict:
     return udawany_stan(a, krotki)
 
 
-def test_S5_najblizej_dluga_nazwa_w_jednej_linii(otworz: Otworz) -> None:
-    """S5: w »Najbliżej« długa nazwa zajmuje jedną linię, nadmiar ucięty, pełna w podpowiedzi."""
-    s = otworz(_stan_z_dluga_nazwa())
-    nazwa = '#najblizej li[data-otworz="d"] .nazwa-tekst'
-    assert round(_linie(s, nazwa)) == 1
-    assert _obciety(s, nazwa)
-    assert s.get_attribute(nazwa, "data-tip") == DLUGA
-    wysokosc = "e => e.getBoundingClientRect().height"
-    dluga = s.locator('#najblizej li[data-otworz="d"]').evaluate(wysokosc)
-    krotka = s.locator('#najblizej li[data-otworz="k"]').evaluate(wysokosc)
-    assert abs(dluga - krotka) <= 1  # tylko obramowanie między wierszami
-
-
 def test_zdarzenia_i_wiersz_dluga_nazwa_w_jednej_linii(otworz: Otworz) -> None:
-    """Zdarzenia i wiersz automatu: długa nazwa w jednej linii z pełną w podpowiedzi."""
+    """Zdarzenia w dzwonku i wiersz automatu: długa nazwa w jednej linii z pełną w podpowiedzi."""
     s = otworz(_stan_z_dluga_nazwa())
+    s.click("#dzwonek")
     zdarzenie, wiersz = '#zdarzenia li[data-otworz="d"]', '.wiersz[data-id="d"]'
     for nazwa in (f"{zdarzenie} .nazwa-tekst", f"{wiersz} .nazwa-tekst"):
         assert round(_linie(s, nazwa)) == 1

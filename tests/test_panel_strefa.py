@@ -14,6 +14,7 @@ from tests.przegladarka import Otworz, automat, udawany_stan
 
 WARSZAWA = "Europe/Warsaw"
 WCZORAJ_0230 = (TERAZ - timedelta(days=1)).replace(hour=2, minute=30)
+WCZORAJ_1430 = (TERAZ - timedelta(days=1)).replace(hour=14, minute=30)
 JUTRO_0230 = (TERAZ + timedelta(days=1)).replace(hour=2, minute=30)
 
 
@@ -32,7 +33,7 @@ def _materialy() -> dict[str, object]:
         ostatni={"t": WCZORAJ_0230.isoformat(), "wynik": "udany"},
         nastepny=JUTRO_0230.isoformat(),
         seria=[{"t": WCZORAJ_0230.isoformat(), "w": "udany", "s": 3}],
-        bledy_lista=[WCZORAJ_0230.isoformat()],
+        bledy_lista=[WCZORAJ_1430.isoformat()],
     )
 
 
@@ -45,9 +46,10 @@ def test_godziny_wiersza_w_strefie_komputera(otworz: Otworz) -> None:
     assert "02:30" in s.inner_text(f"{w} .ostatni")
     assert "02:30" in s.inner_text(f"{w} .pierscien")
     assert "02:30" in (s.get_attribute(f"{w} .seria i.ok", "data-tip") or "")
-    assert "02:30" in s.inner_text("#najblizej")
-    assert "02:30" in s.inner_text("#zdarzenia")
-    assert "03:30" not in s.inner_text("#grupy") + s.inner_text(".bok")
+    assert "03:30" not in s.inner_text("#grupy")
+    s.click("#dzwonek")
+    assert "14:30" in s.inner_text("#zdarzenia")
+    assert "15:30" not in s.inner_text("#zdarzenia")
 
 
 def test_os_doby_w_strefie_komputera(otworz: Otworz) -> None:

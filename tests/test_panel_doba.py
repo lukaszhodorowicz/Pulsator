@@ -1,4 +1,4 @@
-"""Testy panelu w przeglądarce: oś doby, odświeżanie, bok, szukanie i przeciąganie."""
+"""Testy panelu w przeglądarce: oś doby, odświeżanie, dzwonek zdarzeń, szukanie i przeciąganie."""
 
 from pulsator.baza import Baza
 from pulsator.napisy import napisy
@@ -50,16 +50,15 @@ def test_odswiezanie_co_30_s_nie_gubi_rozwinietych_grup(
     assert s.get_attribute('[data-doba="Poczta"]', "aria-expanded") == "true"
 
 
-def test_najblizej_i_zdarzenia(otworz: Otworz) -> None:
-    """Boczna kolumna: najbliższe przebiegi po kolei i ostatnie błędy."""
+def test_zdarzenia_w_dzwonku(otworz: Otworz) -> None:
+    """Dzwonek w nagłówku: ostatnie błędy od najnowszego, klik rozwija listę."""
     a = automat("a", "G", "dziala", nastepny=chwila(30))
     b = automat(
         "b", "G", "padlo", nastepny=chwila(5), bledy_lista=[{"t": chwila(-20), "powod": "kod 1"}]
     )
     c = automat("c", "G", "padlo", bledy_lista=[chwila(-5)])
     s = otworz(udawany_stan(a, b, c))
-    najb = s.eval_on_selector_all("#najblizej li", "l => l.map(x => x.dataset.otworz)")
-    assert najb == ["b", "a"]
+    s.click("#dzwonek")
     zd = s.eval_on_selector_all("#zdarzenia li", "l => l.map(x => x.dataset.otworz)")
     assert zd == ["c", "b"]
 
@@ -109,7 +108,8 @@ def test_pominiety_w_panelu_na_osi_i_poza_zdarzeniami(otworz: Otworz, baza: Baza
     assert napisy()["pominiety"] in s.inner_text(".legenda")
     pas = '.pas.grupowy:has([data-doba="Poczta"])'
     assert s.locator(f"{pas} .komorki i.pominiety").count() == 1
-    assert napisy()["bez_bledow"] in s.inner_text("#zdarzenia")
+    s.click("#dzwonek")
+    assert napisy()["bez_zdarzen"] in s.inner_text("#zdarzenia")
     assert s.locator('#zdarzenia li[data-otworz="a1"]').count() == 0
 
     s.click(f"{w} .nazwa-a")
