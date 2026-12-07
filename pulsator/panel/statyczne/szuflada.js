@@ -140,14 +140,14 @@
     kontroler = new AbortController();
     await gotoweNapisy;
     let odp;
+    let dane;
     try {
       odp = await fetch('/api/automat/' + encodeURIComponent(id), { signal: kontroler.signal });
+      dane = await odp.json();
     } catch (err) {
-      if (err && err.name === 'AbortError') return;
-      throw err;
+      if (err?.name !== 'AbortError' && moj === numerOtwarcia) komunikat(N.szczegoly_blad_polaczenia);
+      return;
     }
-    if (moj !== numerOtwarcia) return;
-    const dane = await odp.json();
     if (moj !== numerOtwarcia) return;
     if (!odp.ok) { komunikat(dane.blad ?? N.akcja_blad); return; }
     biezacy = dane;
@@ -186,7 +186,7 @@
 
   function otworzPotwierdzenie() {
     const t = tloUsun();
-    if (!biezacy || !t) return;
+    if (!biezacy || !t) { brakAutomatu(); return; }
     const a = biezacy;
     const pozycje = Array.isArray(a.do_usuniecia) ? a.do_usuniecia : [];
     t.innerHTML = `
@@ -205,30 +205,68 @@
     document.getElementById('usun-anuluj')?.focus();
   }
 
-  async function potwierdzUsuniecie() {
-    if (!biezacy) return;
-    const a = biezacy;
-    const guzik = document.getElementById('usun-potwierdz');
-    const blad = document.getElementById('usun-blad');
-    if (guzik) guzik.disabled = true;
-    if (blad) { blad.hidden = true; blad.textContent = ''; }
-    const odp = await fetch(`/api/automat/${encodeURIComponent(a.id)}/usun`, { method: 'POST' });
-    if (!odp.ok) {
-      const dane = await odp.json().catch(() => ({}));
-      const tekst = wstaw(N.akcja_blad, { nazwa: a.nazwa, blad: dane.blad ?? odp.status });
-      if (blad) { blad.textContent = tekst; blad.hidden = false; } else { komunikat(tekst); }
-      if (guzik) guzik.disabled = false;
-      return;
-    }
-    zamknijPotwierdzenie();
+  // Okno albo przycisk bez wybranego automatu: zamknięcie z komunikatem, nigdy ciche wyjście.
+  function brakAutomatu() {
     zamknij();
-    komunikat(wstaw(N.akcja_ok_usun, { nazwa: a.nazwa }));
-    if (typeof window.odswiez === 'function') window.odswiez();
+    komunikat(N.akcja_brak_automatu);
+  }
+
+  // POST akcji automatu: null po sukcesie albo tekst błędu (odpowiedź z błędem, brak połączenia).
+  async function wyslijAkcje(a, nazwa, opcje = {}) {
+    let odp;
+    try {
+      odp = await fetch(`/api/automat/${encodeURIComponent(a.id)}/${nazwa}`, { method: 'POST', ...opcje });
+    } catch {
+      return wstaw(N.akcja_blad_polaczenia, { nazwa: a.nazwa });
+    }
+    if (odp.status === 501) return wstaw(N.akcja_niegotowa, { nazwa: a.nazwa });
+    if (odp.ok) return null;
+    const dane = await odp.json().catch(() => ({}));
+    return wstaw(N.akcja_blad, { nazwa: a.nazwa, blad: dane.blad ?? odp.status });
+  }
+
+  // Przycisk na czas pracy jest wyłączony i pokazuje napis „w trakcie”; praca zwraca tekst błędu
+  // albo null. Błąd i każdy wyjątek trafiają do pokazBlad, a przycisk wraca do stanu sprzed kliknięcia.
+  async function zPrzyciskiem(guzik, wTrakcie, a, pokazBlad, praca) {
+    const napis = guzik ? guzik.textContent : '';
+    if (guzik) { guzik.disabled = true; guzik.textContent = wTrakcie ?? napis; }
+    let blad;
+    try {
+      blad = await praca();
+    } catch (err) {
+      blad = wstaw(N.akcja_blad, { nazwa: a.nazwa, blad: err?.message ?? err });
+    }
+    if (guzik) { guzik.disabled = false; guzik.textContent = napis; }
+    if (blad != null) pokazBlad(blad);
+  }
+
+  // Potwierdzenie w oknie: błąd pokazuje się w oknie (pole `idBledu`), a gdy okna już nie ma, w komunikacie.
+  async function potwierdz(idGuzika, idBledu, wTrakcie, praca) {
+    if (!biezacy) { brakAutomatu(); return; }
+    const a = biezacy;
+    const guzik = document.getElementById(idGuzika);
+    const pole = document.getElementById(idBledu);
+    if (pole) { pole.hidden = true; pole.textContent = ''; }
+    const pokazBlad = tekst => {
+      if (pole?.isConnected) { pole.textContent = tekst; pole.hidden = false; } else { komunikat(tekst); }
+    };
+    await zPrzyciskiem(guzik, wTrakcie, a, pokazBlad, () => praca(a));
+  }
+
+  function potwierdzUsuniecie() {
+    return potwierdz('usun-potwierdz', 'usun-blad', N.trwa_usun, async a => {
+      const blad = await wyslijAkcje(a, 'usun');
+      if (blad != null) return blad;
+      zamknij();
+      komunikat(wstaw(N.akcja_ok_usun, { nazwa: a.nazwa }));
+      if (typeof window.odswiez === 'function') window.odswiez();
+      return null;
+    });
   }
 
   function otworzPotwierdzenieSledzenia() {
     const t = tloUsun();
-    if (!biezacy || !t) return;
+    if (!biezacy || !t) { brakAutomatu(); return; }
     const a = biezacy;
     t.innerHTML = `
       <div class="okno okno-usun" role="dialog" aria-modal="true" aria-labelledby="tytul-przestan-sledzic">
@@ -244,29 +282,19 @@
     document.getElementById('przestan-sledzic-anuluj')?.focus();
   }
 
-  async function potwierdzPrzestanSledzic() {
-    if (!biezacy) return;
-    const a = biezacy;
-    const guzik = document.getElementById('przestan-sledzic-potwierdz');
-    const blad = document.getElementById('przestan-sledzic-blad');
-    if (guzik) guzik.disabled = true;
-    if (blad) { blad.hidden = true; blad.textContent = ''; }
-    const odp = await fetch(`/api/automat/${encodeURIComponent(a.id)}/sledz`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ wylacz: true }),
+  function potwierdzPrzestanSledzic() {
+    return potwierdz('przestan-sledzic-potwierdz', 'przestan-sledzic-blad', N.trwa_przestan_sledzic, async a => {
+      const blad = await wyslijAkcje(a, 'sledz', {
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ wylacz: true }),
+      });
+      if (blad != null) return blad;
+      zamknijPotwierdzenie();
+      komunikat(wstaw(N.akcja_ok_przestan_sledzic, { nazwa: a.nazwa }));
+      if (typeof window.odswiez === 'function') window.odswiez();
+      await otworzSzuflade(a.id);
+      return null;
     });
-    if (!odp.ok) {
-      const dane = await odp.json().catch(() => ({}));
-      const tekst = wstaw(N.akcja_blad, { nazwa: a.nazwa, blad: dane.blad ?? odp.status });
-      if (blad) { blad.textContent = tekst; blad.hidden = false; } else { komunikat(tekst); }
-      if (guzik) guzik.disabled = false;
-      return;
-    }
-    zamknijPotwierdzenie();
-    komunikat(wstaw(N.akcja_ok_przestan_sledzic, { nazwa: a.nazwa }));
-    await otworzSzuflade(a.id);
-    if (typeof window.odswiez === 'function') window.odswiez();
   }
 
   function zamknij() {
@@ -278,24 +306,23 @@
     zaladowane = 0;
   }
 
-  async function akcja(nazwa) {
-    if (!biezacy) return;
+  async function akcja(nazwa, guzik) {
+    if (!biezacy) { brakAutomatu(); return; }
     const a = biezacy;
-    const opcje = { method: 'POST' };
+    const klucz = nazwa.replace('-', '_');
+    const opcje = {};
     if (nazwa === 'poziom-zgody') {
       opcje.headers = { 'Content-Type': 'application/json' };
       opcje.body = JSON.stringify({ poziom_zgody: document.getElementById('zgoda-poziom').value });
     }
-    const odp = await fetch(`/api/automat/${encodeURIComponent(a.id)}/${nazwa}`, opcje);
-    if (odp.status === 501) { komunikat(wstaw(N.akcja_niegotowa, { nazwa: a.nazwa })); return; }
-    if (!odp.ok) {
-      const dane = await odp.json().catch(() => ({}));
-      komunikat(wstaw(N.akcja_blad, { nazwa: a.nazwa, blad: dane.blad ?? odp.status }));
-      return;
-    }
-    komunikat(wstaw(N['akcja_ok_' + nazwa.replace('-', '_')], { nazwa: a.nazwa }));
-    otworzSzuflade(a.id);
-    if (typeof window.odswiez === 'function') window.odswiez();
+    await zPrzyciskiem(guzik, N['trwa_' + klucz], a, komunikat, async () => {
+      const blad = await wyslijAkcje(a, nazwa, opcje);
+      if (blad != null) return blad;
+      komunikat(wstaw(N['akcja_ok_' + klucz], { nazwa: a.nazwa }));
+      if (typeof window.odswiez === 'function') window.odswiez();
+      await otworzSzuflade(a.id);
+      return null;
+    });
   }
 
   document.addEventListener('click', e => {
@@ -308,7 +335,7 @@
     if (t.closest('#szuflada [data-usun]')) { otworzPotwierdzenie(); return; }
     if (t.closest('#szuflada [data-przestan-sledzic]')) { otworzPotwierdzenieSledzenia(); return; }
     const ak = t.closest('#szuflada [data-akcja]');
-    if (ak) { akcja(ak.dataset.akcja); return; }
+    if (ak) { if (!ak.disabled) akcja(ak.dataset.akcja, ak); return; }
     const w = t.closest('#szuflada [data-wiecej]');
     if (w) { doladujWiecej(w); return; }
     if (t.closest('#szuflada [data-zgoda]')) { const f = document.getElementById('zgoda'); f.hidden = !f.hidden; return; }

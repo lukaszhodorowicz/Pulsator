@@ -31,6 +31,9 @@ from pulsator.wersja import opis_wersji, ustal_wersje
 from pulsator.zegar import SystemowyZegar, Zegar
 
 uruchom_serwer = uvicorn.run
+# Panel pyta o stan co 30 s. Serwer trzyma bezczynne połączenie dłużej niż ten odstęp, żeby nie
+# zamykał go między zapytaniami: Safari nie ponawia POST wysłanego na zamykane połączenie.
+UTRZYMANIE_POLACZENIA_S = 75
 otworz_baze = Baza
 pobierz_haslo = getpass.getpass
 kontekst_instalacji = instalacja.kontekst_systemu
@@ -160,7 +163,7 @@ def uruchom_panel(host: str, port: int) -> int:
         polecenia=polecenia,
         harmonogram=harmonogram_systemu(polecenia),
     )
-    uruchom_serwer(aplikacja, host=host, port=port)
+    uruchom_serwer(aplikacja, host=host, port=port, timeout_keep_alive=UTRZYMANIE_POLACZENIA_S)
     return 0
 
 

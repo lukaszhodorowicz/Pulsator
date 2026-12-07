@@ -1,7 +1,9 @@
-"""Wspólne dla testów panelu w przeglądarce: Chromium z Playwright, otwieranie panelu, dane."""
+"""Wspólne dla testów panelu w przeglądarce: Chromium i WebKit, otwieranie panelu, dane."""
 
 import json
 import shutil
+import subprocess
+import sys
 from collections.abc import Callable, Iterator
 from datetime import timedelta
 from typing import Any
@@ -33,24 +35,110 @@ def _kandydaci_przegladarki() -> list[dict[str, Any]]:
     return kandydaci
 
 
+def _zainstaluj_webkit() -> str:
+    """Doinstalowuje WebKit Playwrighta: z pakietami systemu, a gdy to się nie uda, sam silnik."""
+    wydruk = ""
+    for dodatki in (["--with-deps"], []):
+        wynik = subprocess.run(
+            [sys.executable, "-m", "playwright", "install", *dodatki, "webkit"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        wydruk = (wynik.stdout + wynik.stderr)[-2000:]
+        if wynik.returncode == 0:
+            break
+    return wydruk
+
+
+def _uruchom_chromium(pw: Any) -> Any:
+    from playwright.sync_api import Error
+
+    ostatni_blad: Exception | None = None
+    for opcje in _kandydaci_przegladarki():
+        try:
+            return pw.chromium.launch(**opcje)
+        except Error as blad:
+            ostatni_blad = blad
+    raise RuntimeError(f"Brak przeglądarki Chromium/Chrome dla Playwright: {ostatni_blad}")
+
+
+def _uruchom_webkit(pw: Any) -> Any:
+    """WebKit (silnik Safari); brak w środowisku oznacza instalację, nigdy pominięcie testu."""
+    from playwright.sync_api import Error
+
+    try:
+        return pw.webkit.launch()
+    except Error:
+        wydruk = _zainstaluj_webkit()
+    try:
+        return pw.webkit.launch()
+    except Error as blad:
+        raise RuntimeError(
+            f"WebKit Playwrighta nie startuje mimo instalacji: {blad}\n{wydruk}"
+        ) from blad
+
+
+SILNIKI: dict[str, Callable[[Any], Any]] = {
+    "chromium": _uruchom_chromium,
+    "webkit": _uruchom_webkit,
+}
+
+
 @pytest.fixture(scope="session")
-def przegladarka() -> Iterator[Any]:
-    """Chromium z Playwright (wbudowane albo systemowe Chrome/Chromium/Edge)."""
-    from playwright.sync_api import Error, sync_playwright
+def uruchom_silnik() -> Iterator[Callable[[str], Any]]:
+    """Daje przeglądarkę po nazwie silnika; każdy silnik startuje raz na całe testy."""
+    from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
-        ostatni_blad: Exception | None = None
-        uruchomiona: Any = None
-        for opcje in _kandydaci_przegladarki():
-            try:
-                uruchomiona = pw.chromium.launch(**opcje)
-                break
-            except Error as blad:
-                ostatni_blad = blad
-        if uruchomiona is None:
-            raise RuntimeError(f"Brak przeglądarki Chromium/Chrome dla Playwright: {ostatni_blad}")
-        yield uruchomiona
-        uruchomiona.close()
+        uruchomione: dict[str, Any] = {}
+
+        def daj(silnik: str) -> Any:
+            if silnik not in uruchomione:
+                uruchomione[silnik] = SILNIKI[silnik](pw)
+            return uruchomione[silnik]
+
+        yield daj
+        for przegladarka in uruchomione.values():
+            przegladarka.close()
+
+
+@pytest.fixture(scope="session")
+def przegladarka(uruchom_silnik: Callable[[str], Any]) -> Any:
+    """Chromium z Playwright (wbudowane albo systemowe Chrome/Chromium/Edge)."""
+    return uruchom_silnik("chromium")
+
+
+@pytest.fixture(scope="session", params=sorted(SILNIKI))
+def kazda_przegladarka(request: pytest.FixtureRequest, uruchom_silnik: Callable[[str], Any]) -> Any:
+    """Test z tą przeglądarką idzie dwa razy: w Chromium i w WebKit (silnik Safari)."""
+    return uruchom_silnik(request.param)
+
+
+def otworz_z_klientem(przegladarka: Any, klient: TestClient) -> Strona:
+    """Otwiera panel w nowej karcie; zapytania strony idą do aplikacji w TestClient."""
+    strona = przegladarka.new_page(viewport={"width": 1400, "height": 1000})
+
+    def obsluz(route: Any) -> None:
+        zap = route.request
+        czesci = urlsplit(zap.url)
+        sciezka = czesci.path + (f"?{czesci.query}" if czesci.query else "")
+        odp = klient.request(
+            zap.method,
+            sciezka,
+            content=zap.post_data_buffer,
+            headers={"content-type": zap.headers.get("content-type", "")},
+        )
+        route.fulfill(
+            status=odp.status_code,
+            content_type=odp.headers.get("content-type", "text/plain"),
+            body=odp.content,
+        )
+
+    strona.route(f"{ADRES}/**", obsluz)
+    strona.goto(f"{ADRES}/")
+    strona.wait_for_selector("#kafle .kafel")
+    return strona
 
 
 @pytest.fixture

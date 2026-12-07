@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import stat
 import subprocess
 import sys
@@ -198,3 +199,21 @@ def test_haslo_rozne_albo_krotkie_nie_zapisuje(
     _wpisz(monkeypatch, "krotkie")
     assert cli.main(["haslo"]) == 1
     assert not (tmp_path / "pulsator" / "ustawienia.json").exists()
+
+
+def test_panel_trzyma_polaczenie_dluzej_niz_odstep_odswiezania(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Serwer nie zamyka połączenia między odświeżeniami panelu, więc POST go nie traci."""
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    ustaw_haslo("dobre-haslo-123")
+    wywolania = _udawany_serwer(monkeypatch)
+    monkeypatch.setattr(cli, "utworz_aplikacje", lambda **opcje: object())
+    monkeypatch.setattr(cli, "polecenia_systemu", lambda: UdawanePolecenia())
+    assert cli.main(["panel"]) == 0
+
+    panel_js = Path(cli.__file__).parent / "panel" / "statyczne" / "panel.js"
+    odswiezanie = re.search(r"ODSWIEZANIE_MS = (\d+)", panel_js.read_text(encoding="utf-8"))
+    assert odswiezanie is not None
+    assert wywolania[0]["timeout_keep_alive"] == cli.UTRZYMANIE_POLACZENIA_S
+    assert cli.UTRZYMANIE_POLACZENIA_S * 1000 >= 2 * int(odswiezanie.group(1))

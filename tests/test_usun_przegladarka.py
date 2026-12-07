@@ -1,7 +1,6 @@
 """Testy przycisku »Usuń« i okna potwierdzenia w przeglądarce (Playwright)."""
 
 from typing import Any
-from urllib.parse import urlsplit
 
 from starlette.testclient import TestClient
 
@@ -13,32 +12,7 @@ from pulsator.panel import utworz_aplikacje
 from pulsator.sterowanie import SterownikPulsatora
 from pulsator.zegar import StalyZegar
 from tests.conftest import TERAZ, nowy_dostep, zaloguj
-from tests.przegladarka import ADRES, Otworz, dodaj
-
-
-def _otworz_z_klientem(przegladarka: Any, klient: TestClient) -> Any:
-    strona = przegladarka.new_page(viewport={"width": 1400, "height": 1000})
-
-    def obsluz(route: Any) -> None:
-        zap = route.request
-        czesci = urlsplit(zap.url)
-        sciezka = czesci.path + (f"?{czesci.query}" if czesci.query else "")
-        odp = klient.request(
-            zap.method,
-            sciezka,
-            content=zap.post_data_buffer,
-            headers={"content-type": zap.headers.get("content-type", "")},
-        )
-        route.fulfill(
-            status=odp.status_code,
-            content_type=odp.headers.get("content-type", "text/plain"),
-            body=odp.content,
-        )
-
-    strona.route(f"{ADRES}/**", obsluz)
-    strona.goto(f"{ADRES}/")
-    strona.wait_for_selector("#kafle .kafel")
-    return strona
+from tests.przegladarka import Otworz, dodaj, otworz_z_klientem
 
 
 def test_S7_S31_przycisk_usun_tylko_przy_wstrzymanym(otworz: Otworz, baza: Baza) -> None:
@@ -92,7 +66,7 @@ def test_S7_S31_okno_potwierdzenia_lista_i_usuniecie_na_stale(
             )
         )
     )
-    s = _otworz_z_klientem(przegladarka, klient)
+    s = otworz_z_klientem(przegladarka, klient)
     try:
         s.click('.wiersz[data-id="pulsator:p1"] .nazwa-a')
         s.wait_for_selector("#szuflada [data-usun]")
