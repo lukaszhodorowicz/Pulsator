@@ -22,6 +22,7 @@
   ustawStrefe(null);
 
   const el = () => document.getElementById('szuflada');
+  const tloUsun = () => document.getElementById('tlo-usun');
   const wstaw = (wzor, wartosci) => String(wzor ?? '').replace(/\{(\w+)\}/g, (_, k) => wartosci[k] ?? '');
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -74,6 +75,7 @@
     if (p.uruchom) b.push(`<button class="glowny" data-akcja="uruchom">${esc(N.przycisk_uruchom)}</button>`);
     if (p.wstrzymaj) b.push(`<button data-akcja="wstrzymaj">${esc(N.przycisk_wstrzymaj)}</button>`);
     if (p.wznow) b.push(`<button data-akcja="wznow">${esc(N.przycisk_wznow)}</button>`);
+    if (p.usun) b.push(`<button class="usun" data-usun>${esc(N.przycisk_usun)}</button>`);
     if (p.sledz) b.push(`<button data-akcja="sledz">${esc(N.przycisk_sledz)}</button>`);
     if (p.poziom_zgody) b.push(`<button data-zgoda class="${p.zgoda_wyrozniona ? 'wyrozniony' : ''}">${esc(N.przycisk_poziom_zgody)}</button>`);
     return b.join('');
@@ -139,7 +141,54 @@
     document.getElementById('zamknij').focus();
   }
 
-  function zamknij() { el()?.classList.remove('otwarta'); biezacy = null; }
+  function zamknijPotwierdzenie() {
+    const t = tloUsun();
+    if (t) { t.classList.remove('otwarte'); t.innerHTML = ''; }
+  }
+
+  function otworzPotwierdzenie() {
+    const t = tloUsun();
+    if (!biezacy || !t) return;
+    const a = biezacy;
+    const pozycje = Array.isArray(a.do_usuniecia) ? a.do_usuniecia : [];
+    t.innerHTML = `
+      <div class="okno okno-usun" role="dialog" aria-modal="true" aria-labelledby="tytul-usun">
+        <h3 id="tytul-usun">${esc(wstaw(N.usun_tytul, { nazwa: a.nazwa }))}</h3>
+        <p>${esc(N.usun_opis)}</p>
+        <ul class="lista-usun">${pozycje.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+        <div class="cichy">${esc(N.usun_kopia_info)}</div>
+        <div class="ostrzezenie" id="usun-blad" role="alert" hidden></div>
+        <div class="stopka-okna">
+          <button type="button" id="usun-anuluj">${esc(N.usun_anuluj)}</button>
+          <button type="button" class="usun-na-stale" id="usun-potwierdz">${esc(N.przycisk_usun_na_stale)}</button>
+        </div>
+      </div>`;
+    t.classList.add('otwarte');
+    document.getElementById('usun-anuluj')?.focus();
+  }
+
+  async function potwierdzUsuniecie() {
+    if (!biezacy) return;
+    const a = biezacy;
+    const guzik = document.getElementById('usun-potwierdz');
+    const blad = document.getElementById('usun-blad');
+    if (guzik) guzik.disabled = true;
+    if (blad) { blad.hidden = true; blad.textContent = ''; }
+    const odp = await fetch(`/api/automat/${encodeURIComponent(a.id)}/usun`, { method: 'POST' });
+    if (!odp.ok) {
+      const dane = await odp.json().catch(() => ({}));
+      const tekst = wstaw(N.akcja_blad, { nazwa: a.nazwa, blad: dane.blad ?? odp.status });
+      if (blad) { blad.textContent = tekst; blad.hidden = false; } else { komunikat(tekst); }
+      if (guzik) guzik.disabled = false;
+      return;
+    }
+    zamknijPotwierdzenie();
+    zamknij();
+    komunikat(wstaw(N.akcja_ok_usun, { nazwa: a.nazwa }));
+    if (typeof window.odswiez === 'function') window.odswiez();
+  }
+
+  function zamknij() { zamknijPotwierdzenie(); el()?.classList.remove('otwarta'); biezacy = null; }
 
   async function akcja(nazwa) {
     if (!biezacy) return;
@@ -158,11 +207,16 @@
     }
     komunikat(wstaw(N['akcja_ok_' + nazwa.replace('-', '_')], { nazwa: a.nazwa }));
     otworzSzuflade(a.id);
+    if (typeof window.odswiez === 'function') window.odswiez();
   }
 
   document.addEventListener('click', e => {
     const t = e.target;
+    if (t.id === 'tlo-usun' || t.closest('#usun-anuluj')) { zamknijPotwierdzenie(); return; }
+    if (t.closest('#usun-potwierdz')) { potwierdzUsuniecie(); return; }
+    if (t.closest('#tlo-usun')) return;
     if (t.closest('#zamknij')) { zamknij(); return; }
+    if (t.closest('#szuflada [data-usun]')) { otworzPotwierdzenie(); return; }
     const ak = t.closest('#szuflada [data-akcja]');
     if (ak) { akcja(ak.dataset.akcja); return; }
     if (t.closest('#szuflada [data-zgoda]')) { const f = document.getElementById('zgoda'); f.hidden = !f.hidden; return; }
@@ -175,7 +229,11 @@
   document.addEventListener('change', e => {
     if (e.target.id === 'zgoda-poziom') document.getElementById('zgoda-ostrzezenie').hidden = e.target.value !== 'bypassPermissions';
   });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') zamknij(); });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (tloUsun()?.classList.contains('otwarte')) { zamknijPotwierdzenie(); return; }
+    zamknij();
+  });
   const zAdresu = () => { const m = location.hash.match(/^#automat=(.+)$/); if (m) otworzSzuflade(decodeURIComponent(m[1])); };
   window.addEventListener('hashchange', zAdresu);
   zAdresu();

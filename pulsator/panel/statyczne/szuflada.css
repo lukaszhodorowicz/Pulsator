@@ -23,7 +23,14 @@
 .przyciski { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0; }
 .przyciski button { border: 1px solid var(--linia); background: #fff; border-radius: 8px; padding: 7px 12px; }
 .przyciski button.glowny { border: 0; background: var(--plan); color: #fff; }
+.przyciski button.usun { border-color: var(--blad); color: var(--blad); background: #fff; }
+.przyciski button.usun:hover { background: var(--blad-jasny); }
 .przyciski button.wyrozniony { border: 2px solid var(--blad); background: var(--blad-jasny); color: var(--blad); font-weight: 600; }
+.okno-usun { width: min(480px, 100%); }
+.okno-usun p { margin: 10px 0 8px; }
+.lista-usun { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 6px; font-size: 13px; overflow-wrap: anywhere; }
+.stopka-okna .usun-na-stale { border: 0; background: var(--blad); color: #fff; font-weight: 600; }
+.stopka-okna .usun-na-stale:disabled { opacity: .5; cursor: not-allowed; }
 .szuflada .ostrzezenie { background: var(--blad-jasny); color: var(--blad); border-radius: 8px; padding: 8px 10px; margin: 8px 0; font-size: 13px; }
 .szuflada .zgoda { background: var(--tlo); border-radius: 8px; padding: 10px; margin-bottom: 12px; }
 .szuflada .zgoda select { padding: 5px 8px; border: 1px solid var(--linia); border-radius: 8px; font: inherit; }

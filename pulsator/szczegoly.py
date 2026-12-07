@@ -1,4 +1,4 @@
-"""Dane szuflady szczegółów automatu: przebiegi, liczby z 7 dni i przyciski."""
+"""Dane szuflady szczegółów automatu: przebiegi, liczby z 7 dni, przyciski i lista do usunięcia."""
 
 from datetime import datetime
 from typing import Any
@@ -6,6 +6,7 @@ from typing import Any
 from pulsator import strefa
 from pulsator.baza import Baza
 from pulsator.model import Automat, Przebieg
+from pulsator.napisy import napisy
 from pulsator.widok import _automat as dane_wiersza
 
 ILE_PRZEBIEGOW = 30
@@ -40,10 +41,34 @@ def _przyciski(a: Automat, ostatni: Przebieg | None) -> dict[str, bool]:
         "uruchom": True,
         "wstrzymaj": not a.wstrzymany,
         "wznow": a.wstrzymany,
+        "usun": a.wstrzymany,
         "sledz": a.zrodlo == "cron" and not a.sledzony,
         "poziom_zgody": pulsatora,
         "zgoda_wyrozniona": pulsatora and ostatni is not None and ostatni.wynik == "zablokowany",
     }
+
+
+def _do_usuniecia(a: Automat) -> list[str]:
+    """Dokładna lista zasobów usuwanych przy potwierdzeniu »Usuń na stałe«."""
+    n = napisy()
+    if a.zrodlo == "cron":
+        systemowe = n["usun_co_cron"].format(polecenie=a.polecenie)
+    elif a.zrodlo == "systemd":
+        usluga = a.id.removeprefix("systemd:")
+        if a.rodzaj == "ciagly":
+            systemowe = n["usun_co_systemd_usluga"].format(usluga=usluga)
+        else:
+            timer = usluga.removesuffix(".service") + ".timer"
+            systemowe = n["usun_co_systemd_timer"].format(timer=timer, usluga=usluga)
+    elif a.zrodlo == "launchd":
+        etykieta = a.id.removeprefix("launchd:")
+        systemowe = n["usun_co_launchd"].format(etykieta=etykieta)
+    elif a.zrodlo == "harmonogram":
+        zadanie = a.id.removeprefix("harmonogram:")
+        systemowe = n["usun_co_harmonogram"].format(zadanie=zadanie)
+    else:
+        systemowe = n["usun_co_pulsator"].format(id=a.id)
+    return [systemowe, n["usun_co_baza"]]
 
 
 def szczegoly_automatu(baza: Baza, automat_id: str, teraz: datetime) -> dict[str, Any] | None:
@@ -75,6 +100,7 @@ def szczegoly_automatu(baza: Baza, automat_id: str, teraz: datetime) -> dict[str
         "przebiegi": [_przebieg(p) for p in przebiegi],
         "koniec_wydruku": ostatni.koniec_wydruku if ostatni else None,
         "przyciski": _przyciski(a, ostatni),
+        "do_usuniecia": _do_usuniecia(a),
         "techniczne": {
             "polecenie": a.polecenie,
             "maszyna": a.maszyna,

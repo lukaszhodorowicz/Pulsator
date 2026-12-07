@@ -1,4 +1,4 @@
-"""Sterowanie wpisem crona: uruchom przez nakładkę w tle, wstrzymaj i wznów przez kopię crontaba."""
+"""Sterowanie wpisem crona: uruchom w tle, wstrzymaj, wznów i usuń przez kopię crontaba."""
 
 import sys
 from collections.abc import Callable
@@ -9,7 +9,7 @@ from pulsator.harmonogram import sciezka_pulsatora
 from pulsator.model import Automat
 from pulsator.napisy import napisy
 from pulsator.sciezka_nakladki import wiersz_z_pelna_sciezka
-from pulsator.sterowanie import BladSterowania, wykonaj
+from pulsator.sterowanie import BladSterowania, unikalny_plik, wykonaj
 from pulsator.system import Polecenia
 from pulsator.zegar import Zegar
 from pulsator.zrodla.cron import ZrodloCron
@@ -69,6 +69,20 @@ class SterownikCron:
 
         self._zmien(przywroc)
 
+    def usun(self, automat: Automat) -> None:
+        """Zapisuje kopię crontaba i usuwa z niego tylko wiersz wskazanego automatu."""
+        stary = self._odczytaj()
+        wiersze = stary.splitlines()
+        nowe = [w for w in wiersze if not self._pasuje_do_usuniecia(w, automat)]
+        if len(nowe) == len(wiersze):
+            raise BladSterowania(napisy()["sterowanie_brak_wpisu"])
+        self._zapisz_po_kopii(stary, nowe)
+
+    def _pasuje_do_usuniecia(self, wiersz: str, automat: Automat) -> bool:
+        if wiersz.startswith("#") and wiersz.endswith(DOPISEK):
+            return self._to_ten(wiersz[1 : -len(DOPISEK)], automat)
+        return self._to_ten(wiersz, automat)
+
     def _to_ten(self, wiersz: str, automat: Automat) -> bool:
         znaleziony = self._zrodlo.automat_z_wiersza(wiersz)
         return znaleziony is not None and znaleziony.id == automat.id
@@ -81,6 +95,14 @@ class SterownikCron:
             return ""
         return wykonaj(self.polecenia, ["crontab", "-l"]).wyjscie  # zgłasza błąd odczytu
 
+    def _zapisz_po_kopii(self, stary: str, wiersze: list[str]) -> None:
+        znacznik = self.zegar.teraz().strftime("%Y%m%d-%H%M%S")
+        kopia = unikalny_plik(self.katalog_kopii, f"crontab-{znacznik}", ".txt")
+        kopia.write_text(stary, encoding="utf-8")
+        plik = self.katalog_kopii / PLIK_NOWY
+        plik.write_text("\n".join(wiersze) + "\n" if wiersze else "", encoding="utf-8")
+        wykonaj(self.polecenia, ["crontab", str(plik)])
+
     def _zmien(self, przerob: Callable[[str], str | None]) -> None:
         """Przerabia pasujące wiersze; zapisuje kopię starego i instaluje nowy crontab z pliku."""
         stary = self._odczytaj()
@@ -92,9 +114,4 @@ class SterownikCron:
             wiersze.append(wiersz if nowy is None else nowy)
         if not trafione:
             raise BladSterowania(napisy()["sterowanie_brak_wpisu"])
-        self.katalog_kopii.mkdir(parents=True, exist_ok=True)
-        znacznik = self.zegar.teraz().strftime("%Y%m%d-%H%M%S")
-        (self.katalog_kopii / f"crontab-{znacznik}.txt").write_text(stary, encoding="utf-8")
-        plik = self.katalog_kopii / PLIK_NOWY
-        plik.write_text("\n".join(wiersze) + "\n", encoding="utf-8")
-        wykonaj(self.polecenia, ["crontab", str(plik)])
+        self._zapisz_po_kopii(stary, wiersze)

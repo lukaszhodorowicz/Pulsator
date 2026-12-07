@@ -39,6 +39,9 @@ class UdawanySterownik:
     def wznow(self, automat: Automat) -> None:
         self._zapisz("wznow", automat)
 
+    def usun(self, automat: Automat) -> None:
+        self._zapisz("usun", automat)
+
 
 def _dodaj(baza: Baza, id_: str = "a1", zrodlo: Zrodlo = "cron", **pola: object) -> Automat:
     a = Automat(id=id_, maszyna="m", zrodlo=zrodlo, nazwa=id_, polecenie="x", **pola)  # type: ignore[arg-type]

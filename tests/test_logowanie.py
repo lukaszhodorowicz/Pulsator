@@ -22,6 +22,7 @@ API_POST = [
     ("/api/automat/a1/uruchom", None),
     ("/api/automat/a1/wstrzymaj", None),
     ("/api/automat/a1/wznow", None),
+    ("/api/automat/a1/usun", None),
 ]
 
 

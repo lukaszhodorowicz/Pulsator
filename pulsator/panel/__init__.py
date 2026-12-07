@@ -2,7 +2,6 @@
 
 import asyncio
 import contextlib
-import json
 import platform
 import re
 from collections.abc import AsyncIterator, Callable, Mapping
@@ -22,16 +21,12 @@ from pulsator.dostep import Dostep
 from pulsator.harmonogram import Harmonogram, domyslny_harmonogram, sciezka_pulsatora
 from pulsator.napisy import napisy
 from pulsator.nowy_automat import BladNowegoAutomatu, utworz_automat_ze_skilla
+from pulsator.panel.akcje import trasy_akcji
 from pulsator.panel.bramka import Bramka, trasy_logowania
 from pulsator.panel.leniwy_harmonogram import LeniwyHarmonogram
 from pulsator.skille import wykryj_skille
-from pulsator.sledzenie import (
-    BladSledzenia,
-    napraw_sciezki_w_crontabie,
-    wlacz_sledzenie,
-    wylacz_sledzenie,
-)
-from pulsator.sterowanie import BladSterowania, Sterownik, domyslne_sterowniki
+from pulsator.sledzenie import napraw_sciezki_w_crontabie
+from pulsator.sterowanie import Sterownik, domyslne_sterowniki
 from pulsator.system import Polecenia, SystemowePolecenia
 from pulsator.szczegoly import szczegoly_automatu
 from pulsator.wersja import ustal_wersje
@@ -45,10 +40,6 @@ from pulsator.zrodla.systemd import ZrodloSystemd
 
 STATYCZNE = Path(__file__).parent / "statyczne"
 KLUCZ_NAPISU = re.compile(r"{{(\w+)}}")
-
-AKCJE_ZASLEPKI = [
-    "poziom-zgody",
-]
 
 
 def strona_z_napisami() -> str:
@@ -121,7 +112,11 @@ def utworz_aplikacje(
         )
     )
     sterowniki_panelu = sterowniki or domyslne_sterowniki(
-        polecenia_panelu, zegar_panelu, harmonogram_panelu, program_panelu
+        polecenia_panelu,
+        zegar_panelu,
+        harmonogram_panelu,
+        program_panelu,
+        katalog_danych=baza_panelu.sciezka.parent,
     )
 
     # Wiersze crona z samym `pulsator uruchom` dostają pełną ścieżkę: przy starcie i co obieg.
@@ -176,100 +171,6 @@ def utworz_aplikacje(
             return _blad(blad.klucz, 400)
         return JSONResponse(wynik, status_code=201)
 
-    async def zmien_grupe(zadanie: Request) -> Response:
-        try:
-            dane = await zadanie.json()
-        except ValueError:
-            return _blad("nieprawidlowe_dane", 400)
-        if not isinstance(dane, dict):
-            return _blad("nieprawidlowe_dane", 400)
-        surowa = dane.get("grupa")
-        if not isinstance(surowa, str) or not surowa.strip():
-            return _blad("pusta_nazwa_grupy", 400)
-        automat_id = str(zadanie.path_params["id"])
-        zmieniony = baza_panelu.ustaw_grupe(automat_id, surowa.strip())
-        if zmieniony is None:
-            return _blad("nie_znaleziono_automatu", 404)
-        return JSONResponse({"id": zmieniony.id, "grupa": zmieniony.grupa})
-
-    async def ustaw_widocznosc(zadanie: Request, schowany: bool) -> Response:
-        automat_id = str(zadanie.path_params["id"])
-        zmieniony = baza_panelu.ustaw_schowany(automat_id, schowany)
-        if zmieniony is None:
-            return _blad("nie_znaleziono_automatu", 404)
-        return JSONResponse({"id": zmieniony.id, "schowany": zmieniony.schowany})
-
-    async def schowaj(zadanie: Request) -> Response:
-        return await ustaw_widocznosc(zadanie, True)
-
-    async def odkryj(zadanie: Request) -> Response:
-        return await ustaw_widocznosc(zadanie, False)
-
-    async def steruj(zadanie: Request, akcja: str) -> Response:
-        """Przycisk w szczegółach: polecenie dla źródła automatu (S30, S31), po kliknięciu."""
-        automat_id = str(zadanie.path_params["id"])
-        a = baza_panelu.automat(automat_id)
-        if a is None:
-            return _blad("nie_znaleziono_automatu", 404)
-        sterownik = sterowniki_panelu.get(a.zrodlo)
-        if sterownik is None:
-            return _blad("nie_zaimplementowane", 501)
-        try:
-            await asyncio.to_thread(getattr(sterownik, akcja), a)
-        except BladSterowania as e:
-            return JSONResponse({"blad": str(e)}, status_code=502)
-        if akcja == "uruchom":
-            return JSONResponse({"id": a.id, "uruchomiony": True})
-        zmieniony = baza_panelu.ustaw_wstrzymany(a.id, akcja == "wstrzymaj")
-        return JSONResponse({"id": a.id, "wstrzymany": bool(zmieniony and zmieniony.wstrzymany)})
-
-    async def uruchom(zadanie: Request) -> Response:
-        return await steruj(zadanie, "uruchom")
-
-    async def wstrzymaj(zadanie: Request) -> Response:
-        return await steruj(zadanie, "wstrzymaj")
-
-    async def wznow(zadanie: Request) -> Response:
-        return await steruj(zadanie, "wznow")
-
-    async def sledz(zadanie: Request) -> Response:
-        surowe = await zadanie.body()
-        wylacz = False
-        if surowe.strip():
-            try:
-                dane = json.loads(surowe)
-            except ValueError:
-                return _blad("nieprawidlowe_dane", 400)
-            if not isinstance(dane, dict):
-                return _blad("nieprawidlowe_dane", 400)
-            flaga = dane.get("wylacz", False)
-            if not isinstance(flaga, bool):
-                return _blad("nieprawidlowe_dane", 400)
-            wylacz = flaga
-        elif zadanie.query_params.get("wylacz", "").lower() in ("1", "true", "tak"):
-            wylacz = True
-        automat_id = str(zadanie.path_params["id"])
-        try:
-            wynik = (
-                wylacz_sledzenie(baza_panelu, polecenia_panelu, zegar_panelu, automat_id)
-                if wylacz
-                else wlacz_sledzenie(
-                    baza_panelu, polecenia_panelu, zegar_panelu, automat_id, program_panelu
-                )
-            )
-        except BladSledzenia as blad:
-            return _blad(blad.klucz, blad.kod_http)
-        return JSONResponse(
-            {
-                "id": wynik.id,
-                "sledzony": wynik.sledzony,
-                "kopia": str(wynik.kopia) if wynik.kopia else None,
-            }
-        )
-
-    async def zaslepka(_: Request) -> Response:
-        return _blad("nie_zaimplementowane", 501)
-
     trasy = (
         trasy_logowania(dostep_panelu, wersja)
         + [
@@ -278,20 +179,12 @@ def utworz_aplikacje(
             Route("/api/automat/{id}", automat),
             Route("/api/napisy", napisy_panelu),
             Mount("/statyczne", StaticFiles(directory=STATYCZNE), name="statyczne"),
-            Route("/api/automat/{id}/grupa", zmien_grupe, methods=["POST"]),
-            Route("/api/automat/{id}/schowaj", schowaj, methods=["POST"]),
-            Route("/api/automat/{id}/odkryj", odkryj, methods=["POST"]),
-            Route("/api/automat/{id}/uruchom", uruchom, methods=["POST"]),
-            Route("/api/automat/{id}/wstrzymaj", wstrzymaj, methods=["POST"]),
-            Route("/api/automat/{id}/wznow", wznow, methods=["POST"]),
-            Route("/api/automat/{id}/sledz", sledz, methods=["POST"]),
             Route("/api/skille", lista_skilli),
             Route("/api/automaty", dodaj_automat, methods=["POST"]),
         ]
-        + [
-            Route(f"/api/automat/{{id}}/{akcja}", zaslepka, methods=["POST"])
-            for akcja in AKCJE_ZASLEPKI
-        ]
+        + trasy_akcji(
+            baza_panelu, sterowniki_panelu, polecenia_panelu, zegar_panelu, program_panelu
+        )
     )
     return Starlette(
         routes=trasy,
