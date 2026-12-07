@@ -123,7 +123,7 @@ def test_dzwonek_bez_zdarzen(otworz: Otworz) -> None:
 
 
 def test_plakietka_grupy_na_osi_ma_liczbe_i_slowo(otworz: Otworz) -> None:
-    """Zamiast czerwonej kropki przy grupie na osi: plakietka »1 padło«, »3 spóźnione«."""
+    """S6: zamiast czerwonej kropki przy grupie na osi są plakietki z ikoną, liczbą i słowem."""
     s = _na_szerokosci(otworz, 1440)
     poczta = s.inner_text('[data-doba="Poczta"] .plakietka-grupy')
     forum = s.eval_on_selector_all(
@@ -133,3 +133,106 @@ def test_plakietka_grupy_na_osi_ma_liczbe_i_slowo(otworz: Otworz) -> None:
     assert forum == ["1 padło", "3 spóźnione"]
     assert s.locator('[data-doba="Poczta"] .plakietka-grupy').is_visible()
     assert "●" not in s.inner_text("#doba")
+
+
+def _styl_ikony(strona: Strona, selektor: str) -> dict[str, str]:
+    return strona.eval_on_selector(
+        selektor,
+        "el => { const st = getComputedStyle(el);"
+        " return { ikona: el.querySelector('svg.ikona')?.dataset.ikona ?? '',"
+        " kolor: st.color, tlo: st.backgroundColor }; }",
+    )
+
+
+def _kolory_potomkow(strona: Strona, selektor: str) -> set[str]:
+    lista = strona.eval_on_selector(
+        selektor,
+        "el => [el, ...el.querySelectorAll('*')].flatMap(x => {"
+        " const st = getComputedStyle(x); return [st.color, st.backgroundColor]; })",
+    )
+    return set(lista)
+
+
+def test_S6_S18_plakietka_grupy_ma_kolor_i_ikone_stanu(otworz: Otworz) -> None:
+    """S6, S18: plakietki grup mają kolor i ikonę jak kafle; przy obu stanach są dwie plakietki."""
+    s = otworz(
+        udawany_stan(
+            automat("w1", "Wymiana", "spozniony", ostatni={"t": chwila(-60), "wynik": "udany"}),
+            automat("w2", "Wymiana", "spozniony", ostatni={"t": chwila(-65), "wynik": "udany"}),
+            automat("w3", "Wymiana", "spozniony", ostatni={"t": chwila(-70), "wynik": "udany"}),
+            automat("a1", "Awaria", "padlo", bledy_lista=[chwila(-10)]),
+            automat("m1", "Mieszana", "padlo", bledy_lista=[chwila(-15)]),
+            automat("m2", "Mieszana", "spozniony", ostatni={"t": chwila(-80), "wynik": "udany"}),
+            automat("m3", "Mieszana", "spozniony", ostatni={"t": chwila(-85), "wynik": "udany"}),
+            automat("s1", "Spokoj", "dziala"),
+        )
+    )
+    kafel_blad = _styl_ikony(s, '[data-filtr="padlo"] .ik')
+    kafel_spoz = _styl_ikony(s, '[data-filtr="spozniony"] .ik')
+    assert kafel_blad["ikona"] == "krzyzyk"
+    assert kafel_spoz["ikona"] == "wykrzyknik"
+    assert kafel_blad["kolor"] != kafel_spoz["kolor"]
+
+    # Grupa z samymi spóźnionymi: jedna pomarańczowa plakietka z wykrzyknikiem, zero czerwieni.
+    assert s.locator('[data-doba="Wymiana"] .plakietka-grupy').count() == 1
+    assert s.locator('[data-doba="Wymiana"] .plakietka-grupy.p-blad').count() == 0
+    assert s.inner_text('[data-doba="Wymiana"] .plakietka-grupy.p-spoz') == "3 spóźnione"
+    styl_wym = _styl_ikony(s, '[data-doba="Wymiana"] .plakietka-grupy.p-spoz')
+    assert styl_wym["kolor"] == kafel_spoz["kolor"]
+    assert styl_wym["tlo"] == kafel_spoz["tlo"]
+    assert styl_wym["ikona"] == kafel_spoz["ikona"]
+    czerwienie = {kafel_blad["kolor"], kafel_blad["tlo"]}
+    assert _kolory_potomkow(s, '[data-doba="Wymiana"]').isdisjoint(czerwienie)
+    assert _kolory_potomkow(s, '.grupa[data-grupa="Wymiana"] .g-glowa').isdisjoint(czerwienie)
+    assert s.eval_on_selector_all(
+        '.grupa[data-grupa="Wymiana"] .zdrowie i',
+        "l => l.map(x => getComputedStyle(x).backgroundColor)",
+    ) == [kafel_spoz["kolor"]]
+
+    # Grupa z padłym: jedna czerwona plakietka z krzyżykiem.
+    assert s.locator('[data-doba="Awaria"] .plakietka-grupy').count() == 1
+    assert s.locator('[data-doba="Awaria"] .plakietka-grupy.p-spoz').count() == 0
+    assert s.inner_text('[data-doba="Awaria"] .plakietka-grupy.p-blad') == "1 padło"
+    styl_aw = _styl_ikony(s, '[data-doba="Awaria"] .plakietka-grupy.p-blad')
+    assert styl_aw["kolor"] == kafel_blad["kolor"]
+    assert styl_aw["tlo"] == kafel_blad["tlo"]
+    assert styl_aw["ikona"] == kafel_blad["ikona"]
+
+    # Grupa z oboma stanami: dwie plakietki, obie mieszczą się bez ucięcia.
+    assert s.eval_on_selector_all(
+        '[data-doba="Mieszana"] .plakietka-grupy', "l => l.map(x => x.textContent)"
+    ) == ["1 padło", "2 spóźnione"]
+    ramka_przycisku = s.eval_on_selector(
+        '[data-doba="Mieszana"]', "el => el.getBoundingClientRect().right"
+    )
+    prawe_plakietek = s.eval_on_selector_all(
+        '[data-doba="Mieszana"] .plakietka-grupy',
+        "l => l.map(x => x.getBoundingClientRect().right)",
+    )
+    assert all(p <= ramka_przycisku + 0.5 for p in prawe_plakietek)
+
+    # Grupa bez problemów: bez plakietek.
+    assert s.locator('[data-doba="Spokoj"] .plakietka-grupy').count() == 0
+
+
+def test_S18_grupa_z_samymi_spoznionymi_bez_czerwonego_znacznika(otworz: Otworz) -> None:
+    """S18: gdy jedyny problem w grupie to spóźnione automaty, żaden znacznik nie jest czerwony."""
+    s = otworz(
+        udawany_stan(
+            automat("w1", "Wymiana", "spozniony", ostatni={"t": chwila(-60), "wynik": "udany"}),
+            automat("w2", "Wymiana", "spozniony", ostatni={"t": chwila(-65), "wynik": "udany"}),
+            automat("w3", "Wymiana", "spozniony", ostatni={"t": chwila(-70), "wynik": "udany"}),
+        )
+    )
+    kafel_blad = _styl_ikony(s, '[data-filtr="padlo"] .ik')
+    kafel_spoz = _styl_ikony(s, '[data-filtr="spozniony"] .ik')
+    czerwienie = {kafel_blad["kolor"], kafel_blad["tlo"]}
+    assert s.locator("#doba .p-blad").count() == 0
+    assert _kolory_potomkow(s, '[data-doba="Wymiana"]').isdisjoint(czerwienie)
+    assert _kolory_potomkow(s, '.grupa[data-grupa="Wymiana"] .g-glowa').isdisjoint(czerwienie)
+    assert "spoz" in (s.get_attribute("#dzwonek-licznik", "class") or "")
+    assert "blad" not in (s.get_attribute("#dzwonek-licznik", "class") or "")
+    tlo_dzwonka = s.eval_on_selector(
+        "#dzwonek-licznik", "el => getComputedStyle(el).backgroundColor"
+    )
+    assert tlo_dzwonka == kafel_spoz["kolor"]

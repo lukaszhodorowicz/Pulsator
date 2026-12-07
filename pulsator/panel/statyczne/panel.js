@@ -93,12 +93,12 @@ function krokEtykiet(n) {
   const kroki = [8, 12, 16, 24].filter(k => n % k === 0);
   return kroki.find(k => !szer || szer * k / n >= MIN_ODSTEP_PX) || kroki[kroki.length - 1] || 8;
 }
-/* Plakietki przy grupie na osi: »1 padło«, »3 spóźnione« zamiast samej kropki. */
+/* Plakietki przy grupie na osi: ikona i kolor stanu jak w kaflach (krzyżyk »1 padło«, wykrzyknik »3 spóźnione«). */
 function plakietkiGrupy(lista) {
   const padlo = lista.filter(a => kafelAutomatu(a) === 'padlo').length;
-  const spoz = lista.filter(a => a.stan === 'spozniony').length;
-  return (padlo ? `<span class="plakietka-grupy p-blad">${esc(N('grupa_padlo', { n: padlo }))}</span>` : '')
-    + (spoz ? `<span class="plakietka-grupy p-spoz">${esc(odmiana(spoz, 'grupa_spozniony'))}</span>` : '');
+  const spoz = lista.filter(a => kafelAutomatu(a) === 'spozniony').length;
+  return (padlo ? `<span class="plakietka-grupy p-blad">${svgIkony('krzyzyk')}${esc(N('grupa_padlo', { n: padlo }))}</span>` : '')
+    + (spoz ? `<span class="plakietka-grupy p-spoz">${svgIkony('wykrzyknik')}${esc(odmiana(spoz, 'grupa_spozniony'))}</span>` : '');
 }
 function rysujDobe() {
   const n = D.wstecz + D.naprzod, K = kubel(), krok = krokEtykiet(n), startMs = TERAZ0 - D.wstecz * K;

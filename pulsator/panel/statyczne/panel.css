@@ -58,19 +58,20 @@ header { display: flex; align-items: center; gap: 14px; padding: 12px 20px; back
 /* Doba */
 .doba { overflow-x: auto; }
 .doba-siatka { min-width: 0; position: relative; }
-.godziny { display: grid; grid-template-columns: 240px 1fr; font-size: 11px; color: var(--cichy); }
+.godziny { display: grid; grid-template-columns: 260px 1fr; font-size: 11px; color: var(--cichy); }
 .godziny .os { position: relative; height: 16px; }
 .godziny .os span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 .godziny .os span.poczatek { transform: none; }
 .godziny .os span.koniec { transform: translateX(-100%); }
-.pas { display: grid; grid-template-columns: 240px 1fr; align-items: center; min-height: 22px; }
+.pas { display: grid; grid-template-columns: 260px 1fr; align-items: center; min-height: 22px; }
 .pas .etykieta, .godziny > span:first-child { position: sticky; left: 0; z-index: 2; background: var(--karta); align-self: stretch; }
-.pas .etykieta { display: flex; align-items: center; gap: 6px; font-size: 13px; padding-right: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--karta); border: 0; text-align: left; color: inherit; }
+.pas .etykieta { display: flex; align-items: center; gap: 5px; font-size: 13px; padding-right: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--karta); border: 0; text-align: left; color: inherit; }
 .pas.grupowy .etykieta { font-weight: 600; }
 .pas .etykieta .nazwa-grupy { min-width: 4em; overflow: hidden; text-overflow: ellipsis; }
-.plakietka-grupy { flex: none; font-size: 11px; font-weight: 600; line-height: 16px; padding: 0 6px; border-radius: 8px; }
+.plakietka-grupy { flex: none; display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 600; line-height: 16px; padding: 0 6px; border-radius: 8px; }
+.plakietka-grupy .ikona { width: 10px; height: 10px; }
 .plakietka-grupy.p-blad { background: var(--blad-jasny); color: var(--blad); }
-.plakietka-grupy.p-spoz { background: var(--spoz-jasny); color: #a86a00; }
+.plakietka-grupy.p-spoz { background: var(--spoz-jasny); color: var(--spoz); }
 .pas.szczegol .etykieta { padding-left: 18px; color: var(--cichy); font-size: 12px; }
 .komorki { display: grid; gap: 1px; height: 16px; position: relative; }
 .komorki i { display: block; border-radius: 2px; background: var(--szary-jasny); opacity: .55; }
