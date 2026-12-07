@@ -21,6 +21,7 @@ from pulsator.dostep import Dostep
 from pulsator.harmonogram import Harmonogram, domyslny_harmonogram, sciezka_pulsatora
 from pulsator.napisy import napisy
 from pulsator.nowy_automat import BladNowegoAutomatu, utworz_automat_ze_skilla
+from pulsator.operacje import BladOperacji, pobierz_stan, pobierz_szczegoly
 from pulsator.panel.akcje import trasy_akcji
 from pulsator.panel.bramka import Bramka, trasy_logowania
 from pulsator.panel.leniwy_harmonogram import LeniwyHarmonogram
@@ -28,9 +29,8 @@ from pulsator.skille import wykryj_skille
 from pulsator.sledzenie import napraw_sciezki_w_crontabie
 from pulsator.sterowanie import Sterownik, domyslne_sterowniki
 from pulsator.system import Polecenia, SystemowePolecenia
-from pulsator.szczegoly import parametry_stronicowania, szczegoly_automatu
+from pulsator.szczegoly import parametry_stronicowania
 from pulsator.wersja import ustal_wersje
-from pulsator.widok import stan_panelu
 from pulsator.zbieracz import Zrodla, petla_zbieracza
 from pulsator.zegar import SystemowyZegar, Zegar
 from pulsator.zrodla.cron import cron_na_obiegi
@@ -97,7 +97,7 @@ def utworz_aplikacje(
     polecenia_panelu = polecenia or SystemowePolecenia()
     program_panelu = program or sciezka_pulsatora()
     wersja = ustal_wersje(polecenia_panelu)
-    pole_wersji = wersja.do_slownika(zegar_panelu.teraz())
+    start_panelu = zegar_panelu.teraz()
     zrodla_panelu = zrodla or domyslne_zrodla(zegar_panelu, polecenia_panelu)
     harmonogram_panelu: Harmonogram = (
         harmonogram
@@ -142,16 +142,16 @@ def utworz_aplikacje(
         return HTMLResponse(strona_z_napisami())
 
     async def stan(_: Request) -> Response:
-        dane = stan_panelu(baza_panelu, zegar_panelu.teraz())
-        return JSONResponse({**dane, "wersja": pole_wersji})
+        return JSONResponse(pobierz_stan(baza_panelu, zegar_panelu.teraz(), wersja, start_panelu))
 
     async def automat(zapytanie: Request) -> Response:
         limit, pomin = parametry_stronicowania(zapytanie.query_params)
-        dane = szczegoly_automatu(
-            baza_panelu, zapytanie.path_params["id"], zegar_panelu.teraz(), limit, pomin
-        )
-        if dane is None:
-            return _blad("automat_nieznany", 404)
+        try:
+            dane = pobierz_szczegoly(
+                baza_panelu, zapytanie.path_params["id"], zegar_panelu.teraz(), limit, pomin
+            )
+        except BladOperacji as blad:
+            return JSONResponse({"blad": blad.komunikat}, status_code=blad.kod_http)
         return JSONResponse(dane)
 
     async def napisy_panelu(_: Request) -> Response:

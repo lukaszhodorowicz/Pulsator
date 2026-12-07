@@ -1,8 +1,10 @@
-"""Punkt wejścia pulsator z podpoleceniami panel, haslo, uruchom, zainstaluj i odinstaluj."""
+"""Punkt wejścia pulsator: panel, haslo, uruchom, zainstaluj, odinstaluj oraz polecenia JSON."""
 
 import argparse
 import getpass
+import json
 import sys
+from collections.abc import Mapping
 
 import uvicorn
 
@@ -19,10 +21,14 @@ from pulsator.dostep import (
 )
 from pulsator.harmonogram import Harmonogram, domyslny_harmonogram, sciezka_pulsatora
 from pulsator.nakladka import limit_s, uruchom_automat
+from pulsator.operacje import BladOperacji, pobierz_stan, pobierz_szczegoly, wykonaj_akcje
 from pulsator.panel import utworz_aplikacje
+from pulsator.panel.leniwy_harmonogram import LeniwyHarmonogram
+from pulsator.sterowanie import Sterownik, domyslne_sterowniki
 from pulsator.system import Polecenia, SystemowePolecenia
+from pulsator.szczegoly import ILE_PRZEBIEGOW
 from pulsator.wersja import opis_wersji, ustal_wersje
-from pulsator.zegar import SystemowyZegar
+from pulsator.zegar import SystemowyZegar, Zegar
 
 uruchom_serwer = uvicorn.run
 otworz_baze = Baza
@@ -40,38 +46,51 @@ def polecenia_systemu() -> Polecenia:
     return SystemowePolecenia()
 
 
+def zegar_systemu() -> Zegar:
+    return SystemowyZegar()
+
+
 def harmonogram_systemu(polecenia: Polecenia) -> Harmonogram:
     """Harmonogram tego systemu dla automatów zakładanych i sterowanych przez panel."""
     return domyslny_harmonogram(
         polecenia=polecenia,
-        zegar=SystemowyZegar(),
+        zegar=zegar_systemu(),
         polecenie_pulsatora=sciezka_pulsatora(),
     )
 
 
-class PokazWersje(argparse.Action):
-    """--version: wersję ustala dopiero po podaniu opcji, żeby inne polecenia nie wołały gita."""
-
-    def __init__(self, option_strings: list[str], dest: str, **_: object) -> None:
-        super().__init__(
-            option_strings,
-            dest,
-            nargs=0,
-            default=argparse.SUPPRESS,
-            help="wypisuje wersję Pulsatora (numer, commit, data commita) i kończy",
+def sterowniki_systemu(
+    baza: Baza, polecenia: Polecenia, zegar: Zegar, program: str
+) -> Mapping[str, Sterownik]:
+    """Sterowniki źródeł tego systemu z leniwym harmonogramem (bez zapisu bez akcji)."""
+    harmonogram = LeniwyHarmonogram(
+        lambda: domyslny_harmonogram(
+            polecenia=polecenia,
+            zegar=zegar,
+            katalog_kopii=baza.sciezka.parent / "kopie-crontab",
+            polecenie_pulsatora=program,
         )
+    )
+    return domyslne_sterowniki(
+        polecenia, zegar, harmonogram, program, katalog_danych=baza.sciezka.parent
+    )
 
-    def __call__(self, parser: argparse.ArgumentParser, *_: object) -> None:
-        print(opis_wersji(ustal_wersje(polecenia_systemu())))
-        parser.exit()
+
+def _drukuj_json(dane: object) -> None:
+    print(json.dumps(dane, ensure_ascii=False))
 
 
 def parser_polecen() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="pulsator", description="Monitor automatów w tle i automaty ze skilli Claude Code."
     )
-    parser.add_argument("--version", action=PokazWersje)
-    pod = parser.add_subparsers(dest="polecenie", required=True)
+    parser.add_argument(
+        "--version",
+        action="store_true",
+        help="wypisuje wersję Pulsatora (numer, commit, data commita) i kończy",
+    )
+    parser.add_argument("--json", action="store_true", help="wydruk w formacie JSON")
+    pod = parser.add_subparsers(dest="polecenie", required=False)
     panel = pod.add_parser("panel", help="uruchamia serwer panelu")
     panel.add_argument(
         "--host", default=DOMYSLNY_HOST, help="adres nasłuchu (domyślnie wszystkie adresy)"
@@ -92,6 +111,18 @@ def parser_polecen() -> argparse.ArgumentParser:
     zainstaluj.add_argument("--host", default=instalacja.DOMYSLNY_HOST)
     zainstaluj.add_argument("--port", type=int, default=instalacja.DOMYSLNY_PORT)
     pod.add_parser("odinstaluj", help="usuwa usługę panelu i autostart; dane zostają")
+    stan = pod.add_parser("stan", help="wypisuje bieżący stan automatów jako JSON")
+    stan.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
+    automat = pod.add_parser("automat", help="wypisuje szczegóły pojedynczego automatu jako JSON")
+    automat.add_argument("id", help="identyfikator automatu")
+    automat.add_argument("--limit", type=int, default=ILE_PRZEBIEGOW)
+    automat.add_argument("--pomin", type=int, default=0)
+    automat.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
+    akcja = pod.add_parser("akcja", help="wykonuje akcję na pojedynczym automacie")
+    akcja.add_argument("id", help="identyfikator automatu")
+    akcja.add_argument("czynnosc", help="uruchom, wstrzymaj, wznow, usun, sledz, ...")
+    akcja.add_argument("--grupa", default=None, help="docelowa nazwa grupy dla akcji grupa")
+    akcja.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
     return parser
 
 
@@ -110,7 +141,7 @@ def ustaw_haslo_panelu() -> int:
 
 
 def uruchom_panel(host: str, port: int) -> int:
-    zegar = SystemowyZegar()
+    zegar = zegar_systemu()
     try:
         dostep = Dostep.z_pliku(zegar, sciezka_ustawien())
     except BrakHasla:
@@ -145,18 +176,55 @@ def _instalacja(arg: argparse.Namespace) -> int:
     return 0
 
 
+def _polecenie_json(arg: argparse.Namespace) -> int:
+    """Obsługuje `stan`, `automat` i `akcja`: zawsze zwraca JSON na stdout."""
+    zegar = zegar_systemu()
+    polecenia = polecenia_systemu()
+    baza = otworz_baze()
+    try:
+        if arg.polecenie == "stan":
+            wynik = pobierz_stan(baza, zegar.teraz(), ustal_wersje(polecenia))
+        elif arg.polecenie == "automat":
+            wynik = pobierz_szczegoly(baza, arg.id, zegar.teraz(), arg.limit, arg.pomin)
+        else:
+            program = sciezka_pulsatora()
+            sterowniki = sterowniki_systemu(baza, polecenia, zegar, program)
+            wynik = wykonaj_akcje(
+                baza, sterowniki, polecenia, zegar, program, arg.id, arg.czynnosc, arg.grupa
+            )
+    except BladOperacji as blad:
+        _drukuj_json({"blad": blad.komunikat})
+        return 1
+    finally:
+        baza.zamknij()
+    _drukuj_json(wynik)
+    return 0
+
+
 def main(argumenty: list[str] | None = None) -> int:
-    arg = parser_polecen().parse_args(argumenty)
+    parser = parser_polecen()
+    arg = parser.parse_args(argumenty)
+    if arg.version:
+        wersja = ustal_wersje(polecenia_systemu())
+        if arg.json:
+            _drukuj_json({"numer": wersja.numer, "commit": wersja.commit, "data": wersja.data})
+        else:
+            print(opis_wersji(wersja))
+        parser.exit(0)
+    if not arg.polecenie:
+        parser.error("wymagane podpolecenie")
     if arg.polecenie == "panel":
         return uruchom_panel(arg.host, arg.port)
     if arg.polecenie == "haslo":
         return ustaw_haslo_panelu()
     if arg.polecenie in ("zainstaluj", "odinstaluj"):
         return _instalacja(arg)
+    if arg.polecenie in ("stan", "automat", "akcja"):
+        return _polecenie_json(arg)
     baza = otworz_baze()
     try:
         zwrot = uruchom_automat(
-            baza, polecenia_systemu(), SystemowyZegar(), arg.id, limit_s(baza, arg.limit_min)
+            baza, polecenia_systemu(), zegar_systemu(), arg.id, limit_s(baza, arg.limit_min)
         )
     finally:
         baza.zamknij()

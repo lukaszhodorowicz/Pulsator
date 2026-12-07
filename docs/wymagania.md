@@ -23,10 +23,10 @@ Każdy, kto używa Claude Code na własnej subskrypcji: właściciel projektu i 
 - Automat założony w terminalu (w sesji z agentem) pojawia się w panelu sam, bez rejestrowania.
 - Nowy automat ze skilla zakłada się w panelu w kilku kliknięciach.
 - Działa na Windowsie, Macu i Linuksie.
+- Wiele maszyn pod jednym panelem (dodane 7.12.2026): zdalne komputery dodawane i obsługiwane przez SSH z jednego panelu.
 
 ## Niecele (nie w pierwszej wersji)
 
-- Wiele maszyn pod jednym panelem (dojdzie później; model danych ma od początku pole „maszyna”).
 - Powiadomienia poza panelem (Telegram, mail): „na razie tylko panel”.
 - Automaty systemu (aktualizacje, rotacja logów, timery z pakietów).
 - Edycja poleceń cudzych automatów w panelu.

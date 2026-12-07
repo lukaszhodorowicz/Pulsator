@@ -321,5 +321,7 @@
   "wersja_pulsator": "Pulsator {numer}",
   "wersja_z": "z {kiedy}",
   "wersja_panel_od": "panel działa od {kiedy}",
-  "wersja_commit_nieznany": "commit nieznany"
+  "wersja_commit_nieznany": "commit nieznany",
+  "nieznana_akcja": "Nieznana akcja automatu",
+  "ssh_zly_adres": "Nieprawidłowy adres SSH"
 }

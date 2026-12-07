@@ -35,6 +35,17 @@ CREATE TABLE IF NOT EXISTS ustawienia (klucz TEXT PRIMARY KEY, wartosc TEXT NOT 
 CREATE TABLE IF NOT EXISTS sledzenie_cron (
     automat_id TEXT PRIMARY KEY, oryginalny_wiersz TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS komputer (
+    nazwa TEXT PRIMARY KEY,
+    adres_ssh TEXT NOT NULL,
+    system TEXT NOT NULL DEFAULT '',
+    wersja TEXT,
+    "commit" TEXT,
+    ostatni_odczyt TEXT,
+    ostatni_blad TEXT,
+    migawka_stanu TEXT,
+    dodany TEXT NOT NULL DEFAULT ''
+);
 """
 
 POLA_PRZEBIEGU = "koniec, kod, czas_s, powod, koniec_wydruku"

@@ -76,3 +76,4 @@ def baza(tmp_path: Path) -> Iterator[Baza]:
 
 
 from tests.przegladarka import baza_z_automatami, otworz, przegladarka  # noqa: E402, F401
+from tests.udawany_ssh import udawany_ssh  # noqa: E402, F401

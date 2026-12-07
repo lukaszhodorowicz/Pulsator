@@ -11,7 +11,44 @@ from tests.conftest import TERAZ
 
 
 def test_baza_zaklada_tabele(baza: Baza) -> None:
-    assert {"maszyna", "automat", "przebieg", "grupa", "ustawienia"} <= baza.tabele()
+    assert {"maszyna", "komputer", "automat", "przebieg", "grupa", "ustawienia"} <= baza.tabele()
+
+
+def test_tabela_komputer_ma_wymagane_kolumny_i_zapisuje_migawke(baza: Baza) -> None:
+    kolumny = {w["name"]: w["pk"] for w in baza.polaczenie.execute("PRAGMA table_info(komputer)")}
+    assert set(kolumny) == {
+        "nazwa",
+        "adres_ssh",
+        "system",
+        "wersja",
+        "commit",
+        "ostatni_odczyt",
+        "ostatni_blad",
+        "migawka_stanu",
+        "dodany",
+    }
+    assert kolumny["nazwa"] == 1
+    with baza.polaczenie:
+        baza.polaczenie.execute(
+            'INSERT INTO komputer (nazwa, adres_ssh, system, wersja, "commit",'
+            " ostatni_odczyt, ostatni_blad, migawka_stanu, dodany)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                "vps",
+                "root@vps",
+                "Linux",
+                "0.1.0",
+                "936404c",
+                TERAZ.isoformat(),
+                None,
+                '{"automaty": []}',
+                TERAZ.isoformat(),
+            ),
+        )
+    w = baza.polaczenie.execute("SELECT * FROM komputer WHERE nazwa = 'vps'").fetchone()
+    assert w["adres_ssh"] == "root@vps"
+    assert w["commit"] == "936404c"
+    assert w["migawka_stanu"] == '{"automaty": []}'
 
 
 def test_ponowne_otwarcie_nie_psuje_schematu(tmp_path: Path) -> None:
