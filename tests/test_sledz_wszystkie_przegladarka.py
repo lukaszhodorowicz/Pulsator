@@ -154,3 +154,52 @@ def test_S45_bez_niesledzonych_z_crona_przycisku_nie_ma_w_naglowku(
         assert ident(ZWYKLE[0]) not in s.inner_text("#grupy")
     finally:
         s.close()
+
+
+def test_S45_dymek_znika_po_kliknieciu_sledz_wszystkie(przegladarka: Any, baza: Baza) -> None:
+    """S45: najechanie na »Śledź wszystkie« pokazuje dymek; po kliknięciu i ruchu znika."""
+    polecenia, _, _ = przygotuj(baza)
+    n = napisy()
+    s = otworz_z_klientem(przegladarka, klient_panelu(baza, polecenia))
+    try:
+        s.wait_for_selector("header #sledz-wszystkie")
+        ramka = s.locator("#sledz-wszystkie").bounding_box()
+        assert ramka is not None
+        x = ramka["x"] + ramka["width"] / 2
+        y = ramka["y"] + ramka["height"] / 2
+
+        s.mouse.move(x, y)
+        assert s.is_visible("#dymek")
+        assert s.inner_text("#dymek") == n["sledz_wszystkie_tip"].format(n=4)
+
+        s.click("#sledz-wszystkie")
+        s.wait_for_selector("#sledz-wszystkie", state="detached")
+        assert s.is_hidden("#dymek")
+
+        s.mouse.move(x + 5, y)
+        assert s.is_hidden("#dymek")
+    finally:
+        s.close()
+
+
+def test_S45_dymek_znika_po_ruchu_gdy_element_zniknal_bez_klikniecia(
+    przegladarka: Any, baza: Baza
+) -> None:
+    """S45: element z data-tip znika pod kursorem bez kliknięcia — ruch nad tłem chowa dymek."""
+    polecenia, _, _ = przygotuj(baza)
+    s = otworz_z_klientem(przegladarka, klient_panelu(baza, polecenia))
+    try:
+        s.wait_for_selector("header #sledz-wszystkie")
+        ramka = s.locator("#sledz-wszystkie").bounding_box()
+        assert ramka is not None
+        x = ramka["x"] + ramka["width"] / 2
+        y = ramka["y"] + ramka["height"] / 2
+
+        s.mouse.move(x, y)
+        assert s.is_visible("#dymek")
+
+        s.evaluate("() => document.getElementById('sledz-wszystkie')?.remove()")
+        s.mouse.move(x + 5, y)
+        assert s.is_hidden("#dymek")
+    finally:
+        s.close()

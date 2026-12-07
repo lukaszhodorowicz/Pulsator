@@ -257,9 +257,14 @@ document.addEventListener('pointerup', () => { wcisniety = false; if (czekaRysow
 document.addEventListener('pointercancel', () => { wcisniety = false; dokonczRysowanie(); });
 
 const dymek = $('dymek');
-document.addEventListener('mouseover', e => { const t = e.target.closest('[data-tip]'); if (t) { dymek.textContent = t.dataset.tip; dymek.style.display = 'block'; } });
+document.addEventListener('mouseover', e => {
+  const t = e.target.closest?.('[data-tip]');
+  if (t) { dymek.textContent = t.dataset.tip; dymek.style.display = 'block'; }
+  else dymek.style.display = 'none';
+});
 document.addEventListener('mousemove', e => { dymek.style.left = Math.min(e.clientX + 12, innerWidth - 290) + 'px'; dymek.style.top = (e.clientY + 14) + 'px'; });
-document.addEventListener('mouseout', e => { if (e.target.closest('[data-tip]')) dymek.style.display = 'none'; });
+document.addEventListener('mouseout', e => { if (e.target.closest?.('[data-tip]')) dymek.style.display = 'none'; });
+document.addEventListener('click', () => { dymek.style.display = 'none'; });
 function komunikat(t) { const k = $('komunikat'); k.textContent = t; k.style.display = 'block'; clearTimeout(k.zegar); k.zegar = setTimeout(() => { k.style.display = 'none'; }, 2600); }
 
 document.addEventListener('click', e => {
