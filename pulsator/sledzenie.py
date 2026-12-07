@@ -11,7 +11,7 @@ from pulsator.sciezka_nakladki import wiersz_z_pelna_sciezka, wywolanie_nakladki
 from pulsator.sterowanie.cron import DOPISEK
 from pulsator.system import Polecenia
 from pulsator.zegar import Zegar
-from pulsator.zrodla.cron import rozbierz_wiersz_crona
+from pulsator.zrodla.cron import RozbityWiersz, rozbierz_wiersz_crona
 
 KATALOG_KOPII = "kopie-crontaba"
 log = logging.getLogger(__name__)
@@ -83,25 +83,53 @@ def _oryginalny_wiersz(baza: Baza, automat_id: str) -> str | None:
     return str(w["oryginalny_wiersz"]) if w else None
 
 
-def zamien_wiersz_na_nakladke(
-    crontab: str, automat_id: str, program: str = "pulsator"
-) -> tuple[str, str, str] | None:
-    """Zamienia jeden wiersz na `<program> uruchom <id>`; None jeśli już jest przepięty.
-
-    `program` to pełna ścieżka do `pulsator`: cron ma w PATH tylko /usr/bin:/bin.
-    """
-    wiersze = crontab.splitlines(keepends=True)
+def _wiersze_automatu(
+    wiersze: list[str], automat_id: str
+) -> tuple[list[int], list[tuple[int, RozbityWiersz]]]:
+    """Numery wierszy z nakładką i wiersze bez nakładki, które dają id `automat_id`."""
+    z_nakladka: list[int] = []
+    zwykle: list[tuple[int, RozbityWiersz]] = []
     for i, surowy_z_koncem in enumerate(wiersze):
-        surowy, koniec = _podziel_wiersz(surowy_z_koncem)
-        rozbity = rozbierz_wiersz_crona(surowy)
+        rozbity = rozbierz_wiersz_crona(_podziel_wiersz(surowy_z_koncem)[0])
         if rozbity is None or rozbity.id != automat_id:
             continue
         if rozbity.nakladka:
+            z_nakladka.append(i)
+        else:
+            zwykle.append((i, rozbity))
+    return z_nakladka, zwykle
+
+
+def czy_przepiety(crontab: str, automat_id: str) -> bool:
+    """Prawda, gdy automat ma w crontabie wiersz z nakładką i żadnego wiersza bez niej."""
+    z_nakladka, zwykle = _wiersze_automatu(crontab.splitlines(keepends=True), automat_id)
+    return bool(z_nakladka) and not zwykle
+
+
+def zamien_wiersz_na_nakladke(
+    crontab: str, automat_id: str, program: str = "pulsator"
+) -> tuple[str, str, str] | None:
+    """Zamienia wiersz automatu na `<program> uruchom <id>`; None, gdy już jest przepięty.
+
+    Wiersz bez nakładki obok wiersza z nakładką (np. skrypt dopisał swój wpis z powrotem)
+    to dubel: znika, bo nakładka już uruchamia to polecenie o tej porze.
+    `program` to pełna ścieżka do `pulsator`: cron ma w PATH tylko /usr/bin:/bin.
+    """
+    wiersze = crontab.splitlines(keepends=True)
+    z_nakladka, zwykle = _wiersze_automatu(wiersze, automat_id)
+    if not zwykle:
+        if z_nakladka:
             return None
+        raise BladSledzenia("brak_wpisu_w_crontabie", 409)
+    pierwszy, rozbity = zwykle[0]
+    surowy, koniec = _podziel_wiersz(wiersze[pierwszy])
+    do_usuniecia = {i for i, _ in zwykle}
+    if not z_nakladka:
         wywolanie = wywolanie_nakladki(program, automat_id)
-        wiersze[i] = f"{rozbity.prefiks}{wywolanie}{rozbity.komentarz_sufiks}{koniec}"
-        return "".join(wiersze), surowy, rozbity.polecenie
-    raise BladSledzenia("brak_wpisu_w_crontabie", 409)
+        wiersze[pierwszy] = f"{rozbity.prefiks}{wywolanie}{rozbity.komentarz_sufiks}{koniec}"
+        do_usuniecia.discard(pierwszy)
+    nowy = "".join(w for i, w in enumerate(wiersze) if i not in do_usuniecia)
+    return nowy, surowy, rozbity.polecenie
 
 
 def przywroc_wiersz_crontaba(crontab: str, automat_id: str, oryginalny_wiersz: str) -> str:
@@ -119,7 +147,10 @@ def przywroc_wiersz_crontaba(crontab: str, automat_id: str, oryginalny_wiersz: s
 def wlacz_sledzenie(
     baza: Baza, polecenia: Polecenia, zegar: Zegar, automat_id: str, program: str = "pulsator"
 ) -> WynikSledzenia:
-    """Tworzy kopię crontaba, przepina jeden wpis na nakładkę i zapisuje oryginał w bazie (S16)."""
+    """Tworzy kopię crontaba, przepina jeden wpis na nakładkę i zapisuje oryginał w bazie (S16).
+
+    Baza dostaje sledzony = 1 dopiero, gdy crontab odczytany po zapisie ma wiersz z nakładką.
+    """
     _automat_crona(baza, automat_id)
     stary_crontab = _odczytaj_crontab(polecenia)
     zmiana = zamien_wiersz_na_nakladke(stary_crontab, automat_id, program)
@@ -130,6 +161,8 @@ def wlacz_sledzenie(
     nowy_crontab, oryginalny_wiersz, oryginalne_polecenie = zmiana
     kopia = kopia_crontaba(baza.sciezka.parent, stary_crontab, zegar)
     _zapisz_crontab(polecenia, nowy_crontab)
+    if not czy_przepiety(_odczytaj_crontab(polecenia), automat_id):
+        raise BladSledzenia("nie_przepieto_wpisu", 409)
     with baza.polaczenie:
         baza.polaczenie.execute(
             "INSERT OR REPLACE INTO sledzenie_cron (automat_id, oryginalny_wiersz) VALUES (?, ?)",

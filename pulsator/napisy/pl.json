@@ -8,6 +8,7 @@
   "blad_odczytu_crontaba": "Nie udało się odczytać crontaba",
   "blad_zapisu_crontaba": "Nie udało się zapisać crontaba",
   "brak_wpisu_w_crontabie": "Nie znaleziono wpisu tego automatu w crontabie",
+  "nie_przepieto_wpisu": "Crontab po zapisie nie ma wiersza z nakładką tego automatu; śledzenie nie zostało włączone",
   "brak_oryginalnego_wpisu": "Brak zapisanego oryginalnego wpisu do przywrócenia",
   "kiedy_przy_starcie": "przy starcie",
   "kiedy_co_minute": "co minutę",

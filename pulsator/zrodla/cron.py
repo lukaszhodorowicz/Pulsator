@@ -171,7 +171,11 @@ class ZrodloCron:
         if self._wpisy is None:
             w = self.polecenia.uruchom(["crontab", "-l"])
             tekst = w.wyjscie if w.kod == 0 else ""
-            self._wpisy = [x for x in map(self._wpis, tekst.splitlines()) if x]
+            wybrane: dict[str, _Wpis] = {}  # jeden na id; dubel obok nakładki wygrywa z nią
+            for x in filter(None, map(self._wpis, tekst.splitlines())):
+                if (p := wybrane.get(x.automat.id)) is None or (p.nakladka and not x.nakladka):
+                    wybrane[x.automat.id] = x
+            self._wpisy = list(wybrane.values())
         return self._wpisy
 
     def _wpis(self, wiersz: str) -> _Wpis | None:
