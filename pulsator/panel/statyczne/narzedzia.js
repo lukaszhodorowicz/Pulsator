@@ -7,6 +7,17 @@ let D = null;
 let TRWA = new Map();
 let START = Date.now();
 let TERAZ0 = Date.now();
+/* Wybrany komputer zdalny (null = komputer główny panelu); przełącznik komputerów ustawia go tutaj. */
+let WYBRANY_KOMPUTER = new URLSearchParams(window.location.search).get('komputer') || null;
+function wybranyKomputer() { return WYBRANY_KOMPUTER || null; }
+function ustawWybranyKomputer(nazwa) { WYBRANY_KOMPUTER = (nazwa && String(nazwa).trim()) || null; }
+function adresZKomputerem(sciezka, komputer = wybranyKomputer()) {
+  if (!komputer) return sciezka;
+  return sciezka + (sciezka.includes('?') ? '&' : '?') + 'komputer=' + encodeURIComponent(komputer);
+}
+window.wybranyKomputer = wybranyKomputer;
+window.ustawWybranyKomputer = ustawWybranyKomputer;
+window.adresZKomputerem = adresZKomputerem;
 
 /* Każde żądanie zmieniające dane niesie token CSRF z ciasteczka; wygasła sesja wraca do logowania. */
 (() => {

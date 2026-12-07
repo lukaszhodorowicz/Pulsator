@@ -21,12 +21,16 @@ from pulsator.baza import Baza
 from pulsator.dostep import Dostep
 from pulsator.harmonogram import Harmonogram, domyslny_harmonogram, sciezka_pulsatora
 from pulsator.napisy import napisy
-from pulsator.nowy_automat import BladNowegoAutomatu, utworz_automat_ze_skilla
-from pulsator.operacje import BladOperacji, pobierz_stan, pobierz_szczegoly
+from pulsator.operacje import (
+    BladOperacji,
+    pobierz_skille,
+    pobierz_stan,
+    pobierz_szczegoly,
+    utworz_automat,
+)
 from pulsator.panel.akcje import trasy_akcji
 from pulsator.panel.bramka import Bramka, trasy_logowania
 from pulsator.panel.leniwy_harmonogram import LeniwyHarmonogram
-from pulsator.skille import wykryj_skille
 from pulsator.sledzenie import napraw_sciezki_w_crontabie
 from pulsator.sterowanie import Sterownik, domyslne_sterowniki
 from pulsator.system import Polecenia, SystemowePolecenia
@@ -35,10 +39,13 @@ from pulsator.wersja import ustal_wersje
 from pulsator.zbieracz import Zrodla, petla_zbieracza
 from pulsator.zdalne import (
     komputery_do_panelu,
+    odswiez_komputer,
     petla_zdalnych,
+    pobierz_skille_zdalne,
     pobierz_szczegoly_zdalne,
     rozpoznaj_komputer,
     stan_z_migawki,
+    utworz_automat_zdalny,
 )
 from pulsator.zegar import SystemowyZegar, Zegar
 from pulsator.zrodla.cron import cron_na_obiegi
@@ -198,21 +205,36 @@ def utworz_aplikacje(
     async def napisy_panelu(_: Request) -> Response:
         return JSONResponse(napisy())
 
-    async def lista_skilli(_: Request) -> Response:
-        skille = [s.do_slownika() for s in wykryj_skille(katalog_claude)]
-        return JSONResponse({"skille": skille})
+    async def lista_skilli(zapytanie: Request) -> Response:
+        try:
+            zdalny = rozpoznaj_komputer(baza_panelu, zapytanie.query_params.get("komputer"))
+            if zdalny is not None:
+                dane = await asyncio.to_thread(pobierz_skille_zdalne, polecenia_panelu, zdalny)
+            else:
+                dane = pobierz_skille(katalog_claude)
+        except BladOperacji as blad:
+            return JSONResponse({"blad": blad.komunikat}, status_code=blad.kod_http)
+        return JSONResponse(dane)
 
     async def dodaj_automat(zadanie: Request) -> Response:
+        try:
+            zdalny = rozpoznaj_komputer(baza_panelu, zadanie.query_params.get("komputer"))
+        except BladOperacji as blad:
+            return JSONResponse({"blad": blad.komunikat}, status_code=blad.kod_http)
         try:
             dane = await zadanie.json()
         except ValueError:
             return _blad("nieprawidlowe_dane", 400)
         try:
-            wynik = utworz_automat_ze_skilla(
-                baza_panelu, harmonogram_panelu, dane, zegar_panelu.teraz()
-            )
-        except BladNowegoAutomatu as blad:
-            return _blad(blad.klucz, 400)
+            if zdalny is not None:
+                wynik = await asyncio.to_thread(
+                    utworz_automat_zdalny, polecenia_panelu, zdalny, dane
+                )
+                await odswiez_komputer(baza_panelu, polecenia_panelu, zegar_panelu, zdalny)
+            else:
+                wynik = utworz_automat(baza_panelu, harmonogram_panelu, dane, zegar_panelu.teraz())
+        except BladOperacji as blad:
+            return JSONResponse({"blad": blad.komunikat}, status_code=blad.kod_http)
         return JSONResponse(wynik, status_code=201)
 
     trasy = (

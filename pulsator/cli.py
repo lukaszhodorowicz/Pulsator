@@ -5,6 +5,7 @@ import getpass
 import json
 import sys
 from collections.abc import Mapping
+from pathlib import Path
 
 import uvicorn
 
@@ -21,7 +22,14 @@ from pulsator.dostep import (
 )
 from pulsator.harmonogram import Harmonogram, domyslny_harmonogram, sciezka_pulsatora
 from pulsator.nakladka import limit_s, uruchom_automat
-from pulsator.operacje import BladOperacji, pobierz_stan, pobierz_szczegoly, wykonaj_akcje
+from pulsator.operacje import (
+    BladOperacji,
+    pobierz_skille,
+    pobierz_stan,
+    pobierz_szczegoly,
+    utworz_automat,
+    wykonaj_akcje,
+)
 from pulsator.panel import utworz_aplikacje
 from pulsator.panel.leniwy_harmonogram import LeniwyHarmonogram
 from pulsator.sterowanie import Sterownik, domyslne_sterowniki
@@ -53,11 +61,12 @@ def zegar_systemu() -> Zegar:
     return SystemowyZegar()
 
 
-def harmonogram_systemu(polecenia: Polecenia) -> Harmonogram:
+def harmonogram_systemu(polecenia: Polecenia, katalog_kopii: Path | None = None) -> Harmonogram:
     """Harmonogram tego systemu dla automatów zakładanych i sterowanych przez panel."""
     return domyslny_harmonogram(
         polecenia=polecenia,
         zegar=zegar_systemu(),
+        katalog_kopii=katalog_kopii,
         polecenie_pulsatora=sciezka_pulsatora(),
     )
 
@@ -132,6 +141,10 @@ def parser_polecen() -> argparse.ArgumentParser:
     akcja.add_argument("czynnosc", help="uruchom, wstrzymaj, wznow, usun, sledz, ...")
     akcja.add_argument("--grupa", default=None, help="docelowa nazwa grupy dla akcji grupa")
     akcja.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
+    skille = pod.add_parser("skille", help="wypisuje listę skilli tego komputera jako JSON")
+    skille.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
+    nowy = pod.add_parser("nowy", help="zakłada automat ze skilla z danych JSON ze stdin")
+    nowy.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
     return parser
 
 
@@ -207,7 +220,10 @@ def _wynik_zdalny(kontekst: instalacja.Kontekst, polecenia: Polecenia, gdzie: st
 
 
 def _polecenie_json(arg: argparse.Namespace) -> int:
-    """Obsługuje `stan`, `automat` i `akcja`: zawsze zwraca JSON na stdout."""
+    """Obsługuje `stan`, `automat`, `akcja`, `skille` i `nowy`: zawsze zwraca JSON na stdout."""
+    if arg.polecenie == "skille":
+        _drukuj_json(pobierz_skille())
+        return 0
     zegar = zegar_systemu()
     polecenia = polecenia_systemu()
     baza = otworz_baze()
@@ -216,6 +232,13 @@ def _polecenie_json(arg: argparse.Namespace) -> int:
             wynik = pobierz_stan(baza, zegar.teraz(), ustal_wersje(polecenia))
         elif arg.polecenie == "automat":
             wynik = pobierz_szczegoly(baza, arg.id, zegar.teraz(), arg.limit, arg.pomin)
+        elif arg.polecenie == "nowy":
+            try:
+                dane = json.loads(sys.stdin.read())
+            except ValueError as blad:
+                raise BladOperacji.z_klucza("nieprawidlowe_dane", 400) from blad
+            harmonogram = harmonogram_systemu(polecenia, baza.sciezka.parent / "kopie-crontab")
+            wynik = utworz_automat(baza, harmonogram, dane, zegar.teraz())
         else:
             program = sciezka_pulsatora()
             sterowniki = sterowniki_systemu(baza, polecenia, zegar, program)
@@ -249,7 +272,7 @@ def main(argumenty: list[str] | None = None) -> int:
         return ustaw_haslo_panelu()
     if arg.polecenie in ("zainstaluj", "odinstaluj"):
         return _instalacja(arg)
-    if arg.polecenie in ("stan", "automat", "akcja"):
+    if arg.polecenie in ("stan", "automat", "akcja", "skille", "nowy"):
         return _polecenie_json(arg)
     baza = otworz_baze()
     try:

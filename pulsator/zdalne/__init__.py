@@ -16,7 +16,9 @@ from pulsator.zdalne.odpytywacz import (
     obieg_zdalnych,
     odswiez_komputer,
     petla_zdalnych,
+    pobierz_skille_zdalne,
     pobierz_szczegoly_zdalne,
+    utworz_automat_zdalny,
     wykonaj_akcje_zdalna,
 )
 from pulsator.zdalne.ssh import (
@@ -45,6 +47,7 @@ __all__ = [
     "obieg_zdalnych",
     "odswiez_komputer",
     "petla_zdalnych",
+    "pobierz_skille_zdalne",
     "pobierz_szczegoly_zdalne",
     "polecenie_pulsatora",
     "rozpoznaj_komputer",
@@ -52,6 +55,7 @@ __all__ = [
     "stan_z_migawki",
     "uruchom_pulsator",
     "uruchom_ssh",
+    "utworz_automat_zdalny",
     "wykonaj_akcje_zdalna",
     "zacytuj_polecenie",
     "zapisz_blad",

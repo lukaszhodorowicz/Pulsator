@@ -2,10 +2,14 @@
 
 from collections.abc import Mapping
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 from pulsator.baza import Baza
+from pulsator.harmonogram import BladHarmonogramu, Harmonogram
 from pulsator.napisy import napisy
+from pulsator.nowy_automat import BladNowegoAutomatu, utworz_automat_ze_skilla
+from pulsator.skille import wykryj_skille
 from pulsator.sledzenie import BladSledzenia, wlacz_sledzenie, wylacz_sledzenie
 from pulsator.sterowanie import BladSterowania, Sterownik
 from pulsator.system import Polecenia
@@ -153,3 +157,23 @@ def wykonaj_akcje(
     if akcja == "grupa":
         return zmien_grupe(baza, automat_id, grupa)
     raise BladOperacji.z_klucza("nieznana_akcja", 400)
+
+
+def pobierz_skille(katalog_claude: Path | None = None) -> dict[str, Any]:
+    """Lista skilli tego komputera (wspólna dla GET /api/skille i `skille --json`)."""
+    return {"skille": [s.do_slownika() for s in wykryj_skille(katalog_claude)]}
+
+
+def utworz_automat(
+    baza: Baza,
+    harmonogram: Harmonogram,
+    dane: Any,
+    teraz: datetime,
+) -> dict[str, Any]:
+    """Tworzy automat ze skilla (wspólne dla POST /api/automaty i `nowy --json`)."""
+    try:
+        return utworz_automat_ze_skilla(baza, harmonogram, dane, teraz)
+    except BladNowegoAutomatu as blad:
+        raise BladOperacji.z_klucza(blad.klucz, 400) from blad
+    except BladHarmonogramu as blad:
+        raise BladOperacji(str(blad), 500) from blad

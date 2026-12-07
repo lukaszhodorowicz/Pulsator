@@ -9,6 +9,7 @@
 
   let skille = [];
   let strefa = null;
+  let komputerOkna = null;
   let wybranySkill = '';
   let tryb = 'dzien';
   let dniWybrane = new Set(['pn', 'wt', 'sr', 'cz', 'pt']);
@@ -16,6 +17,18 @@
   const tlo = () => document.getElementById('tlo-okna');
   const wstaw = (wzor, wartosci) => String(wzor ?? '').replace(/\{(\w+)\}/g, (_, k) => wartosci[k] ?? '');
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  function ustalKomputer(podany) {
+    if (typeof podany === 'string') return podany.trim() || null;
+    if (typeof window.wybranyKomputer === 'function') return window.wybranyKomputer() || null;
+    return null;
+  }
+
+  function adresOkna(sciezka) {
+    if (typeof window.adresZKomputerem === 'function') return window.adresZKomputerem(sciezka, komputerOkna);
+    if (!komputerOkna) return sciezka;
+    return sciezka + (sciezka.includes('?') ? '&' : '?') + 'komputer=' + encodeURIComponent(komputerOkna);
+  }
 
   function komunikat(t) {
     const k = document.getElementById('komunikat');
@@ -39,7 +52,8 @@
     const fraza = (filtr || '').trim().toLowerCase();
     const pasujace = skille.filter(s => !fraza || s.nazwa.toLowerCase().includes(fraza) || (s.opis || '').toLowerCase().includes(fraza));
     if (!pasujace.length) {
-      kontener.innerHTML = `<div class="cichy">${esc(N.nowy_brak_skilli)}</div>`;
+      const brak = komputerOkna ? wstaw(N.nowy_brak_skilli_komputer, { komputer: komputerOkna }) : N.nowy_brak_skilli;
+      kontener.innerHTML = `<div class="cichy">${esc(brak)}</div>`;
       return;
     }
     if (!wybranySkill || !pasujace.some(s => s.nazwa === wybranySkill)) wybranySkill = pasujace[0].nazwa;
@@ -100,9 +114,10 @@
     const opcjeGrup = listaGrup.map(g => `<option value="${esc(g)}">${esc(g)}</option>`).join('') +
       `<option value="${NOWA_GRUPA}">${esc(N.nowy_grupa_dodaj)}</option>`;
     const opcjeZgody = POZIOMY.map(z => `<option value="${z}" ${z === 'auto' ? 'selected' : ''}>${esc(N['zgoda_' + z] ?? z)}</option>`).join('');
+    const tytul = komputerOkna ? wstaw(N.nowy_tytul_komputer, { komputer: komputerOkna }) : N.nowy_tytul;
     tlo().innerHTML = `
       <div class="okno" role="dialog" aria-modal="true" aria-labelledby="tytul-okna">
-        <h3 id="tytul-okna">${esc(N.nowy_tytul)}</h3>
+        <h3 id="tytul-okna">${esc(tytul)}</h3>
         <div class="cichy">${esc(N.nowy_podtytul)}</div>
         <div class="krok">
           <b>${esc(N.nowy_krok_skill)}</b>
@@ -148,13 +163,28 @@
     tlo()?.classList.remove('otwarte');
   }
 
-  async function otworzOknoNowego() {
+  async function otworzOknoNowego(komputer) {
     await gotoweNapisy;
+    komputerOkna = ustalKomputer(komputer);
     tryb = 'dzien';
     dniWybrane = new Set(['pn', 'wt', 'sr', 'cz', 'pt']);
     wybranySkill = '';
-    const [odpSkille, odpStan] = await Promise.all([fetch('/api/skille'), fetch('/api/stan')]);
-    if (!odpSkille.ok) { komunikat(N.nowy_blad_ladowania); return; }
+    let odpSkille;
+    let odpStan;
+    try {
+      [odpSkille, odpStan] = await Promise.all([
+        fetch(adresOkna('/api/skille')),
+        fetch(adresOkna('/api/stan')),
+      ]);
+    } catch {
+      komunikat(N.nowy_blad_ladowania);
+      return;
+    }
+    if (!odpSkille.ok) {
+      const blad = await odpSkille.json().catch(() => ({}));
+      komunikat(blad.blad || N.nowy_blad_ladowania);
+      return;
+    }
     const daneSkilli = await odpSkille.json();
     const daneStanu = odpStan.ok ? await odpStan.json() : { grupy: [] };
     skille = Array.isArray(daneSkilli.skille) ? daneSkilli.skille : [];
@@ -195,16 +225,23 @@
       grupa,
       poziom_zgody: poziom,
     };
-    const odp = await fetch('/api/automaty', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(ladunek),
-    });
+    let odp;
+    try {
+      odp = await fetch(adresOkna('/api/automaty'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(ladunek),
+      });
+    } catch {
+      pokazBlad(N.nowy_blad_zapisu);
+      return;
+    }
     const dane = await odp.json().catch(() => ({}));
     if (!odp.ok) { pokazBlad(dane.blad || N.nowy_blad_zapisu); return; }
     zamknijOkno();
     komunikat(wstaw(N.nowy_dodano, { nazwa: dane.nazwa || skill, grupa: dane.grupa || grupa }));
-    window.dispatchEvent(new CustomEvent('pulsator:zmiana', { detail: dane }));
+    window.dispatchEvent(new CustomEvent('pulsator:zmiana', { detail: { ...dane, komputer: komputerOkna } }));
+    if (typeof window.odswiez === 'function') window.odswiez();
   }
 
   document.addEventListener('click', e => {
