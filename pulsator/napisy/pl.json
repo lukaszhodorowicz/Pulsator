@@ -170,6 +170,7 @@
   "zgoda_plan": "plan: tylko planuje",
   "przeciagnij": "Przeciągnij do innej grupy",
   "grupa_inne": "Inne",
+  "grupa_ciagle": "Działają cały czas",
   "zdrowie_tip": "{dziala} działa, {padlo} padło, {spozniony} spóźnione, {bez_wyniku} bez wyniku",
   "nic_nie_pasuje": "Nic nie pasuje do wyszukiwania.",
   "brak_automatow": "Pulsator nie znalazł jeszcze żadnego automatu.",

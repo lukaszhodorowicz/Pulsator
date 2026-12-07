@@ -5,7 +5,7 @@ from dataclasses import replace
 
 from pulsator.baza import Baza
 from pulsator.model import Automat
-from pulsator.napisy import slownik_grup
+from pulsator.napisy import napisy, slownik_grup
 from pulsator.zrodla import ZrodloAutomatow
 from pulsator.zrodla.cron import czy_sama_nakladka
 
@@ -15,7 +15,9 @@ def dobierz_grupe(
     slownik: dict[str, list[str]] | None = None,
     domyslna: str | None = None,
 ) -> str:
-    """Dobiera grupę po nazwie, skillu i poleceniu na podstawie słownika z grupy-pl.json."""
+    """Dobiera grupę: ciągłym »Działają cały czas«, pozostałym ze słownika z grupy-pl.json."""
+    if automat.rodzaj == "ciagly":
+        return napisy()["grupa_ciagle"]
     dom_z_pliku, slownik_z_pliku = slownik_grup()
     mapa = slownik_z_pliku if slownik is None else slownik
     domyslna_nazwa = dom_z_pliku if domyslna is None else domyslna
@@ -59,11 +61,16 @@ def zapisz_wykryty(baza: Baza, automat: Automat) -> Automat:
             if nakladka and istniejacy.nazwa and automat.nazwa == automat.id
             else automat.nazwa
         )
+        grupa = (
+            dobierz_grupe(automat)
+            if not istniejacy.grupa_uzytkownika and automat.rodzaj == "ciagly"
+            else istniejacy.grupa
+        )
         do_zapisu = replace(
             automat,
             nazwa=nazwa,
             polecenie=polecenie,
-            grupa=istniejacy.grupa,
+            grupa=grupa,
             grupa_uzytkownika=istniejacy.grupa_uzytkownika,
             schowany=istniejacy.schowany,
             wstrzymany=istniejacy.wstrzymany,

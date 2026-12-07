@@ -1,11 +1,17 @@
 """Testy panelu w przeglądarce (Playwright): kafle z /api/stan, filtr, grupy i wiersze."""
 
+from datetime import timedelta
+
 from pulsator.baza import Baza
+from pulsator.grupy import zapisz_wykryty
+from pulsator.model import Automat, StanUslugi
 from pulsator.napisy import napisy
+from tests.conftest import TERAZ
 from tests.przegladarka import (
     Otworz,
     automat,
     chwila,
+    dodaj,
     kafle,
     udawany_stan,
     widoczne_wiersze,
@@ -116,3 +122,58 @@ def test_klik_w_wiersz_otwiera_szuflade(otworz: Otworz, baza_z_automatami: Baza)
     s.click('.wiersz[data-id="a2"] .nazwa-a')
     s.wait_for_selector("#szuflada.otwarta")
     assert "Automat a2" in s.inner_text("#szuflada")
+
+
+def test_grupa_dzialaja_caly_czas_zdrowie_kolejnosc_i_przeciaganie(
+    otworz: Otworz, baza: Baza
+) -> None:
+    """S13, S14, S21, S23: grupa »Działają cały czas« z usługami, zdrowiem i przeciąganiem."""
+    grupa_ciagle = napisy()["grupa_ciagle"]
+    dodaj(baza, "a1", "Poczta", ["udany"])
+    dodaj(baza, "a2", "Forum", ["udany"])
+    zapisz_wykryty(
+        baza,
+        Automat(
+            id="u1",
+            maszyna="m",
+            zrodlo="systemd",
+            nazwa="Pulpit zdalny",
+            polecenie="moshi",
+            rodzaj="ciagly",
+        ),
+    )
+    zapisz_wykryty(
+        baza,
+        Automat(
+            id="u2",
+            maszyna="m",
+            zrodlo="systemd",
+            nazwa="Ekran komentarze",
+            polecenie="vnc",
+            rodzaj="ciagly",
+        ),
+    )
+    baza.zapisz_stan_uslugi("u1", StanUslugi("chodzi", TERAZ - timedelta(hours=3), 0))
+    baza.zapisz_stan_uslugi("u2", StanUslugi("stoi", TERAZ - timedelta(minutes=20), 1))
+
+    s = otworz()
+    grupy = s.eval_on_selector_all(".grupa", "g => g.map(x => x.dataset.grupa)")
+    assert grupy == [grupa_ciagle, "Forum", "Poczta"]
+    sel = f'.grupa[data-grupa="{grupa_ciagle}"]'
+    wiersze = s.eval_on_selector_all(f"{sel} .wiersz", "w => w.map(x => x.dataset.id)")
+    assert sorted(wiersze) == ["u1", "u2"]
+    assert s.locator(f"{sel} .zdrowie i").count() == 2
+    tip = s.locator(f"{sel} .zdrowie").get_attribute("data-tip") or ""
+    assert tip == napisy()["zdrowie_tip"].format(dziala=1, padlo=1, spozniony=0, bez_wyniku=0)
+
+    s.drag_and_drop('.wiersz[data-id="u1"] .uchwyt', '.grupa[data-grupa="Poczta"]')
+    s.wait_for_selector('.grupa[data-grupa="Poczta"] .wiersz[data-id="u1"]')
+    s.drag_and_drop('.wiersz[data-id="a2"] .uchwyt', sel)
+    s.wait_for_selector(f'{sel} .wiersz[data-id="a2"]')
+
+    s.reload()
+    s.wait_for_selector('.grupa[data-grupa="Poczta"] .wiersz[data-id="u1"]')
+    s.wait_for_selector(f'{sel} .wiersz[data-id="a2"]')
+    u1_db, a2_db = baza.automat("u1"), baza.automat("a2")
+    assert u1_db is not None and u1_db.grupa == "Poczta" and u1_db.grupa_uzytkownika
+    assert a2_db is not None and a2_db.grupa == grupa_ciagle and a2_db.grupa_uzytkownika

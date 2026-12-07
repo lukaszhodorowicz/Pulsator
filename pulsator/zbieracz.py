@@ -49,13 +49,18 @@ def _scal(nowy: Automat, stary: Automat) -> Automat:
 
 
 def _uzupelnij_grupe(automat: Automat) -> Automat:
-    """Grupa domyślna bez wyboru użytkownika ustępuje grupie ze słownika, gdy ten ją daje.
+    """Dobiera grupę automatowi bez wyboru użytkownika: ciągłym zawsze, porowym z »Inne«.
 
-    Naprawia automaty zapisane z »Inne«, zanim zbieracz dobierał grupy; wyboru użytkownika
-    (także »Inne«) nie rusza.
+    Automaty ciągłe z grupą dobraną automatycznie (także ze słownika) przechodzą do
+    »Działają cały czas«, a porowe zapisane z »Inne« dostają grupę ze słownika; wyboru
+    użytkownika (także »Inne«) nie rusza.
     """
+    if automat.grupa_uzytkownika:
+        return automat
+    if automat.rodzaj == "ciagly":
+        return przypisz_grupe(automat)
     domyslna, _ = slownik_grup()
-    if automat.grupa_uzytkownika or automat.grupa != domyslna:
+    if automat.grupa != domyslna:
         return automat
     return przypisz_grupe(automat)
 
@@ -109,6 +114,10 @@ def _przenies_zrodlo(
             raport.zmienione += 1
     for automat_id, stary in znane.items():
         if stary.wstrzymany:
+            uzupelniony = _uzupelnij_grupe(stary)
+            if uzupelniony != stary:
+                baza.zapisz_automat(uzupelniony)
+                raport.zmienione += 1
             continue  # zakomentowany wpis albo wyłączony timer czeka w bazie na »Wznów«
         baza.usun_automat(automat_id)
         raport.znikniete += 1

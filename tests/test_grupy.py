@@ -6,8 +6,8 @@ import pytest
 
 from pulsator.baza import Baza
 from pulsator.grupy import dobierz_grupe, przypisz_grupe, wykryj_ze_zrodel, zapisz_wykryty
-from pulsator.model import Automat
-from pulsator.napisy import slownik_grup
+from pulsator.model import Automat, Rodzaj
+from pulsator.napisy import napisy, slownik_grup
 from pulsator.widok import stan_panelu
 from pulsator.zrodla import UdawaneZrodlo
 from tests.conftest import TERAZ
@@ -18,6 +18,7 @@ def automat(
     nazwa: str = "Zadanie",
     polecenie: str = "/bin/true",
     skill: str | None = None,
+    rodzaj: Rodzaj = "porowy",
     grupa: str = "Inne",
     grupa_uzytkownika: bool = False,
 ) -> Automat:
@@ -28,6 +29,7 @@ def automat(
         nazwa=nazwa,
         polecenie=polecenie,
         skill=skill,
+        rodzaj=rodzaj,
         grupa=grupa,
         grupa_uzytkownika=grupa_uzytkownika,
     )
@@ -123,6 +125,53 @@ def test_grupa_inne_ustawiona_przez_uzytkownika_tez_nie_jest_nadpisywana(baza: B
 def test_przypisz_grupe_szanuje_flage_uzytkownika() -> None:
     a = automat(nazwa="Poczta", polecenie="mail.py", grupa="Wlasna", grupa_uzytkownika=True)
     assert przypisz_grupe(a).grupa == "Wlasna"
+
+
+@pytest.mark.parametrize(
+    ("nazwa", "polecenie", "skill"),
+    [
+        ("Ekran zdalny", "python3 komentarz-ekran.py", None),
+        ("Demon zdarzeń", "/usr/local/bin/demon-zdarzen", None),
+        ("Strażnik poczty", "python3 mail-watch.py", "inbox"),
+    ],
+)
+def test_S21_automat_ciagly_trafia_do_dzialaja_caly_czas_mimo_slownika(
+    baza: Baza, nazwa: str, polecenie: str, skill: str | None
+) -> None:
+    """S21: automat z rodzaj=ciagly dostaje grupę »Działają cały czas« przed słownikiem słów."""
+    grupa_ciagle = napisy()["grupa_ciagle"]
+    assert grupa_ciagle == "Działają cały czas"
+    a = automat(
+        id_="systemd:u.service", nazwa=nazwa, polecenie=polecenie, skill=skill, rodzaj="ciagly"
+    )
+    assert dobierz_grupe(a) == grupa_ciagle
+    assert przypisz_grupe(a).grupa == grupa_ciagle
+    zapisany = zapisz_wykryty(baza, a)
+    assert zapisany.grupa == grupa_ciagle
+    assert not zapisany.grupa_uzytkownika
+
+
+def test_S23_automat_ciagly_przeniesiony_recznie_zostaje_w_grupie(baza: Baza) -> None:
+    """S23: automat ciągły z grupą użytkownika nie wraca do »Działają cały czas«."""
+    a = automat(
+        id_="systemd:ekran.service", nazwa="Ekran zdalny", polecenie="vnc", rodzaj="ciagly"
+    )
+    zapisz_wykryty(baza, a)
+    assert baza.ustaw_grupe("systemd:ekran.service", "Komentarze") is not None
+
+    reczny = automat(
+        id_="systemd:ekran.service",
+        nazwa="Ekran zdalny",
+        polecenie="vnc",
+        rodzaj="ciagly",
+        grupa="Komentarze",
+        grupa_uzytkownika=True,
+    )
+    assert przypisz_grupe(reczny).grupa == "Komentarze"
+
+    ponownie = zapisz_wykryty(baza, a)
+    assert ponownie.grupa == "Komentarze"
+    assert ponownie.grupa_uzytkownika
 
 
 def test_wykryj_ze_zrodel_pomija_niedostepne_i_zachowuje_schowanie(baza: Baza) -> None:
