@@ -141,15 +141,47 @@ const liczbaAutomatow = n => odmiana(n, 'automatow');
 /* Kafel, do którego liczy się automat: czekający działa, stojąca usługa padła (S14). */
 const KAFEL = { dziala: 'dziala', czeka: 'dziala', chodzi: 'dziala', padlo: 'padlo', stoi: 'padlo', spozniony: 'spozniony', bez_wyniku: 'bez_wyniku' };
 const KAFLE = ['dziala', 'padlo', 'spozniony', 'bez_wyniku'];
-/* Klasa koloru ikony stanu. */
-const WYGLAD = { dziala: 'ok', chodzi: 'ok', padlo: 'blad', stoi: 'blad', spozniony: 'spozniony', bez_wyniku: 'bez_wyniku', czeka: 'czeka' };
-const IKONY = { ok: '✓', blad: '✕', spozniony: '!', bez_wyniku: '?', czeka: '◷' };
+/* Ikony stanów: jeden zestaw SVG na siatce 16×16, kreska 2 px z zaokrąglonymi końcami. */
+const KSZTALTY = {
+  ptaszek: '<path d="M3.5 8.5l3 3 6-7"/>',
+  krzyzyk: '<path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/>',
+  wykrzyknik: '<path d="M8 3.5v5.5"/><circle cx="8" cy="12.5" r="1.25" fill="currentColor" stroke="none"/>',
+  pytajnik: '<path d="M5.5 6a2.5 2.5 0 1 1 3.6 2.25C8.4 8.6 8 9.1 8 9.75"/><circle cx="8" cy="12.75" r="1.25" fill="currentColor" stroke="none"/>',
+  zegar: '<circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/>',
+  kropka: '<circle cx="8" cy="8" r="5.5" stroke-opacity=".35"/><circle cx="8" cy="8" r="2.5" fill="currentColor" stroke="none"/>',
+  kwadrat: '<rect x="4.5" y="4.5" width="7" height="7" rx="1" fill="currentColor"/>',
+  pauza: '<path d="M6 4.5v7M10 4.5v7"/>',
+  pominiecie: '<path d="M3.5 11a4.5 4.5 0 0 1 8.2-3.5"/><path d="M12.5 4.5v3.5H9"/>',
+};
+/* Stan albo wynik przebiegu → [kształt, klasa koloru]; kolor idzie zawsze z kształtem. */
+const IKONA_STANU = {
+  dziala: ['ptaszek', 'ok'], udany: ['ptaszek', 'ok'],
+  padlo: ['krzyzyk', 'blad'], blad: ['krzyzyk', 'blad'], zablokowany: ['krzyzyk', 'blad'],
+  spozniony: ['wykrzyknik', 'spozniony'],
+  bez_wyniku: ['pytajnik', 'bez_wyniku'], ruszyl: ['pytajnik', 'bez_wyniku'],
+  czeka: ['zegar', 'czeka'],
+  chodzi: ['kropka', 'ok'], stoi: ['kwadrat', 'blad'],
+  wstrzymany: ['pauza', 'wstrzymany'],
+  pominiety: ['pominiecie', 'pominiety'],
+};
+const ikonaZestawu = s => IKONA_STANU[s] ?? IKONA_STANU.bez_wyniku;
+const kolorStanu = s => ikonaZestawu(s)[1];
+/* Sam rysunek ikony; kolor bierze z currentColor otoczenia. */
+function svgIkony(ksztalt) {
+  return `<svg class="ikona" data-ikona="${ksztalt}" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor"` +
+    ` stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${KSZTALTY[ksztalt]}</svg>`;
+}
+/* Kółko stanu z ikoną i podpowiedzią ze słowem stanu (data-tip w panelu, title w szufladzie). */
+function ikonaStanu(stan, slowo, atrybut = 'data-tip', klasa = '') {
+  const [ksztalt, kolor] = ikonaZestawu(stan);
+  return `<span class="stan s-${kolor}${klasa}" data-stan="${esc(stan)}" role="img" aria-label="${esc(slowo)}" ${atrybut}="${esc(slowo)}">` +
+    `${svgIkony(ksztalt)}</span>`;
+}
 /* Klasa koloru słupka z wyniku przebiegu. */
 const KOLOR_WYNIKU = { udany: 'ok', blad: 'blad', zablokowany: 'blad', ruszyl: 'ruszyl', pominiety: 'pominiety' };
 const KOLOR_ZGODY = { auto: 'var(--plan)', dontask: 'var(--ok)', acceptedits: 'var(--spoz)', bypasspermissions: 'var(--blad)' };
 
 const kafelAutomatu = a => KAFEL[a.stan] ?? 'bez_wyniku';
-const wygladStanu = s => WYGLAD[s] ?? 'bez_wyniku';
 const ciagly = a => a.rodzaj === 'ciagly' || a.stan === 'chodzi' || a.stan === 'stoi';
 const czasBledu = b => (typeof b === 'string' ? b : b.t);
 const sesjaAgenta = a => Boolean(a.skill) || a.zrodlo === 'pulsator' || /\bclaude\b/.test(a.techniczne || '');

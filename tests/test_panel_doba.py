@@ -116,5 +116,5 @@ def test_pominiety_w_panelu_na_osi_i_poza_zdarzeniami(otworz: Otworz, baza: Baza
     s.wait_for_selector("#szuflada.otwarta")
     assert napisy()["wynik_pominiety"] in s.inner_text("#szuflada")
     assert s.locator("#szuflada .lista-p .s-pominiety").count() == 1
-    assert s.locator("#szuflada .lista-p .s-pominiety").inner_text().strip() == "↷"
+    assert s.locator("#szuflada .lista-p .s-pominiety svg[data-ikona=pominiecie]").count() == 1
     assert s.locator("#szuflada .lista-p .powod").count() == 0

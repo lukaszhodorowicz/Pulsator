@@ -63,9 +63,9 @@ function grupy() {
 function rysujKafle() {
   const ile = k => automaty().filter(a => kafelAutomatu(a) === k).length;
   const klasy = { dziala: 'k-ok', padlo: 'k-blad', spozniony: 'k-spoz', bez_wyniku: 'k-bez' };
-  const ikony = { dziala: IKONY.ok, padlo: IKONY.blad, spozniony: IKONY.spozniony, bez_wyniku: IKONY.bez_wyniku };
+  const ikony = { dziala: 'ptaszek', padlo: 'krzyzyk', spozniony: 'wykrzyknik', bez_wyniku: 'pytajnik' };
   ustawHtml('kafle', KAFLE.map(k =>
-    `<button class="kafel ${klasy[k]}" data-filtr="${k}" aria-pressed="${filtr === k}" data-tip="${esc(N('kafel_tip_' + k))}"><span class="ik">${ikony[k]}</span>` +
+    `<button class="kafel ${klasy[k]}" data-filtr="${k}" aria-pressed="${filtr === k}" data-tip="${esc(N('kafel_tip_' + k))}"><span class="ik">${svgIkony(ikony[k])}</span>` +
     `<span><span class="licz">${ile(k)}</span><br><span class="slowo">${esc(N('kafel_' + k))}</span></span></button>`).join(''));
 }
 
@@ -147,12 +147,12 @@ function nazwaJednejLinii(nazwa) {
   return `<span class="nazwa-tekst" data-tip="${esc(nazwa)}">${esc(nazwa)}</span>`;
 }
 function wierszAutomatu(a) {
-  const w = wygladStanu(a.stan), slowo = N('stan_' + a.stan);
+  const slowo = N('stan_' + a.stan);
   const znak = (a.skill ? `<span class="znak skill" data-tip="${esc(N('skill_tip'))}">✦ ${esc(N('skill'))}</span>` : '')
-    + (a.wstrzymany ? `<span class="znak wstrzymany" data-tip="${esc(N('wiersz_wstrzymany_tip'))}">⏸ ${esc(N('wiersz_wstrzymany'))}</span>` : '');
+    + (a.wstrzymany ? `<span class="znak wstrzymany" data-tip="${esc(N('wiersz_wstrzymany_tip'))}">${svgIkony('pauza')} ${esc(N('wiersz_wstrzymany'))}</span>` : '');
   return `<div class="wiersz${ciagly(a) ? ' ciagly' : ''}" draggable="true" data-id="${esc(a.id)}" tabindex="0" aria-label="${esc(a.nazwa + ': ' + slowo)}">
     <span class="uchwyt" data-tip="${esc(N('przeciagnij'))}">⋮⋮</span>
-    <span class="stan s-${w}" data-tip="${esc(slowo)}">${IKONY[w]}</span>
+    ${ikonaStanu(a.stan, slowo)}
     <span class="nazwa-a"><span class="n">${nazwaJednejLinii(a.nazwa)} ${znak}${tarcza(a)}</span><span class="k">${esc(a.kiedy)}</span></span>
     ${ciagly(a) ? koncowkaCiagla(a) : koncowkaPorowa(a)}
   </div>`;
@@ -188,7 +188,7 @@ function rysujZdarzenia() {
   licznik.hidden = !zd.length;
   licznik.textContent = String(zd.length);
   licznik.className = 'plakietka ' + (zd.some(z => z.rodzaj === 'blad') ? 'blad' : 'spoz');
-  ustawHtml('zdarzenia', zd.map(z => `<li data-otworz="${esc(z.a.id)}"><span class="stan s-${z.rodzaj}">${IKONY[z.rodzaj]}</span>` +
+  ustawHtml('zdarzenia', zd.map(z => `<li data-otworz="${esc(z.a.id)}">${ikonaStanu(z.rodzaj, N(z.rodzaj === 'blad' ? 'wynik_blad' : 'stan_spozniony'))}` +
     `<span class="z-tresc">${nazwaJednejLinii(z.a.nazwa)}<span class="kiedy-z">${esc(N(z.rodzaj === 'blad' ? 'zdarzenie_blad' : 'zdarzenie_spozniony'))}</span></span><span class="kiedy-z">${esc(kiedyTemu(z.t))}</span></li>`).join('') ||
     `<li><span></span><span>${esc(N('bez_zdarzen'))}</span><span></span></li>`);
 }

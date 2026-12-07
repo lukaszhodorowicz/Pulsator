@@ -10,8 +10,6 @@
   let biezacy = null, zaladowane = 0, numerOtwarcia = 0, kontroler = null;
   const PORCJA_WIECEJ = 50;
 
-  const IKONY = { dziala: '✓', udany: '✓', padlo: '✕', blad: '✕', zablokowany: '✕', spozniony: '!', bez_wyniku: '?', ruszyl: '?', pominiety: '↷', czeka: '◷', chodzi: '✓', stoi: '✕' };
-  const KLASY = { dziala: 'ok', udany: 'ok', chodzi: 'ok', padlo: 'blad', blad: 'blad', zablokowany: 'blad', stoi: 'blad', spozniony: 'spozniony', bez_wyniku: 'bez_wyniku', ruszyl: 'bez_wyniku', pominiety: 'pominiety', czeka: 'czeka' };
   const KOLORY = { ok: 'var(--ok)', blad: 'var(--blad)', pominiety: 'var(--pominiety)' };
   const POZIOMY = ['auto', 'dontAsk', 'acceptEdits', 'bypassPermissions'];
   // Godziny w strefie komputera z odpowiedzi /api/automat (formatWStrefie z narzedzia.js).
@@ -48,10 +46,9 @@
   }
   const slowoWyniku = w => N['wynik_' + w] ?? w;
   const slowoStanu = s => N['stan_' + s] ?? s;
+  // Ikona z zestawu SVG w narzedzia.js; podpowiedź to słowo stanu albo wyniku przebiegu.
   function ikona(stan, maly) {
-    const styl = maly ? ' style="width:20px;height:20px;font-size:11px"' : ' style="display:inline-grid"';
-    const opis = maly ? slowoWyniku(stan) : slowoStanu(stan);
-    return `<span class="stan s-${KLASY[stan] ?? 'bez_wyniku'}"${styl} title="${esc(opis)}">${IKONY[stan] ?? '?'}</span>`;
+    return maly ? ikonaStanu(stan, slowoWyniku(stan), 'title', ' maly') : ikonaStanu(stan, slowoStanu(stan), 'title', ' glowny-stan');
   }
 
   function wykres(przebiegi) {
@@ -60,7 +57,7 @@
     const sz = 100 / 30;
     return seria.map((x, i) => {
       const wys = x.wynik === 'pominiety' ? 25 : x.czas_s == null ? 100 : Math.max(4, 100 * x.czas_s / maks);
-      const kolor = KOLORY[KLASY[x.wynik]] ?? 'var(--szary)';
+      const kolor = KOLORY[kolorStanu(x.wynik)] ?? 'var(--szary)';
       const czas = x.wynik === 'pominiety' ? '' : ' ' + czasTrwania(x.czas_s);
       return `<rect x="${(30 - seria.length + i) * sz + 0.3}%" y="${100 - wys}%" width="${sz - 0.6}%" height="${wys}%" fill="${kolor}" rx="1.5">` +
         `<title>${fGodz.format(new Date(x.t))} ${esc(slowoWyniku(x.wynik))}${czas}</title></rect>`;
@@ -106,7 +103,7 @@
       ${ikona(a.stan)}
       <h3>${esc(a.nazwa)}</h3>
       ${a.opis && a.opis !== a.nazwa ? `<div class="opis-pelny">${esc(a.opis)}</div>` : ''}
-      <div class="cichy">${esc(a.grupa)} · ${esc(a.kiedy)} · ${esc(opisRodzaju(a))}${a.wstrzymany ? ' · ' + esc(N.szuflada_wstrzymany) : ''}</div>
+      <div class="cichy">${esc(a.grupa)} · ${esc(a.kiedy)} · ${esc(opisRodzaju(a))}${a.wstrzymany ? ` · <span class="wstrzymany-z">${svgIkony('pauza')} ${esc(N.szuflada_wstrzymany)}</span>` : ''}</div>
       <div class="przyciski">${przyciski(a)}</div>
       ${a.przyciski.zgoda_wyrozniona ? `<div class="ostrzezenie">${esc(N.zgoda_podpowiedz)}</div>` : ''}
       ${a.przyciski.poziom_zgody ? formularzZgody(a) : ''}

@@ -39,7 +39,7 @@ header { display: flex; align-items: center; gap: 14px; padding: 12px 20px; back
 .kafle { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
 .kafel { display: flex; align-items: center; gap: 14px; padding: 14px 16px; background: var(--karta); border: 2px solid transparent; border-radius: 12px; text-align: left; }
 .kafel[aria-pressed="true"] { border-color: currentColor; }
-.kafel .ik { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 20px; font-weight: 700; flex: none; }
+.kafel .ik { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none; }
 .kafel .licz { font-size: 30px; font-weight: 700; line-height: 1; }
 .kafel .slowo { color: var(--cichy); font-size: 13px; }
 .k-ok { color: var(--ok); } .k-ok .ik { background: var(--ok-jasny); }
@@ -99,13 +99,21 @@ header { display: flex; align-items: center; gap: 14px; padding: 12px 20px; back
 .wiersz:hover { background: #f8f9fb; }
 .wiersz.wleczony { opacity: .4; }
 .uchwyt { color: #b4bcc8; cursor: grab; font-size: 16px; line-height: 1; user-select: none; }
-.stan { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 700; }
+.stan { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; }
 .s-ok { background: var(--ok-jasny); color: var(--ok); }
 .s-blad { background: var(--blad); color: #fff; }
 .s-spozniony { background: var(--spoz); color: #fff; }
 .s-bez_wyniku { background: var(--szary-jasny); color: #6b7685; border: 1.5px dashed var(--szary); }
 .s-pominiety { background: var(--pominiety-jasny); color: var(--pominiety); }
 .s-czeka { background: var(--plan-jasny); color: var(--plan); }
+.s-wstrzymany { background: var(--szary-jasny); color: var(--pominiety); }
+/* Ikony stanów (SVG z narzedzia.js): jeden rozmiar w kółku, mniejszy w znakach i liście przebiegów. */
+.ikona { display: block; flex: none; width: 16px; height: 16px; }
+.stan { flex: none; box-sizing: border-box; }
+.stan.maly { width: 20px; height: 20px; }
+.stan.maly .ikona { width: 12px; height: 12px; }
+.kafel .ik .ikona { width: 22px; height: 22px; }
+.znak .ikona, .wstrzymany-z .ikona { display: inline-block; width: 10px; height: 10px; vertical-align: -1px; }
 .nazwa-a { min-width: 0; }
 .nazwa-a .n { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
 .nazwa-tekst { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
