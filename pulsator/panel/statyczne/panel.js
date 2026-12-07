@@ -150,7 +150,8 @@ function wierszAutomatu(a) {
   const t = TRWA.get(a.id);
   const slowo = t ? N('stan_trwa') : N('stan_' + a.stan);
   const znak = (a.skill ? `<span class="znak skill" data-tip="${esc(N('skill_tip'))}">✦ ${esc(N('skill'))}</span>` : '')
-    + (a.wstrzymany ? `<span class="znak wstrzymany" data-tip="${esc(N('wiersz_wstrzymany_tip'))}">${svgIkony('pauza')} ${esc(N('wiersz_wstrzymany'))}</span>` : '');
+    + (a.wstrzymany ? `<span class="znak wstrzymany" data-tip="${esc(N('wiersz_wstrzymany_tip'))}">${svgIkony('pauza')} ${esc(N('wiersz_wstrzymany'))}</span>` : '')
+    + (a.zrodlo === 'cron' && a.sledzony ? `<span class="znak sledzony" data-tip="${esc(N('sledzony_tip'))}">${esc(N('sledzony_znak'))}</span>` : '');
   return `<div class="wiersz${ciagly(a) ? ' ciagly' : ''}${t ? ' trwa' : ''}${t && t.agent ? ' agent' : ''}" draggable="true" data-id="${esc(a.id)}" tabindex="0" aria-label="${esc(a.nazwa + ': ' + slowo)}">
     <span class="uchwyt" data-tip="${esc(N('przeciagnij'))}">⋮⋮</span>
     ${ikonaStanu(t ? 'trwa' : a.stan, slowo)}

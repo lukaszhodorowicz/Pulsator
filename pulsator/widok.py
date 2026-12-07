@@ -208,6 +208,7 @@ def stan_panelu(baza: Baza, teraz: datetime) -> dict[str, Any]:
                 "poziom_zgody": a.poziom_zgody,
                 "rodzaj": a.rodzaj,
                 "wstrzymany": a.wstrzymany,
+                "sledzony": a.sledzony,
             }
         )
     return {

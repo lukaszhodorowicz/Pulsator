@@ -52,7 +52,7 @@ def kopia_crontaba(katalog_danych: Path, tresc: str, zegar: Zegar) -> Path:
     return sciezka
 
 
-def _odczytaj_crontab(polecenia: Polecenia) -> str:
+def odczytaj_crontab(polecenia: Polecenia) -> str:
     w = polecenia.uruchom(["crontab", "-l"])
     if w.kod == 0:
         return w.wyjscie
@@ -61,7 +61,7 @@ def _odczytaj_crontab(polecenia: Polecenia) -> str:
     raise BladSledzenia("blad_odczytu_crontaba", 500)
 
 
-def _zapisz_crontab(polecenia: Polecenia, tresc: str) -> None:
+def zapisz_crontab(polecenia: Polecenia, tresc: str) -> None:
     w = polecenia.uruchom(["crontab", "-"], wejscie=tresc)
     if w.kod != 0:
         raise BladSledzenia("blad_zapisu_crontaba", 500)
@@ -152,7 +152,7 @@ def wlacz_sledzenie(
     Baza dostaje sledzony = 1 dopiero, gdy crontab odczytany po zapisie ma wiersz z nakładką.
     """
     _automat_crona(baza, automat_id)
-    stary_crontab = _odczytaj_crontab(polecenia)
+    stary_crontab = odczytaj_crontab(polecenia)
     zmiana = zamien_wiersz_na_nakladke(stary_crontab, automat_id, program)
     if zmiana is None:
         with baza.polaczenie:
@@ -160,8 +160,8 @@ def wlacz_sledzenie(
         return WynikSledzenia(automat_id, True, None)
     nowy_crontab, oryginalny_wiersz, oryginalne_polecenie = zmiana
     kopia = kopia_crontaba(baza.sciezka.parent, stary_crontab, zegar)
-    _zapisz_crontab(polecenia, nowy_crontab)
-    if not czy_przepiety(_odczytaj_crontab(polecenia), automat_id):
+    zapisz_crontab(polecenia, nowy_crontab)
+    if not czy_przepiety(odczytaj_crontab(polecenia), automat_id):
         raise BladSledzenia("nie_przepieto_wpisu", 409)
     with baza.polaczenie:
         baza.polaczenie.execute(
@@ -185,10 +185,10 @@ def wylacz_sledzenie(
         return WynikSledzenia(automat_id, False, None)
     if oryginal is None:
         raise BladSledzenia("brak_oryginalnego_wpisu", 409)
-    stary_crontab = _odczytaj_crontab(polecenia)
+    stary_crontab = odczytaj_crontab(polecenia)
     nowy_crontab = przywroc_wiersz_crontaba(stary_crontab, automat_id, oryginal)
     kopia = kopia_crontaba(baza.sciezka.parent, stary_crontab, zegar)
-    _zapisz_crontab(polecenia, nowy_crontab)
+    zapisz_crontab(polecenia, nowy_crontab)
     with baza.polaczenie:
         baza.polaczenie.execute("UPDATE automat SET sledzony = 0 WHERE id = ?", (automat_id,))
         baza.polaczenie.execute("DELETE FROM sledzenie_cron WHERE automat_id = ?", (automat_id,))
@@ -230,7 +230,7 @@ def napraw_sciezki_w_crontabie(
         return None
     kopia = kopia_crontaba(katalog_danych, odczyt.wyjscie, zegar)
     try:
-        _zapisz_crontab(polecenia, nowy)
+        zapisz_crontab(polecenia, nowy)
     except BladSledzenia:
         log.warning("nie zapisano crontaba z pełną ścieżką pulsatora; kopia: %s", kopia)
         return None

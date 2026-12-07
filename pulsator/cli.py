@@ -10,7 +10,7 @@ from pathlib import Path
 
 import uvicorn
 
-from pulsator import cli_instalacja, cli_komputer, instalacja, kondycja
+from pulsator import cli_instalacja, cli_komputer, cli_zbiorcze, instalacja, kondycja
 from pulsator.baza import Baza
 from pulsator.dostep import (
     DOMYSLNY_HOST,
@@ -149,6 +149,7 @@ def parser_polecen() -> argparse.ArgumentParser:
     nowy = pod.add_parser("nowy", help="zakłada automat ze skilla z danych JSON ze stdin")
     nowy.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
     cli_komputer.dodaj_parser(pod)
+    cli_zbiorcze.dodaj_parser(pod)
     return parser
 
 
@@ -256,6 +257,10 @@ def main(argumenty: list[str] | None = None) -> int:
         return _instalacja(arg)
     if arg.polecenie in ("stan", "automat", "akcja", "skille", "nowy"):
         return _polecenie_json(arg)
+    if arg.polecenie == "akcja-wszystkie":
+        return cli_zbiorcze.wykonaj(
+            arg, otworz_baze, polecenia_systemu(), zegar_systemu(), sciezka_pulsatora()
+        )
     if arg.polecenie == "komputer":
         return cli_komputer.wykonaj_na_bazie(
             arg, otworz_baze, polecenia_systemu(), zegar_systemu(), zrodlo_pakietu

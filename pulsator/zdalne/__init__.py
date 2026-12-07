@@ -18,6 +18,7 @@ from pulsator.zdalne.odpytywacz import (
     petla_zdalnych,
     pobierz_skille_zdalne,
     pobierz_szczegoly_zdalne,
+    sledz_wszystkie_zdalne,
     utworz_automat_zdalny,
     wykonaj_akcje_zdalna,
 )
@@ -51,6 +52,7 @@ __all__ = [
     "pobierz_szczegoly_zdalne",
     "polecenie_pulsatora",
     "rozpoznaj_komputer",
+    "sledz_wszystkie_zdalne",
     "sprawdz_adres",
     "stan_z_migawki",
     "uruchom_pulsator",

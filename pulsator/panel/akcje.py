@@ -1,4 +1,4 @@
-"""Trasy POST akcji automatu: grupa, widoczność, uruchom, wstrzymaj, wznów, usuń i śledź."""
+"""Trasy akcji automatu: grupa, widoczność, sterowanie, śledź i »Śledź wszystkie nieśledzone«."""
 
 import asyncio
 import json
@@ -12,6 +12,9 @@ from pulsator.baza import Baza
 from pulsator.napisy import napisy
 from pulsator.operacje import (
     BladOperacji,
+    lista_id,
+    podglad_sledzenia_wszystkich,
+    sledz_wszystkie_automaty,
     steruj,
     ustaw_widocznosc,
     zmien_grupe,
@@ -19,7 +22,13 @@ from pulsator.operacje import (
 )
 from pulsator.sterowanie import Sterownik
 from pulsator.system import Polecenia
-from pulsator.zdalne import Komputer, odswiez_komputer, rozpoznaj_komputer, wykonaj_akcje_zdalna
+from pulsator.zdalne import (
+    Komputer,
+    odswiez_komputer,
+    rozpoznaj_komputer,
+    sledz_wszystkie_zdalne,
+    wykonaj_akcje_zdalna,
+)
 from pulsator.zegar import Zegar
 
 AKCJE_ZASLEPKI = [
@@ -148,6 +157,37 @@ def trasy_akcji(
             return _odpowiedz_bledu(blad)
         return JSONResponse(wynik)
 
+    async def podglad_wszystkich(zadanie: Request) -> Response:
+        """Lista do okna »Śledź wszystkie nieśledzone« wybranego komputera; niczego nie zmienia."""
+        try:
+            zdalny = rozpoznaj_komputer(baza, zadanie.query_params.get("komputer"))
+            if zdalny is not None:
+                wynik = await asyncio.to_thread(sledz_wszystkie_zdalne, polecenia, zdalny, None)
+            else:
+                wynik = podglad_sledzenia_wszystkich(baza, polecenia)
+        except BladOperacji as blad:
+            return _odpowiedz_bledu(blad)
+        return JSONResponse(wynik)
+
+    async def sledz_wszystkie(zadanie: Request) -> Response:
+        """Kliknięcie »Śledź wszystkie«: przepina dokładnie te automaty, które pokazało okno."""
+        try:
+            zdalny = rozpoznaj_komputer(baza, zadanie.query_params.get("komputer"))
+            try:
+                identyfikatory = lista_id(await zadanie.json())
+            except ValueError:
+                return _blad("nieprawidlowe_dane", 400)
+            if zdalny is not None:
+                wynik = await asyncio.to_thread(
+                    sledz_wszystkie_zdalne, polecenia, zdalny, identyfikatory
+                )
+                await odswiez_komputer(baza, polecenia, zegar, zdalny)
+            else:
+                wynik = sledz_wszystkie_automaty(baza, polecenia, zegar, program, identyfikatory)
+        except BladOperacji as blad:
+            return _odpowiedz_bledu(blad)
+        return JSONResponse(wynik)
+
     async def zaslepka(zadanie: Request) -> Response:
         try:
             rozpoznaj_komputer(baza, zadanie.query_params.get("komputer"))
@@ -164,6 +204,8 @@ def trasy_akcji(
         Route("/api/automat/{id}/wznow", wznow, methods=["POST"]),
         Route("/api/automat/{id}/usun", usun, methods=["POST"]),
         Route("/api/automat/{id}/sledz", sledz, methods=["POST"]),
+        Route("/api/sledzenie/wszystkie", podglad_wszystkich),
+        Route("/api/sledzenie/wszystkie", sledz_wszystkie, methods=["POST"]),
         *[
             Route(f"/api/automat/{{id}}/{akcja}", zaslepka, methods=["POST"])
             for akcja in AKCJE_ZASLEPKI

@@ -125,6 +125,15 @@ header { display: flex; align-items: center; gap: 14px; padding: 12px 20px; back
 .znak { font-size: 11px; border-radius: 4px; padding: 0 5px; font-weight: 600; flex: none; }
 .znak.skill { background: #efe7fd; color: #6b3fd1; }
 .znak.wstrzymany { background: #eef0f3; color: #5b6472; }
+.znak.sledzony { background: var(--ok-jasny); color: var(--ok); }
+/* Przycisk »Śledź wszystkie nieśledzone (N)« nad listą automatów i listy w jego oknie. */
+.pasek-sledzenia { display: flex; justify-content: flex-end; margin: 0 0 10px; }
+.pasek-sledzenia[hidden] { display: none; }
+.pasek-sledzenia button { font: inherit; font-size: 13px; cursor: pointer; border: 1px solid var(--linia); background: var(--karta); color: var(--tekst); border-radius: 8px; padding: 6px 12px; }
+.pasek-sledzenia button:hover { border-color: var(--plan); color: var(--plan); }
+.okno-sledzenie .lista-usun { max-height: 40vh; overflow-y: auto; }
+.okno-sledzenie .powod { display: block; color: var(--cichy); font-size: 12px; }
+.okno-sledzenie .wynik-sledzenia { font-weight: 600; }
 .seria { display: flex; align-items: flex-end; gap: 2px; height: 26px; }
 .seria i { flex: 1; border-radius: 1.5px; min-height: 6px; background: var(--szary-jasny); }
 .seria i.ok { background: var(--ok); }

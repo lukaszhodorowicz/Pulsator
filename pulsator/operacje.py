@@ -11,6 +11,7 @@ from pulsator.napisy import napisy
 from pulsator.nowy_automat import BladNowegoAutomatu, utworz_automat_ze_skilla
 from pulsator.skille import wykryj_skille
 from pulsator.sledzenie import BladSledzenia, wlacz_sledzenie, wylacz_sledzenie
+from pulsator.sledzenie_zbiorcze import podglad_sledzenia, sledz_wszystkie
 from pulsator.sterowanie import BladSterowania, Sterownik
 from pulsator.system import Polecenia
 from pulsator.szczegoly import ILE_PRZEBIEGOW, MAKS_LIMIT, szczegoly_automatu
@@ -131,6 +132,32 @@ def zmien_sledzenie(
         "sledzony": wynik.sledzony,
         "kopia": str(wynik.kopia) if wynik.kopia else None,
     }
+
+
+def podglad_sledzenia_wszystkich(baza: Baza, polecenia: Polecenia) -> dict[str, Any]:
+    """Lista do okna »Śledź wszystkie nieśledzone«; tylko czyta crontab (S45)."""
+    try:
+        return podglad_sledzenia(baza, polecenia).do_slownika()
+    except BladSledzenia as blad:
+        raise BladOperacji.z_klucza(blad.klucz, blad.kod_http) from blad
+
+
+def lista_id(dane: object) -> list[str]:
+    """Niepusta lista id z obiektu `{"id": [...]}`; inaczej błąd nieprawidłowych danych."""
+    lista = dane.get("id") if isinstance(dane, dict) else None
+    if not isinstance(lista, list) or not lista or not all(isinstance(x, str) for x in lista):
+        raise BladOperacji.z_klucza("nieprawidlowe_dane", 400)
+    return [str(x) for x in lista]
+
+
+def sledz_wszystkie_automaty(
+    baza: Baza, polecenia: Polecenia, zegar: Zegar, program: str, identyfikatory: list[str]
+) -> dict[str, Any]:
+    """Włącza śledzenie wskazanych automatów crona jednym zapisem crontaba (S45)."""
+    try:
+        return sledz_wszystkie(baza, polecenia, zegar, identyfikatory, program).do_slownika()
+    except BladSledzenia as blad:
+        raise BladOperacji.z_klucza(blad.klucz, blad.kod_http) from blad
 
 
 def wykonaj_akcje(
