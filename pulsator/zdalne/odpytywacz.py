@@ -134,13 +134,11 @@ def wykonaj_akcje_zdalna(
 def sledz_wszystkie_zdalne(
     polecenia: Polecenia,
     komputer: Komputer,
-    identyfikatory: list[str] | None,
+    identyfikatory: list[str],
     limit_s: float = LIMIT_ODCZYTU_S,
 ) -> dict[str, Any]:
-    """Woła `pulsator akcja-wszystkie sledz --json`: bez listy id podgląd, z listą zmiana."""
+    """Woła `pulsator akcja-wszystkie sledz --json` z listą id na stdin."""
     argumenty = ["akcja-wszystkie", "sledz", "--json"]
-    if identyfikatory is None:
-        return _wywolaj_json(polecenia, komputer.adres_ssh, [*argumenty, "--podglad"], limit_s)
     wejscie = json.dumps({"id": identyfikatory}, ensure_ascii=False)
     return _wywolaj_json(polecenia, komputer.adres_ssh, argumenty, limit_s, wejscie)
 

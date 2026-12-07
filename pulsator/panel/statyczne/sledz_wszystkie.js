@@ -1,38 +1,50 @@
-/* Pulsator: przycisk »Śledź wszystkie nieśledzone (N)« nad listą automatów, okno potwierdzenia i wynik. */
+/* Pulsator: przycisk »Śledź wszystkie (N)« w nagłówku (jedno kliknięcie) i małe okno pominiętych/błędów. */
 'use strict';
 (() => {
-  const pasek = document.getElementById('pasek-sledzenia');
+  const nowy = document.getElementById('nowy');
   const tlo = document.getElementById('tlo-sledzenie');
-  // Otwarte okno: komputer, na którym je otwarto, podgląd z serwera i pominięte do pokazania w wyniku.
-  let okno = null;
+  let oknoOtwarte = false;
+  let wysylaneDla = null;
 
   /* Automaty z crona bez śledzenia na wybranym komputerze; schowanych nie ma w D.automaty. */
   const niesledzone = () => (D?.automaty || []).filter(a => a.zrodlo === 'cron' && a.sledzony === false);
 
   function rysujPrzycisk() {
+    if (wysylaneDla && wysylaneDla.komputer === wybranyKomputer()) return;
     const n = niesledzone().length;
-    pasek.hidden = !n;
-    const html = n ? `<button type="button" id="sledz-wszystkie" data-tip="${esc(N('sledz_wszystkie_tip'))}">${esc(N('sledz_wszystkie_przycisk', { n }))}</button>` : '';
-    if (pasek.dataset.html !== html) { pasek.dataset.html = html; pasek.innerHTML = html; }
+    let guzik = document.getElementById('sledz-wszystkie');
+    if (!n) {
+      if (guzik) guzik.remove();
+      return;
+    }
+    if (!guzik) {
+      guzik = document.createElement('button');
+      guzik.type = 'button';
+      guzik.id = 'sledz-wszystkie';
+      guzik.className = 'drugorzedny';
+      nowy.before(guzik);
+    }
+    guzik.disabled = false;
+    guzik.textContent = N('sledz_wszystkie_przycisk', { n });
+    guzik.dataset.tip = N('sledz_wszystkie_tip', { n });
   }
 
   const pozycje = lista => lista.map(p => `<li>${esc(p.nazwa)}${p.powod ? `<span class="powod">${esc(p.powod)}</span>` : ''}</li>`).join('');
   const sekcja = (klucz, lista, id) => (lista.length ? `<p>${esc(N(klucz))}</p><ul class="lista-usun" id="${id}">${pozycje(lista)}</ul>` : '');
-  function rama(tresc, stopka) {
+
+  function pokazWynik(pominiete, bledy) {
     tlo.innerHTML = `<div class="okno okno-usun okno-sledzenie" role="dialog" aria-modal="true" aria-labelledby="tytul-sledz-wszystkie">
-      <h3 id="tytul-sledz-wszystkie">${esc(N('sledz_wszystkie_tytul'))}</h3>${tresc}
-      <div class="ostrzezenie" id="sledz-wszystkie-blad" role="alert" hidden></div>
-      <div class="stopka-okna">${stopka}</div></div>`;
+      <h3 id="tytul-sledz-wszystkie">${esc(N('sledz_wszystkie_tytul'))}</h3>
+      ${sekcja('sledz_wszystkie_pominiete', pominiete, 'sledz-wszystkie-pominiete')}
+      ${sekcja('sledz_wszystkie_bledy', bledy, 'sledz-wszystkie-bledy')}
+      <div class="stopka-okna"><button type="button" id="sledz-wszystkie-zamknij">${esc(N('sledz_wszystkie_zamknij'))}</button></div></div>`;
+    oknoOtwarte = true;
     tlo.classList.add('otwarte');
-    tlo.querySelector('.stopka-okna button')?.focus();
+    tlo.querySelector('#sledz-wszystkie-zamknij')?.focus();
   }
-  const guzikZamknij = klucz => `<button type="button" id="sledz-wszystkie-anuluj">${esc(N(klucz))}</button>`;
-  function pokazBlad(tekst) {
-    const pole = document.getElementById('sledz-wszystkie-blad');
-    if (pole) { pole.textContent = tekst; pole.hidden = false; } else { komunikat(tekst); }
-  }
+
   function zamknij() {
-    okno = null;
+    oknoOtwarte = false;
     tlo.classList.remove('otwarte');
     tlo.innerHTML = '';
   }
@@ -45,58 +57,46 @@
     return dane;
   }
 
-  async function otworz() {
-    const moje = okno = { komputer: wybranyKomputer(), podglad: null };
-    rama(`<p class="cichy">${esc(N('sledz_wszystkie_wczytuje'))}</p>`, guzikZamknij('sledz_wszystkie_anuluj'));
-    try {
-      moje.podglad = await zapytaj('/api/sledzenie/wszystkie', moje.komputer, { cache: 'no-store' });
-    } catch (err) {
-      if (okno === moje) pokazBlad(N('sledz_wszystkie_blad', { blad: err?.message ?? err }));
-      return;
-    }
-    if (okno !== moje) return;
-    const p = moje.podglad;
-    const lista = p.do_przepiecia.length
-      ? `<p>${esc(N('sledz_wszystkie_opis'))}</p><ul class="lista-usun" id="sledz-wszystkie-lista">${pozycje(p.do_przepiecia)}</ul>
-         <div class="cichy" id="sledz-wszystkie-kopia">${esc(N('sledz_wszystkie_kopia', { katalog: p.katalog_kopii }))}</div>`
-      : `<p>${esc(N('sledz_wszystkie_nic'))}</p>`;
-    rama(lista + sekcja('sledz_wszystkie_pominiete', p.pominiete, 'sledz-wszystkie-pominiete'),
-      guzikZamknij('sledz_wszystkie_anuluj') + (p.do_przepiecia.length
-        ? `<button type="button" class="glowny" id="sledz-wszystkie-potwierdz">${esc(N('sledz_wszystkie_potwierdz'))}</button>` : ''));
-  }
-
-  async function potwierdz(guzik) {
-    const moje = okno;
-    if (!moje?.podglad) return;
-    const napis = guzik.textContent;
-    guzik.disabled = true; guzik.textContent = N('trwa_sledz');
+  async function wykonaj(guzik) {
+    if (wysylaneDla) return;
+    const id = niesledzone().map(a => a.id);
+    if (!id.length) { rysujPrzycisk(); return; }
+    const cel = wybranyKomputer();
+    wysylaneDla = { komputer: cel };
+    guzik.disabled = true;
+    guzik.textContent = N('sledz_wszystkie_trwa');
     let wynik;
     try {
-      wynik = await zapytaj('/api/sledzenie/wszystkie', moje.komputer, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: moje.podglad.do_przepiecia.map(p => p.id) }),
+      wynik = await zapytaj('/api/sledzenie/wszystkie', cel, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id }),
       });
     } catch (err) {
-      if (okno === moje) { guzik.disabled = false; guzik.textContent = napis; pokazBlad(N('sledz_wszystkie_blad', { blad: err?.message ?? err })); }
+      wysylaneDla = null;
+      rysujPrzycisk();
+      komunikat(N('sledz_wszystkie_blad', { blad: err?.message ?? err }));
       return;
     }
     const zdanie = odmiana(wynik.sledzone.length, 'sledz_wszystkie_wynik');
-    const pominiete = [...moje.podglad.pominiete, ...wynik.pominiete];
-    if (typeof window.odswiez === 'function') window.odswiez();
-    if (okno !== moje) { komunikat(zdanie); return; }
-    if (!pominiete.length && !wynik.bledy.length) { zamknij(); komunikat(zdanie); return; }
-    rama(`<p class="wynik-sledzenia" id="sledz-wszystkie-wynik">${esc(zdanie)}</p>`
-      + sekcja('sledz_wszystkie_pominiete', pominiete, 'sledz-wszystkie-pominiete')
-      + sekcja('sledz_wszystkie_bledy', wynik.bledy, 'sledz-wszystkie-bledy'), guzikZamknij('sledz_wszystkie_zamknij'));
+    komunikat(zdanie);
+    if (wynik.pominiete.length || wynik.bledy.length) {
+      pokazWynik(wynik.pominiete, wynik.bledy);
+    }
+    try {
+      if (typeof window.odswiez === 'function') await window.odswiez();
+    } finally {
+      wysylaneDla = null;
+      rysujPrzycisk();
+    }
   }
 
   document.addEventListener('click', e => {
     const t = e.target;
-    if (t.closest('#sledz-wszystkie')) { otworz(); return; }
-    if (t === tlo || t.closest('#sledz-wszystkie-anuluj')) { zamknij(); return; }
-    const guzik = t.closest('#sledz-wszystkie-potwierdz');
-    if (guzik) potwierdz(guzik);
+    const guzik = t.closest('#sledz-wszystkie');
+    if (guzik) { wykonaj(guzik); return; }
+    if (t === tlo || t.closest('#sledz-wszystkie-zamknij')) zamknij();
   });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && okno) zamknij(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && oknoOtwarte) zamknij(); });
   window.addEventListener('pulsator:narysowano', rysujPrzycisk);
 })();

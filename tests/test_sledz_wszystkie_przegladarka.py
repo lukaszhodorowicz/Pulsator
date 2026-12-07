@@ -1,11 +1,10 @@
-"""Test przeglądarki: przycisk »Śledź wszystkie nieśledzone (N)«, okno i plakietki (S45)."""
+"""Test przeglądarki: przycisk »Śledź wszystkie (N)« w nagłówku, jedno kliknięcie i wynik (S45)."""
 
 from typing import Any
 
 from pulsator.baza import Baza
 from pulsator.model import Automat
 from pulsator.napisy import napisy
-from pulsator.sledzenie import KATALOG_KOPII
 from pulsator.sterowanie.cron import DOPISEK
 from tests.przegladarka import otworz_z_klientem
 from tests.test_sledzenie import PROGRAM, UdawanyCrontab
@@ -14,43 +13,65 @@ from tests.test_sledzenie_zbiorcze import CRONTAB, ZWYKLE, ident, klient_panelu,
 PLAKIETKA = '.wiersz[data-id="{}"] .znak.sledzony'
 
 
-def test_S45_przycisk_z_liczba_okno_z_nazwami_i_plakietki_po_potwierdzeniu(
-    przegladarka: Any, baza: Baza
-) -> None:
-    """S45: przycisk z liczbą, okno z listą nazw i kopią; po potwierdzeniu znika, są plakietki."""
+def _nachodza(a: dict[str, float], b: dict[str, float]) -> bool:
+    """Czy dwa prostokąty (getBoundingClientRect) nachodzą na siebie poza tolerancją 0,5 px."""
+    if a["right"] <= b["left"] + 0.5 or b["right"] <= a["left"] + 0.5:
+        return False
+    return not (a["bottom"] <= b["top"] + 0.5 or b["bottom"] <= a["top"] + 0.5)
+
+
+def test_S45_przycisk_w_naglowku_i_jedno_klikniecie_bez_okna(przegladarka: Any, baza: Baza) -> None:
+    """S45: przycisk w header tuż przed #nowy, ta sama wysokość, jedno kliknięcie bez okna."""
     schowany_wiersz = "5 5 * * * /bin/schowany.sh"
     polecenia, zwykle, wstrzymany = przygotuj(baza, CRONTAB + schowany_wiersz + "\n")
     wstaw(baza, schowany_wiersz, "Schowany", schowany=True)
     n = napisy()
     s = otworz_z_klientem(przegladarka, klient_panelu(baza, polecenia))
     try:
-        s.wait_for_selector("#sledz-wszystkie")
+        s.wait_for_selector("header #sledz-wszystkie")
+        assert s.locator(".pasek-sledzenia").count() == 0
         # 3 zwykłe i 1 wstrzymany; śledzony i schowany się nie liczą
         assert s.inner_text("#sledz-wszystkie") == n["sledz_wszystkie_przycisk"].format(n=4)
+        assert s.get_attribute("#sledz-wszystkie", "data-tip") == n["sledz_wszystkie_tip"].format(
+            n=4
+        )
+        # Bezpośrednio przed #nowy w header i ta sama wysokość (różnica do 1 px)
+        tuz_przed = s.evaluate(
+            "() => {"
+            " const b = document.getElementById('sledz-wszystkie');"
+            " const nowy = document.getElementById('nowy');"
+            " return b?.parentElement?.tagName === 'HEADER' && b.nextElementSibling === nowy;"
+            "}"
+        )
+        assert tuz_przed
+        wys_sledz = s.eval_on_selector("#sledz-wszystkie", "e => e.getBoundingClientRect().height")
+        wys_nowy = s.eval_on_selector("#nowy", "e => e.getBoundingClientRect().height")
+        assert abs(wys_sledz - wys_nowy) <= 1.0
+        tlo_przycisku = s.eval_on_selector(
+            "#sledz-wszystkie", "e => getComputedStyle(e).backgroundColor"
+        )
+        assert tlo_przycisku == "rgb(255, 255, 255)"
         assert s.locator(PLAKIETKA.format("cron:faktury")).count() == 1
         assert s.locator(".znak.sledzony").count() == 1
+        # Bez kliknięcia crontab bez zmian (zasada 6)
+        assert polecenia.wywolania.count(["crontab", "-"]) == 0
 
-        s.click("#sledz-wszystkie")
-        s.wait_for_selector("#sledz-wszystkie-potwierdz")
-        nazwy = s.locator("#sledz-wszystkie-lista li").all_inner_texts()
-        assert nazwy == ["Raport", "Zwykły 1", "Zwykły 2", "Zwykły 3"]
-        katalog = str(baza.sciezka.parent / KATALOG_KOPII)
-        assert s.inner_text("#sledz-wszystkie-kopia") == n["sledz_wszystkie_kopia"].format(
-            katalog=katalog
+        # Śledzimy stan przycisku w trakcie żądania: wyłączony z napisem »Włączam…«
+        s.evaluate(
+            "() => {"
+            " const b = document.getElementById('sledz-wszystkie');"
+            " window.__stany = [];"
+            " new MutationObserver(() => window.__stany.push([b.disabled, b.textContent]))"
+            "  .observe(b, { attributes: true, childList: true, characterData: true });"
+            "}"
         )
-        assert s.inner_text("#sledz-wszystkie-potwierdz") == n["sledz_wszystkie_potwierdz"]
-        assert s.inner_text("#sledz-wszystkie-anuluj") == n["sledz_wszystkie_anuluj"]
 
-        # »Anuluj« zamyka okno i niczego nie zmienia (zasada 6)
-        s.click("#sledz-wszystkie-anuluj")
-        s.wait_for_selector("#tlo-sledzenie", state="hidden")
-        assert polecenia.crontab == CRONTAB + schowany_wiersz + "\n"
-
+        # Jedno kliknięcie bez żadnego okna potwierdzenia
         s.click("#sledz-wszystkie")
-        s.wait_for_selector("#sledz-wszystkie-potwierdz")
-        s.click("#sledz-wszystkie-potwierdz")
-        s.wait_for_selector("#tlo-sledzenie", state="hidden")
         s.wait_for_selector("#sledz-wszystkie", state="detached")
+        assert [True, n["sledz_wszystkie_trwa"]] in s.evaluate("() => window.__stany")
+        assert s.locator("#tlo-sledzenie.otwarte").count() == 0
+        assert s.is_hidden("#tlo-sledzenie")
         assert s.inner_text("#komunikat") == n["sledz_wszystkie_wynik_2_4"].format(n=4)
         for automat_id in (*zwykle, wstrzymany):
             plakietka = s.locator(PLAKIETKA.format(automat_id))
@@ -62,35 +83,60 @@ def test_S45_przycisk_z_liczba_okno_z_nazwami_i_plakietki_po_potwierdzeniu(
         s.close()
 
 
-def test_S45_pominiety_z_powodem_w_oknie_i_w_wyniku(przegladarka: Any, baza: Baza) -> None:
-    """S45: wstrzymany bez wiersza jest w oknie jako pominięty z powodem, także po zmianie."""
+def test_S45_pominiety_z_powodem_daje_komunikat_i_male_okno(przegladarka: Any, baza: Baza) -> None:
+    """S45: gdy jednego automatu nie da się przepiąć, pojawia się komunikat i okno z powodem."""
     bez_wstrzymanego = CRONTAB.replace(f"#30 6 * * * /bin/raport.sh  # Raport{DOPISEK}\n", "")
     polecenia, zwykle, _ = przygotuj(baza, bez_wstrzymanego)
     n = napisy()
     s = otworz_z_klientem(przegladarka, klient_panelu(baza, polecenia))
     try:
+        s.wait_for_selector("header #sledz-wszystkie")
         s.click("#sledz-wszystkie")
-        s.wait_for_selector("#sledz-wszystkie-potwierdz")
-        assert len(s.locator("#sledz-wszystkie-lista li").all_inner_texts()) == 3
+        s.wait_for_selector("#tlo-sledzenie.otwarte")
+        assert s.inner_text("#komunikat") == n["sledz_wszystkie_wynik_2_4"].format(n=3)
         pominiety = s.inner_text("#sledz-wszystkie-pominiete li")
         assert "Raport" in pominiety and n["sledz_wstrzymany_bez_wiersza"] in pominiety
-
-        s.click("#sledz-wszystkie-potwierdz")
-        s.wait_for_selector("#sledz-wszystkie-wynik")
-        assert s.inner_text("#sledz-wszystkie-wynik") == n["sledz_wszystkie_wynik_2_4"].format(n=3)
-        assert n["sledz_wstrzymany_bez_wiersza"] in s.inner_text("#sledz-wszystkie-pominiete")
+        assert s.inner_text("#sledz-wszystkie-zamknij") == n["sledz_wszystkie_zamknij"]
         assert s.locator("#sledz-wszystkie-potwierdz").count() == 0
-        s.click("#sledz-wszystkie-anuluj")
+
+        s.click("#sledz-wszystkie-zamknij")
         s.wait_for_selector("#tlo-sledzenie", state="hidden")
         for automat_id in zwykle:
             s.wait_for_selector(PLAKIETKA.format(automat_id))
-        # pominięty dalej jest nieśledzony, więc przycisk zostaje z liczbą 1
+        # Pominięty dalej jest nieśledzony, więc przycisk zostaje z liczbą 1
         assert s.inner_text("#sledz-wszystkie") == n["sledz_wszystkie_przycisk"].format(n=1)
     finally:
         s.close()
 
 
-def test_S45_bez_niesledzonych_z_crona_przycisku_nie_ma(przegladarka: Any, baza: Baza) -> None:
+def test_S45_waski_ekran_390px_przyciski_naglowka_i_szukaj_nie_nachodza(
+    przegladarka: Any, baza: Baza
+) -> None:
+    """S45: przy szerokości 390 px prostokąty przycisków nagłówka i szukania nie nachodzą."""
+    polecenia, _, _ = przygotuj(baza)
+    s = otworz_z_klientem(przegladarka, klient_panelu(baza, polecenia))
+    try:
+        s.set_viewport_size({"width": 390, "height": 844})
+        s.wait_for_selector("header #sledz-wszystkie")
+        s.wait_for_timeout(100)
+        selektory = ["#przelacznik-komputerow", "#sledz-wszystkie", "#nowy", "#dzwonek", "#szukaj"]
+        ramki = [
+            (sel, s.eval_on_selector(sel, "e => e.getBoundingClientRect().toJSON()"))
+            for sel in selektory
+        ]
+        for sel, r in ramki:
+            assert r["left"] >= -0.5, f"{sel} wystaje w lewo: {r}"
+            assert r["right"] <= 390.5, f"{sel} wystaje w prawo: {r}"
+        for i, (sel_a, ra) in enumerate(ramki):
+            for sel_b, rb in ramki[i + 1 :]:
+                assert not _nachodza(ra, rb), f"{sel_a} i {sel_b} nachodzą: {ra} vs {rb}"
+    finally:
+        s.close()
+
+
+def test_S45_bez_niesledzonych_z_crona_przycisku_nie_ma_w_naglowku(
+    przegladarka: Any, baza: Baza
+) -> None:
     """S45: sam launchd (Mac), śledzony cron i schowany nieśledzony cron: N = 0, bez przycisku."""
     polecenia = UdawanyCrontab(f"0 9 1 * * {PROGRAM} uruchom cron:faktury\n", baza.sciezka.parent)
     baza.zapisz_automat(
@@ -101,8 +147,9 @@ def test_S45_bez_niesledzonych_z_crona_przycisku_nie_ma(przegladarka: Any, baza:
     s = otworz_z_klientem(przegladarka, klient_panelu(baza, polecenia))
     try:
         s.wait_for_selector('.wiersz[data-id="launchd:a"]')
+        assert s.locator("header #sledz-wszystkie").count() == 0
         assert s.locator("#sledz-wszystkie").count() == 0
-        assert s.is_hidden("#pasek-sledzenia")
+        assert s.locator(".pasek-sledzenia").count() == 0
         assert s.locator(PLAKIETKA.format("launchd:a")).count() == 0
         assert ident(ZWYKLE[0]) not in s.inner_text("#grupy")
     finally:

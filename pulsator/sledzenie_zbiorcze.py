@@ -10,7 +10,6 @@ from pulsator.model import Automat
 from pulsator.napisy import napisy
 from pulsator.sciezka_nakladki import wywolanie_nakladki
 from pulsator.sledzenie import (
-    KATALOG_KOPII,
     BladSledzenia,
     kopia_crontaba,
     odczytaj_crontab,
@@ -26,7 +25,7 @@ BEZ_WIERSZA = "sledz_wstrzymany_bez_wiersza"
 
 @dataclass(frozen=True)
 class Pozycja:
-    """Automat na liście okna albo wyniku; `powod` to klucz napisu z pl.json."""
+    """Automat na liście wyniku; `powod` to klucz napisu z pl.json."""
 
     id: str
     nazwa: str
@@ -39,22 +38,6 @@ class Pozycja:
 
 def _slowniki(pozycje: Sequence[Pozycja]) -> list[dict[str, str]]:
     return [p.do_slownika() for p in pozycje]
-
-
-@dataclass(frozen=True)
-class PodgladZbiorczy:
-    """To, co pokaże okno potwierdzenia: co się przepnie, co nie i gdzie trafi kopia."""
-
-    do_przepiecia: list[Pozycja]
-    pominiete: list[Pozycja]
-    katalog_kopii: Path
-
-    def do_slownika(self) -> dict[str, Any]:
-        return {
-            "do_przepiecia": _slowniki(self.do_przepiecia),
-            "pominiete": _slowniki(self.pominiete),
-            "katalog_kopii": str(self.katalog_kopii),
-        }
 
 
 @dataclass(frozen=True)
@@ -118,27 +101,6 @@ def _brak_wiersza(automat: Automat) -> Pozycja:
     """Automat bez wiersza w crontabie: wstrzymany jest pominięty, zwykły to błąd."""
     powod = BEZ_WIERSZA if automat.wstrzymany else "brak_wpisu_w_crontabie"
     return Pozycja(automat.id, automat.nazwa, powod)
-
-
-def podglad_sledzenia(baza: Baza, polecenia: Polecenia) -> PodgladZbiorczy:
-    """Widoczne automaty crona bez śledzenia: które da się przepiąć, a które nie i dlaczego.
-
-    Tylko czyta crontab. Automat wstrzymany przez panel da się przepiąć, gdy jego wyłączony
-    wiersz jest w crontabie: dostaje nakładkę i zostaje wstrzymany.
-    """
-    katalog = baza.sciezka.parent / KATALOG_KOPII
-    kandydaci = [
-        a for a in baza.automaty() if a.zrodlo == "cron" and not a.sledzony and not a.schowany
-    ]
-    if not kandydaci:
-        return PodgladZbiorczy([], [], katalog)
-    mapa = _wiersze_automatow(_crontab(polecenia).splitlines())
-    kandydaci.sort(key=lambda a: a.nazwa.lower())
-    return PodgladZbiorczy(
-        [Pozycja(a.id, a.nazwa) for a in kandydaci if a.id in mapa],
-        [_brak_wiersza(a) for a in kandydaci if a.id not in mapa],
-        katalog,
-    )
 
 
 def _z_nakladka(wiersz: _Wiersz, program: str, koniec: str) -> str:

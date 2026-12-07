@@ -11,7 +11,7 @@ from pulsator.napisy import napisy
 from pulsator.nowy_automat import BladNowegoAutomatu, utworz_automat_ze_skilla
 from pulsator.skille import wykryj_skille
 from pulsator.sledzenie import BladSledzenia, wlacz_sledzenie, wylacz_sledzenie
-from pulsator.sledzenie_zbiorcze import podglad_sledzenia, sledz_wszystkie
+from pulsator.sledzenie_zbiorcze import sledz_wszystkie
 from pulsator.sterowanie import BladSterowania, Sterownik
 from pulsator.system import Polecenia
 from pulsator.szczegoly import ILE_PRZEBIEGOW, MAKS_LIMIT, szczegoly_automatu
@@ -132,14 +132,6 @@ def zmien_sledzenie(
         "sledzony": wynik.sledzony,
         "kopia": str(wynik.kopia) if wynik.kopia else None,
     }
-
-
-def podglad_sledzenia_wszystkich(baza: Baza, polecenia: Polecenia) -> dict[str, Any]:
-    """Lista do okna »Śledź wszystkie nieśledzone«; tylko czyta crontab (S45)."""
-    try:
-        return podglad_sledzenia(baza, polecenia).do_slownika()
-    except BladSledzenia as blad:
-        raise BladOperacji.z_klucza(blad.klucz, blad.kod_http) from blad
 
 
 def lista_id(dane: object) -> list[str]:

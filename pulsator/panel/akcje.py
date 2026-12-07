@@ -1,4 +1,4 @@
-"""Trasy akcji automatu: grupa, widoczność, sterowanie, śledź i »Śledź wszystkie nieśledzone«."""
+"""Trasy akcji automatu: grupa, widoczność, sterowanie, śledź i »Śledź wszystkie«."""
 
 import asyncio
 import json
@@ -13,7 +13,6 @@ from pulsator.napisy import napisy
 from pulsator.operacje import (
     BladOperacji,
     lista_id,
-    podglad_sledzenia_wszystkich,
     sledz_wszystkie_automaty,
     steruj,
     ustaw_widocznosc,
@@ -157,20 +156,8 @@ def trasy_akcji(
             return _odpowiedz_bledu(blad)
         return JSONResponse(wynik)
 
-    async def podglad_wszystkich(zadanie: Request) -> Response:
-        """Lista do okna »Śledź wszystkie nieśledzone« wybranego komputera; niczego nie zmienia."""
-        try:
-            zdalny = rozpoznaj_komputer(baza, zadanie.query_params.get("komputer"))
-            if zdalny is not None:
-                wynik = await asyncio.to_thread(sledz_wszystkie_zdalne, polecenia, zdalny, None)
-            else:
-                wynik = podglad_sledzenia_wszystkich(baza, polecenia)
-        except BladOperacji as blad:
-            return _odpowiedz_bledu(blad)
-        return JSONResponse(wynik)
-
     async def sledz_wszystkie(zadanie: Request) -> Response:
-        """Kliknięcie »Śledź wszystkie«: przepina dokładnie te automaty, które pokazało okno."""
+        """Kliknięcie »Śledź wszystkie«: przepina dokładnie podaną listę automatów."""
         try:
             zdalny = rozpoznaj_komputer(baza, zadanie.query_params.get("komputer"))
             try:
@@ -204,7 +191,6 @@ def trasy_akcji(
         Route("/api/automat/{id}/wznow", wznow, methods=["POST"]),
         Route("/api/automat/{id}/usun", usun, methods=["POST"]),
         Route("/api/automat/{id}/sledz", sledz, methods=["POST"]),
-        Route("/api/sledzenie/wszystkie", podglad_wszystkich),
         Route("/api/sledzenie/wszystkie", sledz_wszystkie, methods=["POST"]),
         *[
             Route(f"/api/automat/{{id}}/{akcja}", zaslepka, methods=["POST"])

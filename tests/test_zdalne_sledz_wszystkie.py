@@ -1,4 +1,4 @@
-"""Testy »Śledź wszystkie nieśledzone« na zdalnym komputerze przez udawany ssh (S45)."""
+"""Testy »Śledź wszystkie« na zdalnym komputerze przez udawany ssh (S45)."""
 
 import json
 from pathlib import Path
@@ -52,24 +52,15 @@ def test_S45_sledz_wszystkie_na_zdalnym_przepina_podane_id_i_odswieza_migawke(
     wstaw_komputer(baza, "vps", "vps")
     klient = klient_panelu(baza, udawany_ssh)
 
-    podglad = klient.get("/api/sledzenie/wszystkie?komputer=vps")
-    assert podglad.status_code == 200
-    dane = podglad.json()
-    assert [p["nazwa"] for p in dane["do_przepiecia"]] == ["Kopia na VPS", "Poczta", "Porządki"]
-    assert dane["pominiete"] == []
-    katalog_kopii = Path(dane["katalog_kopii"])
-    assert katalog_kopii == sciezka_zdalnej.parent / "kopie-crontaba"
-    assert "--podglad" in udawany_ssh.wywolania()[-1]["polecenie"]
-    assert plik_crona.read_text(encoding="utf-8") == f"{WIERSZ_CRONA}{DRUGI}\n{TRZECI}\n"
-
     # Zmienia się dokładnie to, co poszło w liście id: trzeci automat zostaje bez śledzenia.
+    katalog_kopii = sciezka_zdalnej.parent / "kopie-crontaba"
     odp = klient.post("/api/sledzenie/wszystkie?komputer=vps", json={"id": [pierwszy, drugi]})
     assert odp.status_code == 200, odp.text
     wynik = odp.json()
     assert [p["id"] for p in wynik["sledzone"]] == [pierwszy, drugi]
     assert wynik["pominiete"] == [] and wynik["bledy"] == []
     polecenia_ssh = [w["polecenie"] for w in udawany_ssh.wywolania()]
-    zmiany = [p for p in polecenia_ssh if "akcja-wszystkie sledz" in p and "--podglad" not in p]
+    zmiany = [p for p in polecenia_ssh if "akcja-wszystkie sledz" in p]
     assert len(zmiany) == 1
 
     crontab = plik_crona.read_text(encoding="utf-8").splitlines()
@@ -111,7 +102,6 @@ def test_S45_bledne_dane_i_nieznany_komputer_nie_wolaja_ssh(
         headers={"Content-Type": "application/json"},
     )
     assert zle.status_code == 400
-    assert klient.get("/api/sledzenie/wszystkie?komputer=nieznany").status_code == 404
     nieznany = klient.post("/api/sledzenie/wszystkie?komputer=nieznany", json={"id": ["cron:x"]})
     assert nieznany.status_code == 404
     assert udawany_ssh.wywolania() == []

@@ -1,4 +1,4 @@
-"""Testy »Śledź wszystkie nieśledzone«: jeden przebieg po crontabie, podgląd i API (S45)."""
+"""Testy »Śledź wszystkie«: jeden przebieg po crontabie i API (S45)."""
 
 from pathlib import Path
 
@@ -10,7 +10,7 @@ from pulsator.model import Automat
 from pulsator.napisy import napisy
 from pulsator.panel import utworz_aplikacje
 from pulsator.sledzenie import KATALOG_KOPII, BladSledzenia
-from pulsator.sledzenie_zbiorcze import podglad_sledzenia, sledz_wszystkie
+from pulsator.sledzenie_zbiorcze import sledz_wszystkie
 from pulsator.sterowanie.cron import DOPISEK
 from pulsator.system import WynikPolecenia
 from pulsator.zegar import StalyZegar
@@ -196,47 +196,29 @@ def test_S45_odczyt_po_zapisie_decyduje_o_bazie(baza: Baza) -> None:
     assert set(oryginaly(baza)) == {zwykle[0], zwykle[2]}
 
 
-def test_S45_podglad_nie_liczy_schowanych_i_niczego_nie_zapisuje(baza: Baza) -> None:
-    """S45: podgląd pokazuje nieśledzone widoczne automaty crona; schowany się nie liczy."""
+def test_S45_stan_nie_liczy_schowanych_i_niczego_nie_zapisuje(baza: Baza) -> None:
+    """S45: /api/stan podaje widoczne nieśledzone automaty crona; schowany się nie liczy."""
     schowany_wiersz = "5 5 * * * /bin/schowany.sh"
     polecenia, zwykle, wstrzymany = przygotuj(baza, CRONTAB + schowany_wiersz + "\n")
-    schowany = wstaw(baza, schowany_wiersz, "Schowany", schowany=True)
+    wstaw(baza, schowany_wiersz, "Schowany", schowany=True)
     zgubiony = wstaw(baza, "1 1 * * * /bin/zgubiony.sh", "Zgubiony", wstrzymany=True)
-
-    podglad = podglad_sledzenia(baza, polecenia)
-
-    assert {p.id for p in podglad.do_przepiecia} == {*zwykle, wstrzymany}
-    assert schowany not in {p.id for p in [*podglad.do_przepiecia, *podglad.pominiete]}
-    assert [(p.id, p.powod) for p in podglad.pominiete] == [
-        (zgubiony, "sledz_wstrzymany_bez_wiersza")
-    ]
-    assert podglad.katalog_kopii == baza.sciezka.parent / KATALOG_KOPII
-    assert zapisy(polecenia) == 0 and not podglad.katalog_kopii.exists()
 
     klient = klient_panelu(baza, polecenia)
     stan = klient.get("/api/stan").json()
     niesledzone = [a for a in stan["automaty"] if a["zrodlo"] == "cron" and not a["sledzony"]]
     assert {a["id"] for a in niesledzone} == {*zwykle, wstrzymany, zgubiony}
+    assert zapisy(polecenia) == 0
+    assert not (baza.sciezka.parent / KATALOG_KOPII).exists()
 
 
-def test_S45_api_podglad_i_zmiana_zwracaja_nazwy_powody_i_kopie(baza: Baza) -> None:
-    """S45: GET daje listę do okna, POST przepina dokładnie podane id i zwraca wynik słowami."""
-    polecenia, zwykle, wstrzymany = przygotuj(baza)
+def test_S45_api_zmiana_zwraca_nazwy_powody_i_kopie(baza: Baza) -> None:
+    """S45: POST przepina dokładnie podane id i zwraca wynik słowami; GET podglądu nie istnieje."""
+    polecenia, zwykle, _ = przygotuj(baza)
     zgubiony = wstaw(baza, "1 1 * * * /bin/zgubiony.sh", "Zgubiony", wstrzymany=True)
     klient = klient_panelu(baza, polecenia)
     n = napisy()
 
-    podglad = klient.get("/api/sledzenie/wszystkie")
-    assert podglad.status_code == 200
-    dane = podglad.json()
-    assert sorted(p["nazwa"] for p in dane["do_przepiecia"]) == [
-        "Raport", "Zwykły 1", "Zwykły 2", "Zwykły 3",
-    ]  # fmt: skip
-    assert dane["pominiete"] == [
-        {"id": zgubiony, "nazwa": "Zgubiony", "powod": n["sledz_wstrzymany_bez_wiersza"]}
-    ]
-    assert dane["katalog_kopii"] == str(baza.sciezka.parent / KATALOG_KOPII)
-    assert zapisy(polecenia) == 0  # zasada 6: sam podgląd niczego nie zmienia
+    assert klient.get("/api/sledzenie/wszystkie").status_code == 405
 
     for zle in ({}, {"id": []}, {"id": "cron:x"}, {"id": [1]}, []):
         assert klient.post("/api/sledzenie/wszystkie", json=zle).status_code == 400
@@ -249,7 +231,10 @@ def test_S45_api_podglad_i_zmiana_zwracaja_nazwy_powody_i_kopie(baza: Baza) -> N
         {"id": zwykle[0], "nazwa": "Zwykły 1"},
         {"id": zwykle[2], "nazwa": "Zwykły 3"},
     ]
-    assert wynik["pominiete"] == dane["pominiete"] and wynik["bledy"] == []
+    assert wynik["pominiete"] == [
+        {"id": zgubiony, "nazwa": "Zgubiony", "powod": n["sledz_wstrzymany_bez_wiersza"]}
+    ]
+    assert wynik["bledy"] == []
     assert Path(wynik["kopia"]).read_text(encoding="utf-8") == CRONTAB
     assert zapisy(polecenia) == 1
     assert ZWYKLE[1] in polecenia.crontab  # automat spoza listy zostaje bez zmian
