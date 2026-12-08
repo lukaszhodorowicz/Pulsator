@@ -1,13 +1,33 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "pulsator"
 version = "0.1.0"
-description = "Monitor automatów w tle i zakładanie automatów ze skilli Claude Code."
+description = "Dashboard for every scheduled job on your computers: cron, systemd timers, launchd and Windows Task Scheduler."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = ["cron", "crontab", "systemd", "launchd", "task-scheduler", "monitoring", "dashboard", "claude-code"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Web Environment",
+    "Intended Audience :: System Administrators",
+    "Intended Audience :: Developers",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: System :: Monitoring",
+]
 requires-python = ">=3.12"
 dependencies = ["starlette", "uvicorn"]
+
+[project.urls]
+Homepage = "https://github.com/lukaszhodorowicz/Pulsator"
+Issues = "https://github.com/lukaszhodorowicz/Pulsator/issues"
+Changelog = "https://github.com/lukaszhodorowicz/Pulsator/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 dev = ["pytest", "httpx", "ruff", "pyright", "playwright"]

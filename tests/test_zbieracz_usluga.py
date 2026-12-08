@@ -38,7 +38,7 @@ JEDNOSTKA = Path("dom") / ".config" / "systemd" / "user" / "pulsator.service"
 KATALOG_LAUNCHD = Path("dom") / "Library" / "LaunchAgents"
 PLIST_PANEL = "pl.pulsator.panel.plist"
 PLIST_ZBIERACZ = "pl.pulsator.zbieracz.plist"
-README = Path(__file__).resolve().parent.parent / "README.md"
+README = Path(__file__).resolve().parent.parent / "README.pl.md"
 
 
 class UdawaneZrodlo:

@@ -3,7 +3,7 @@
 from pathlib import Path
 
 ADRES = "git+https://github.com/lukaszhodorowicz/Pulsator"
-README = Path(__file__).resolve().parent.parent / "README.md"
+README = Path(__file__).resolve().parent.parent / "README.pl.md"
 
 
 def test_readme_bez_wypelniacza_adresu() -> None:
@@ -43,3 +43,28 @@ def test_readme_rozdzial_wiele_komputerow_z_wymaganiem_klucza_ssh() -> None:
         "pulsator komputer usun <nazwa> [--odinstaluj]",
     ):
         assert polecenie in sekcja
+
+
+README_EN = README.parent / "README.md"
+
+
+def test_readme_angielski_z_angielskimi_poleceniami() -> None:
+    """README.md po angielsku: instalacja, aktualizacja i komputery angielskimi nazwami poleceń."""
+    tekst = README_EN.read_text(encoding="utf-8")
+    assert f"uv tool install {ADRES} && pulsator install" in tekst
+    assert f"pipx install {ADRES} && pulsator install" in tekst
+    assert "uv tool upgrade pulsator && pulsator install" in tekst
+    for polecenie in (
+        "pulsator computer add <address> [--name NAME]",
+        "pulsator computer list",
+        "pulsator computer update <name>",
+        "pulsator computer remove <name> [--uninstall]",
+    ):
+        assert polecenie in tekst
+
+
+def test_readme_przelacznik_jezyka_w_obu_plikach() -> None:
+    """Oba README zaczynają się przełącznikiem języka."""
+    linia = "[English](README.md) · [Polski](README.pl.md)"
+    assert linia in README_EN.read_text(encoding="utf-8")
+    assert linia in README.read_text(encoding="utf-8")

@@ -13,7 +13,7 @@ from pulsator.zegar import StalyZegar
 from tests.conftest import TERAZ, TESTOWA_WERSJA, nowy_dostep, zaloguj
 from tests.przegladarka import Otworz
 
-README = Path(__file__).resolve().parent.parent / "README.md"
+README = Path(__file__).resolve().parent.parent / "README.pl.md"
 
 
 def _klient(baza: Baza) -> TestClient:
