@@ -7,6 +7,7 @@ from collections.abc import Callable
 from typing import Any
 
 from pulsator.baza import Baza
+from pulsator.cli_nazwy import Budowa
 from pulsator.operacje import (
     BladOperacji,
     lista_id,
@@ -16,13 +17,12 @@ from pulsator.system import Polecenia
 from pulsator.zegar import Zegar
 
 
-def dodaj_parser(pod: Any) -> None:
+def dodaj_parser(pod: Any, b: Budowa) -> None:
     """Dodaje podpolecenie `akcja-wszystkie`; woła je przez SSH panel komputera głównego."""
-    p = pod.add_parser(
-        "akcja-wszystkie",
-        help='akcja na wielu automatach naraz; listę id bierze ze stdin jako JSON {"id": [...]}',
+    p = b.polecenie(pod, "akcja-wszystkie")
+    p.add_argument(
+        "czynnosc", metavar=b.metavar("czynnosc"), help=b.pomoc("czynnosc_akcja_wszystkie")
     )
-    p.add_argument("czynnosc", help="sledz: włącza śledzenie wyniku automatów z crona")
     p.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
 
 

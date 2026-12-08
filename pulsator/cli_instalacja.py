@@ -8,19 +8,19 @@ from collections.abc import Callable
 
 from pulsator import instalacja
 from pulsator.baza import Baza
+from pulsator.cli_nazwy import Budowa
 from pulsator.instalacja.pelna import Wynik, zainstaluj_i_sprawdz
+from pulsator.napisy import napisy
 from pulsator.napisy.jezyk import ZMIENNA, jezyk_instalacji
 from pulsator.system import Polecenia
 from pulsator.wersja import Wersja
 from pulsator.zegar import Zegar
 
 
-def dodaj_flage_jezyka(parser: argparse.ArgumentParser) -> None:
+def dodaj_flage_jezyka(parser: argparse.ArgumentParser, b: Budowa) -> None:
     """Flaga, z którą startuje usługa: język tylko z katalogu danych, bez PULSATOR_LANG."""
     parser.add_argument(
-        instalacja.FLAGA_JEZYKA_Z_DANYCH,
-        action="store_true",
-        help="pomija PULSATOR_LANG i bierze język zapisany w katalogu danych (tak startuje usługa)",
+        instalacja.FLAGA_JEZYKA_Z_DANYCH, action="store_true", help=b.pomoc("jezyk_z_danych")
     )
 
 
@@ -44,7 +44,7 @@ def wykonaj(
     try:
         if arg.polecenie == "odinstaluj":
             instalacja.odinstaluj(kontekst_instalacji(), polecenia, baza)
-            print("Pulsator odinstalowany; dane i hasło zostały w " + str(baza.sciezka.parent))
+            print(napisy()["cli_odinstalowany"].format(katalog=baza.sciezka.parent))
             return 0
         kontekst = kontekst_instalacji(arg.host, arg.port)
         jezyk_instalacji(getattr(arg, "jezyk", None), kontekst.dane)
@@ -58,7 +58,7 @@ def wykonaj(
         print(linia)
     port = wynik.kontekst.port
     if not arg.zdalny:
-        print(f"Pulsator zainstalowany ({wynik.gdzie}). Panel: http://<adres komputera>:{port}")
+        print(napisy()["cli_zainstalowany"].format(gdzie=wynik.gdzie, port=port))
         return 0
     return _wynik_zdalny(wynik, wersja())
 
@@ -66,7 +66,7 @@ def wykonaj(
 def _wynik_zdalny(wynik: Wynik, wersja: Wersja) -> int:
     """Opis dla człowieka, a w ostatniej linii JSON dla Pulsatora, który instalował przez SSH."""
     kontekst = wynik.kontekst
-    print(f"Pulsator zainstalowany ({wynik.gdzie}). Sam zbieracz bez serwera WWW i portu.")
+    print(napisy()["cli_zainstalowany_zdalnie"].format(gdzie=wynik.gdzie))
     opis = {
         "wersja": wersja.numer,
         "commit": wersja.commit,

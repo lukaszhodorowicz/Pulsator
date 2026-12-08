@@ -16,6 +16,8 @@ Przy pierwszej instalacji `pulsator zainstaluj` pyta o hasło panelu (zmienisz j
 
 Język panelu i komunikatów (polski albo angielski): `pulsator zainstaluj --jezyk pl` albo `--jezyk en` zapisuje go w katalogu danych. Bez flagi pierwsza instalacja zapisuje język systemu (`LC_ALL`, `LC_MESSAGES`, `LANG`; na Windowsie ustawienia regionalne), a kolejna zostawia zapisany. Język zmienisz też przełącznikiem „English · Polski” w stopce panelu, bez restartu. Zmienna `PULSATOR_LANG=pl|en` wygrywa z zapisanym językiem (usługa systemd, launchd i Harmonogramu Windows startuje z flagą `--jezyk-z-danych`, która ją pomija, więc używa zapisanego). Grupa dobrana przy wykryciu automatu zostaje w języku z chwili wykrycia, więc po zmianie języka stara grupa (np. „Inne”) stoi obok nowej („Other”) jako zwykła grupa; przenieś automaty do nowej, jeśli chcesz.
 
+Każde polecenie ma też nazwę angielską, która działa tak samo jak polska: `install` (`zainstaluj`), `uninstall`, `password`, `collect`, `run`, `status`, `job`, `action`, `action-all`, `skills`, `new`, `computer add|list|update|remove`; flagi `--name`, `--uninstall`, `--remote`, `--lang`, `--timeout-min`, `--group`, `--skip`; czynności akcji `run`, `pause`, `resume`, `remove`, `track`, `group`. `pulsator --help` i pomoc podpoleceń wypisują się w bieżącym języku. Pulsator sam zapisuje w crontabie i wysyła przez SSH tylko nazwy polskie, więc starsze instalacje i wpisy działają bez zmian.
+
 Pulsator startuje razem z komputerem:
 
 - **Linux:** usługa użytkownika systemd `pulsator.service`. Instalacja włącza `loginctl enable-linger`, dzięki czemu panel działa po restarcie, zanim ktokolwiek się zaloguje. Jeśli system odmówi, uruchom `sudo loginctl enable-linger $USER` i powtórz `pulsator zainstaluj`.

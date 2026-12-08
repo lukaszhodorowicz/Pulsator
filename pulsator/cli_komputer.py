@@ -6,6 +6,7 @@ from collections.abc import Callable
 from typing import Any
 
 from pulsator.baza import Baza
+from pulsator.cli_nazwy import Budowa
 from pulsator.napisy import napisy
 from pulsator.system import Polecenia
 from pulsator.wersja import ZrodloKodu
@@ -14,29 +15,25 @@ from pulsator.zdalne.komputery import BladKomputera, lista_komputerow
 from pulsator.zegar import Zegar
 
 
-def dodaj_parser(pod: Any) -> None:
+def dodaj_parser(pod: Any, b: Budowa) -> None:
     """Dokłada do parsera polecenie `komputer` z czterema czynnościami."""
-    komputer = pod.add_parser(
-        "komputer", help="zdalne komputery z Pulsatorem obsługiwane przez SSH"
+    komputer = b.polecenie(pod, "komputer")
+    czynnosci = b.podpolecenia(komputer, "czynnosc_komputera", True, "czynnosc")
+    dodaj = b.polecenie(czynnosci, "dodaj", "komputer_dodaj", komputera=True)
+    dodaj.add_argument("adres", metavar=b.metavar("adres"), help=b.pomoc("adres"))
+    b.flaga(
+        dodaj,
+        "--nazwa",
+        default=None,
+        metavar=b.metavar("nazwa").upper(),
+        help=b.pomoc("nazwa_komputera"),
     )
-    czynnosci = komputer.add_subparsers(dest="czynnosc_komputera", required=True)
-    dodaj = czynnosci.add_parser(
-        "dodaj", help="instaluje Pulsatora na komputerze pod adresem SSH i dodaje go do listy"
-    )
-    dodaj.add_argument("adres", help="nazwa z ~/.ssh/config albo użytkownik@host")
-    dodaj.add_argument("--nazwa", default=None, help="nazwa komputera w panelu (domyślnie host)")
-    czynnosci.add_parser("lista", help="wypisuje dodane komputery")
-    zaktualizuj = czynnosci.add_parser(
-        "zaktualizuj", help="instaluje tam wersję z tego komputera, gdy commit się różni"
-    )
-    zaktualizuj.add_argument("nazwa")
-    usun = czynnosci.add_parser("usun", help="wypisuje komputer z listy")
-    usun.add_argument("nazwa")
-    usun.add_argument(
-        "--odinstaluj",
-        action="store_true",
-        help="najpierw woła tam `pulsator odinstaluj` (dane tam zostają)",
-    )
+    b.polecenie(czynnosci, "lista", "komputer_lista", komputera=True)
+    zaktualizuj = b.polecenie(czynnosci, "zaktualizuj", "komputer_zaktualizuj", komputera=True)
+    zaktualizuj.add_argument("nazwa", metavar=b.metavar("nazwa"), help=b.pomoc("nazwa"))
+    usun = b.polecenie(czynnosci, "usun", "komputer_usun", komputera=True)
+    usun.add_argument("nazwa", metavar=b.metavar("nazwa"), help=b.pomoc("nazwa"))
+    b.flaga(usun, "--odinstaluj", action="store_true", help=b.pomoc("odinstaluj_zdalnie"))
 
 
 def _postep(linia: str) -> None:

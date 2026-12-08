@@ -12,9 +12,8 @@ import uvicorn
 
 from pulsator import cli_instalacja, cli_komputer, cli_zbiorcze, instalacja, kondycja, tlo
 from pulsator.baza import Baza
+from pulsator.cli_parser import rozbierz
 from pulsator.dostep import (
-    DOMYSLNY_HOST,
-    DOMYSLNY_PORT,
     MIN_DLUGOSC_HASLA,
     BrakHasla,
     Dostep,
@@ -23,7 +22,7 @@ from pulsator.dostep import (
 )
 from pulsator.harmonogram import Harmonogram, domyslny_harmonogram, sciezka_pulsatora
 from pulsator.nakladka import limit_s, uruchom_automat
-from pulsator.napisy.jezyk import JEZYKI
+from pulsator.napisy import napisy
 from pulsator.operacje import (
     BladOperacji,
     pobierz_skille,
@@ -36,7 +35,6 @@ from pulsator.panel import utworz_aplikacje
 from pulsator.panel.leniwy_harmonogram import LeniwyHarmonogram
 from pulsator.sterowanie import Sterownik, domyslne_sterowniki
 from pulsator.system import Polecenia, SystemowePolecenia
-from pulsator.szczegoly import ILE_PRZEBIEGOW
 from pulsator.wersja import opis_wersji, ustal_wersje, zrodlo_kodu
 from pulsator.zegar import SystemowyZegar, Zegar
 
@@ -51,11 +49,6 @@ pytaj_o_haslo = getpass.getpass
 czekaj = time.sleep
 zrodlo_pakietu = zrodlo_kodu
 zrodla_systemu = tlo.domyslne_zrodla
-BRAK_HASLA = (
-    "Panel nie wystartuje bez hasła. Ustaw je poleceniem:\n"
-    "    pulsator haslo\n"
-    "a potem uruchom ponownie: pulsator panel"
-)
 
 
 def polecenia_systemu() -> Polecenia:
@@ -97,84 +90,18 @@ def _drukuj_json(dane: object) -> None:
     print(json.dumps(dane, ensure_ascii=False))
 
 
-def parser_polecen() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        prog="pulsator", description="Monitor automatów w tle i automaty ze skilli Claude Code."
-    )
-    parser.add_argument(
-        "--version",
-        action="store_true",
-        help="wypisuje wersję Pulsatora (numer, commit, data commita) i kończy",
-    )
-    parser.add_argument("--json", action="store_true", help="wydruk w formacie JSON")
-    cli_instalacja.dodaj_flage_jezyka(parser)
-    pod = parser.add_subparsers(dest="polecenie", required=False)
-    panel = pod.add_parser("panel", help="uruchamia serwer panelu")
-    panel.add_argument(
-        "--host", default=DOMYSLNY_HOST, help="adres nasłuchu (domyślnie wszystkie adresy)"
-    )
-    panel.add_argument("--port", type=int, default=DOMYSLNY_PORT)
-    pod.add_parser("zbieraj", help="zbiera automaty i przebiegi w tle bez serwera WWW")
-    pod.add_parser("haslo", help="ustawia albo zmienia hasło panelu")
-    uruchom = pod.add_parser("uruchom", help="nakładka przebiegu automatu")
-    uruchom.add_argument("id", help="identyfikator automatu")
-    uruchom.add_argument(
-        "--limit-min",
-        type=float,
-        default=None,
-        help="limit czasu przebiegu w minutach (domyślnie z ustawień, inaczej 60)",
-    )
-    zainstaluj = pod.add_parser(
-        "zainstaluj", help="zakłada usługę panelu startującą z maszyną; pyta o hasło panelu"
-    )
-    zainstaluj.add_argument("--host", default=instalacja.DOMYSLNY_HOST)
-    zainstaluj.add_argument("--port", type=int, default=instalacja.DOMYSLNY_PORT)
-    zainstaluj.add_argument(
-        "--zdalny",
-        action="store_true",
-        help="instalacja przez SSH: usługa samego zbieracza bez serwera WWW i portu, "
-        "bez pytania o hasło, na końcu linia JSON z wersją",
-    )
-    zainstaluj.add_argument(
-        "--jezyk",
-        choices=JEZYKI,
-        default=None,
-        help="język panelu i komunikatów zapisany w katalogu danych "
-        "(domyślnie przy pierwszej instalacji język systemu, potem zapisany)",
-    )
-    pod.add_parser("odinstaluj", help="usuwa usługę panelu i autostart; dane zostają")
-    stan = pod.add_parser("stan", help="wypisuje bieżący stan automatów jako JSON")
-    stan.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
-    automat = pod.add_parser("automat", help="wypisuje szczegóły pojedynczego automatu jako JSON")
-    automat.add_argument("id", help="identyfikator automatu")
-    automat.add_argument("--limit", type=int, default=ILE_PRZEBIEGOW)
-    automat.add_argument("--pomin", type=int, default=0)
-    automat.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
-    akcja = pod.add_parser("akcja", help="wykonuje akcję na pojedynczym automacie")
-    akcja.add_argument("id", help="identyfikator automatu")
-    akcja.add_argument("czynnosc", help="uruchom, wstrzymaj, wznow, usun, sledz, ...")
-    akcja.add_argument("--grupa", default=None, help="docelowa nazwa grupy dla akcji grupa")
-    akcja.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
-    skille = pod.add_parser("skille", help="wypisuje listę skilli tego komputera jako JSON")
-    skille.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
-    nowy = pod.add_parser("nowy", help="zakłada automat ze skilla z danych JSON ze stdin")
-    nowy.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
-    cli_komputer.dodaj_parser(pod)
-    cli_zbiorcze.dodaj_parser(pod)
-    return parser
-
-
 def ustaw_haslo_panelu() -> int:
     """Pyta dwa razy o hasło i zapisuje jego skrót w pliku ustawień w katalogu danych."""
-    haslo = pobierz_haslo("Nowe hasło panelu: ")
+    n = napisy()
+    haslo = pobierz_haslo(n["cli_haslo_nowe"])
     if len(haslo) < MIN_DLUGOSC_HASLA:
-        print(f"Hasło musi mieć co najmniej {MIN_DLUGOSC_HASLA} znaków.", file=sys.stderr)
+        print(n["cli_haslo_za_krotkie"].format(ile=MIN_DLUGOSC_HASLA), file=sys.stderr)
         return 1
-    if pobierz_haslo("Powtórz hasło: ") != haslo:
-        print("Hasła się różnią, nic nie zmieniłem.", file=sys.stderr)
+    if pobierz_haslo(n["cli_haslo_powtorz"]) != haslo:
+        print(n["cli_hasla_rozne"], file=sys.stderr)
         return 1
     plik = ustaw_haslo(haslo, sciezka_ustawien())
-    print(f"Hasło ustawione (skrót w {plik}). Uruchom: pulsator panel")
+    print(n["cli_haslo_ustawione"].format(plik=plik))
     return 0
 
 
@@ -183,7 +110,7 @@ def uruchom_panel(host: str, port: int) -> int:
     try:
         dostep = Dostep.z_pliku(zegar, sciezka_ustawien())
     except BrakHasla:
-        print(BRAK_HASLA, file=sys.stderr)
+        print(napisy()["cli_brak_hasla"], file=sys.stderr)
         return 1
     polecenia = polecenia_systemu()
     aplikacja = utworz_aplikacje(
@@ -258,8 +185,7 @@ def _polecenie_json(arg: argparse.Namespace) -> int:
 
 
 def main(argumenty: list[str] | None = None) -> int:
-    parser = parser_polecen()
-    arg = parser.parse_args(argumenty)
+    parser, arg = rozbierz(argumenty)
     cli_instalacja.jezyk_uslugi(arg)
     if arg.version:
         wersja = ustal_wersje(polecenia_systemu())
@@ -269,7 +195,7 @@ def main(argumenty: list[str] | None = None) -> int:
             print(opis_wersji(wersja))
         parser.exit(0)
     if not arg.polecenie:
-        parser.error("wymagane podpolecenie")
+        parser.error(napisy()["cli_wymagane_podpolecenie"])
     if arg.polecenie == "panel":
         return uruchom_panel(arg.host, arg.port)
     if arg.polecenie == "zbieraj":
