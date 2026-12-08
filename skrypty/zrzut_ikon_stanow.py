@@ -18,6 +18,7 @@ from starlette.testclient import TestClient
 from pulsator.baza import Baza
 from pulsator.napisy.jezyk import JEZYKI
 from pulsator.napisy.jezyk import ZMIENNA as ZMIENNA_JEZYKA
+from pulsator.opis_pory import przeloz_kiedy
 from pulsator.panel import utworz_aplikacje
 from pulsator.zegar import StalyZegar
 from tests.conftest import TERAZ, nowy_dostep, zaloguj
@@ -27,14 +28,17 @@ STANY = ["dziala", "padlo", "spozniony", "bez_wyniku", "czeka", "chodzi", "stoi"
 WYNIKI = ["zablokowany", "pominiety", "ruszyl", "blad", "udany"]
 
 
-def _stan() -> dict[str, Any]:
-    """Grupa z automatem w każdym stanie, jeden wstrzymany; błąd i spóźnienie w zdarzeniach."""
+def stan_zrzutu() -> dict[str, Any]:
+    """Grupa z automatem w każdym stanie, jeden wstrzymany; błąd i spóźnienie w zdarzeniach.
+
+    Opis pory idzie przez `przeloz_kiedy` jak w prawdziwym /api/stan, więc jest w języku zrzutu.
+    """
     automaty = [automat(s, "Każdy stan", s, nazwa=f"stan: {s}") for s in STANY]
     automaty[1]["bledy_lista"] = [chwila(-10)]
     automaty[2]["ostatni"] = {"t": chwila(-90), "wynik": "udany"}
     automaty.append(automat("pauza", "Każdy stan", "dziala", nazwa="wstrzymany", wstrzymany=True))
     automaty[0]["nazwa"] = "stan: dziala (szczegóły obok)"
-    return udawany_stan(*automaty)
+    return przeloz_kiedy(udawany_stan(*automaty))
 
 
 def zrob_zrzut(cel: Path) -> None:
@@ -44,7 +48,7 @@ def zrob_zrzut(cel: Path) -> None:
         dodaj(baza, "dziala", "Każdy stan", WYNIKI, nazwa="stan: dziala")
         aplikacja = utworz_aplikacje(baza=baza, zegar=StalyZegar(TERAZ), dostep=nowy_dostep())
         klient = zaloguj(TestClient(aplikacja))
-        stan = json.dumps(_stan())
+        stan = json.dumps(stan_zrzutu())
 
         def obsluz(route: Any) -> None:
             czesci = urlsplit(route.request.url)
