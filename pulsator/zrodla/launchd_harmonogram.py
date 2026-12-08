@@ -5,43 +5,12 @@ from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta
 from typing import Any
 
+from pulsator.napisy import napisy
+from pulsator.zrodla.wzor_crona import JEZYK_OPISU
+
 RegulaKalendarza = Mapping[str, Any]
 KalendarzLaunchd = RegulaKalendarza | Sequence[RegulaKalendarza]
 
-DNI_TYGODNIA = {
-    0: "niedziela",
-    1: "poniedziałek",
-    2: "wtorek",
-    3: "środa",
-    4: "czwartek",
-    5: "piątek",
-    6: "sobota",
-    7: "niedziela",
-}
-SKROTY_DNI = {
-    0: "nd",
-    1: "pn",
-    2: "wt",
-    3: "śr",
-    4: "czw",
-    5: "pt",
-    6: "sob",
-    7: "nd",
-}
-MIESIACE_MIEJSCOWNIK = {
-    1: "w styczniu",
-    2: "w lutym",
-    3: "w marcu",
-    4: "w kwietniu",
-    5: "w maju",
-    6: "w czerwcu",
-    7: "w lipcu",
-    8: "w sierpniu",
-    9: "we wrześniu",
-    10: "w październiku",
-    11: "w listopadzie",
-    12: "w grudniu",
-}
 ZAKRESY = {
     "Month": (1, 12),
     "Day": (1, 31),
@@ -146,61 +115,71 @@ def nastepny_termin_interwalu(
     return ostatni + timedelta(seconds=kroki * interwal)
 
 
-def _opis_interwalu(sekundy: int) -> str:
+def _opis_interwalu(n: dict[str, str], sekundy: int) -> str:
     if sekundy < 60:
-        return "co sekundę" if sekundy == 1 else f"co {sekundy} s"
+        return n["kiedy_co_sekunde"] if sekundy == 1 else n["kiedy_co_n_s"].format(n=sekundy)
     if sekundy % 86400 == 0:
         dni = sekundy // 86400
-        return "codziennie" if dni == 1 else f"co {dni} dni"
+        return n["kiedy_co_dzien"] if dni == 1 else n["kiedy_co_n_dni"].format(n=dni)
     if sekundy % 3600 == 0:
         godziny = sekundy // 3600
-        return "co godzinę" if godziny == 1 else f"co {godziny} godz."
+        return n["kiedy_co_godzine"] if godziny == 1 else n["kiedy_co_n_godz"].format(n=godziny)
     if sekundy % 60 == 0:
         minuty = sekundy // 60
-        return "co minutę" if minuty == 1 else f"co {minuty} min"
-    return f"co {sekundy} s"
+        return n["kiedy_co_minute"] if minuty == 1 else n["kiedy_co_n_min"].format(n=minuty)
+    return n["kiedy_co_n_s"].format(n=sekundy)
 
 
-def _pora_slowami(godzina: int | None, minuta: int | None) -> str:
+def _pora_slowami(n: dict[str, str], godzina: int | None, minuta: int | None) -> str:
     if godzina is not None and minuta is not None:
         return f"{godzina:02d}:{minuta:02d}"
     if godzina is not None:
         return f"{godzina:02d}:xx"
     if minuta is not None:
-        return "co godzinę" if minuta == 0 else f"co godzinę (:{minuta:02d})"
-    return "co minutę"
+        if minuta == 0:
+            return n["kiedy_co_godzine"]
+        return n["kiedy_co_godzine_od"].format(minuta=f"{minuta:02d}")
+    return n["kiedy_co_minute"]
 
 
-def _opis_reguly(regula: RegulaKalendarza) -> str:
+def _opis_reguly(n: dict[str, str], regula: RegulaKalendarza) -> str:
     miesiac = _pole(regula, "Month")
     dzien = _pole(regula, "Day")
     dzien_tyg = _pole(regula, "Weekday")
     godzina = _pole(regula, "Hour")
-    minuta = _pole(regula, "Minute")
-    pora = _pora_slowami(godzina, minuta)
+    pora = _pora_slowami(n, godzina, _pole(regula, "Minute"))
+    tydzien = n[f"kiedy_dzien_tygodnia_{dzien_tyg % 7}"] if dzien_tyg is not None else None
 
     if miesiac is not None and dzien is not None:
-        if dzien_tyg is not None:
-            return f"{dzien:02d}.{miesiac:02d} ({DNI_TYGODNIA[dzien_tyg]}) {pora}"
-        return f"{dzien:02d}.{miesiac:02d} {pora}"
+        data = {"dzien": f"{dzien:02d}", "miesiac": f"{miesiac:02d}", "pora": pora}
+        if tydzien is not None:
+            return n["kiedy_data_dzien_tygodnia"].format(dzien_tygodnia=tydzien, **data)
+        return n["kiedy_data"].format(**data)
     if miesiac is not None:
-        if dzien_tyg is not None:
-            return f"{MIESIACE_MIEJSCOWNIK[miesiac]}, {DNI_TYGODNIA[dzien_tyg]} {pora}"
+        w_miesiacu = n[f"kiedy_w_miesiacu_{miesiac}"]
+        if tydzien is not None:
+            return n["kiedy_miesiac_dzien_tygodnia"].format(
+                w_miesiacu=w_miesiacu, dzien_tygodnia=tydzien, pora=pora
+            )
         if godzina is not None:
-            return f"{MIESIACE_MIEJSCOWNIK[miesiac]}, codziennie {pora}"
-        return f"{MIESIACE_MIEJSCOWNIK[miesiac]}, {pora}"
+            return n["kiedy_miesiac_codziennie"].format(w_miesiacu=w_miesiacu, pora=pora)
+        return n["kiedy_miesiac_pora"].format(w_miesiacu=w_miesiacu, pora=pora)
     if dzien is not None:
-        if dzien_tyg is not None:
-            return f"{dzien}. dnia miesiąca ({DNI_TYGODNIA[dzien_tyg]}) {pora}"
-        return f"{dzien}. dnia miesiąca {pora}"
-    if dzien_tyg is not None:
-        return f"{DNI_TYGODNIA[dzien_tyg]} {pora}"
+        if tydzien is not None:
+            return n["kiedy_dzien_miesiaca_tydzien"].format(
+                dzien=dzien, dzien_tygodnia=tydzien, pora=pora
+            )
+        if godzina is not None:
+            return n["kiedy_dzien_miesiaca"].format(dzien=dzien, godzina=pora)
+        return n["kiedy_dzien_miesiaca_pora"].format(dzien=dzien, pora=pora)
+    if tydzien is not None:
+        return n["kiedy_dzien_tygodnia_pora"].format(dzien_tygodnia=tydzien, pora=pora)
     if godzina is not None:
-        return f"codziennie {pora}"
+        return n["kiedy_codziennie"].format(godzina=pora)
     return pora
 
 
-def _opis_kalendarza(kalendarz: KalendarzLaunchd) -> str:
+def _opis_kalendarza(n: dict[str, str], kalendarz: KalendarzLaunchd) -> str:
     reguly = _lista_regul(kalendarz)
     if not reguly:
         return ""
@@ -212,9 +191,13 @@ def _opis_kalendarza(kalendarz: KalendarzLaunchd) -> str:
         if len(pory) == 1:
             godz, minu = next(iter(pory))
             dni = sorted({(_pole(r, "Weekday") or 0) % 7 for r in reguly})
-            zakres = "pn-pt" if dni == [1, 2, 3, 4, 5] else ", ".join(SKROTY_DNI[d] for d in dni)
-            return f"{zakres} {_pora_slowami(godz, minu)}"
-    return "; ".join(_opis_reguly(r) for r in reguly)
+            skroty = (
+                n["kiedy_skrot_robocze"]
+                if dni == [1, 2, 3, 4, 5]
+                else ", ".join(n[f"kiedy_skrot_{d}"] for d in dni)
+            )
+            return n["kiedy_skroty"].format(skroty=skroty, pora=_pora_slowami(n, godz, minu))
+    return "; ".join(_opis_reguly(n, r) for r in reguly)
 
 
 def opis_harmonogramu(
@@ -223,19 +206,23 @@ def opis_harmonogramu(
     interwal: int | None = None,
     ciagly: bool = False,
     przy_logowaniu: bool = False,
+    jezyk: str = JEZYK_OPISU,
 ) -> str:
-    """Buduje czytelny opis harmonogramu LaunchAgenta po polsku."""
+    """Buduje czytelny opis harmonogramu LaunchAgenta (do bazy po polsku)."""
+    n = napisy(jezyk)
     czesci: list[str] = []
     if ciagly:
-        czesci.append("ciągły")
+        czesci.append(n["kiedy_ciagly"])
     else:
         if kalendarz is not None:
-            opis_k = _opis_kalendarza(kalendarz)
+            opis_k = _opis_kalendarza(n, kalendarz)
             if opis_k:
                 czesci.append(opis_k)
         if interwal is not None and not isinstance(interwal, bool) and interwal > 0:
-            czesci.append(_opis_interwalu(interwal))
+            czesci.append(_opis_interwalu(n, interwal))
     baza = "; ".join(czesci)
     if przy_logowaniu:
-        return f"{baza}, przy logowaniu" if baza else "przy logowaniu"
+        if baza:
+            return n["kiedy_z_logowaniem"].format(baza=baza)
+        return n["kiedy_przy_logowaniu"]
     return baza

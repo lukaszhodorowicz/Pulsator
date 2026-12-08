@@ -20,6 +20,8 @@ NAZWY_MIESIECY = [str(x) for x in "jan feb mar apr may jun jul aug sep oct nov d
 NAZWY_DNI = [str(x) for x in "sun mon tue wed thu fri sat".split()]
 ZAKRESY = ((0, 59), (0, 23), (1, 31), (1, 12), (0, 7))
 HORYZONT_DNI = 366 * 8
+# Opis pory w bazie jest po polsku; panel przekłada go przy wyświetlaniu (pulsator/opis_pory.py).
+JEZYK_OPISU = "pl"
 
 
 class BladWzoru(ValueError):
@@ -83,7 +85,7 @@ def _co_ile_od(zbior: frozenset[int], gora: int) -> tuple[int, int] | None:
     return None
 
 
-def _godzin(n: int) -> str:
+def klucz_godzin(n: int) -> str:
     """Klucz napisu »co n godziny/godzin« według polskiej odmiany liczebnika."""
     return (
         "kiedy_co_n_godziny"
@@ -203,7 +205,7 @@ class WzorCrona:
         if kazdy_dzien and co_godz == 1:
             return n["kiedy_co_godzine"]
         if kazdy_dzien and co_godz:
-            return n[_godzin(co_godz)].format(n=co_godz)
+            return n[klucz_godzin(co_godz)].format(n=co_godz)
         if len(self.godziny) > 4:
             return self._wg_crona(n)
         if len(self.miesiace) != 12:

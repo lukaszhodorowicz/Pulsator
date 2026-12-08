@@ -14,7 +14,7 @@ from pulsator.model import Automat, Przebieg
 from pulsator.system import Polecenia
 from pulsator.zegar import Zegar
 from pulsator.zrodla.dziennik_crona import DziennikCrona, OdczytDziennika, PamiecDziennika
-from pulsator.zrodla.wzor_crona import BladWzoru, WzorCrona
+from pulsator.zrodla.wzor_crona import JEZYK_OPISU, BladWzoru, WzorCrona
 
 OKNO_DZIENNIKA = timedelta(days=7)
 SPOZNIENIE = timedelta(minutes=2)
@@ -194,7 +194,7 @@ class ZrodloCron:
             zrodlo="cron",
             nazwa=r.komentarz or domyslna_nazwa,
             polecenie=r.polecenie,
-            harmonogram_slowami=r.wzor.slowami(),
+            harmonogram_slowami=r.wzor.slowami(JEZYK_OPISU),
             sledzony=r.nakladka,
         )
         return _Wpis(automat, r.wzor, r.nakladka)

@@ -27,6 +27,7 @@ from pulsator.operacje import (
     pobierz_szczegoly,
     utworz_automat,
 )
+from pulsator.opis_pory import przeloz_kiedy
 from pulsator.panel.akcje import trasy_akcji
 from pulsator.panel.bramka import Bramka, trasy_logowania
 from pulsator.panel.komputery import trasy_komputerow
@@ -147,6 +148,7 @@ def utworz_aplikacje(
                 dane = await asyncio.to_thread(
                     pobierz_szczegoly_zdalne, polecenia_panelu, zdalny, automat_id, limit, pomin
                 )
+                dane = przeloz_kiedy(dane)
             else:
                 dane = pobierz_szczegoly(
                     baza_panelu, automat_id, zegar_panelu.teraz(), limit, pomin

@@ -10,6 +10,7 @@ from typing import Any
 from pulsator.baza import Baza
 from pulsator.kondycja import powod_bez_danych
 from pulsator.operacje import BladOperacji
+from pulsator.opis_pory import przeloz_kiedy
 from pulsator.wersja import Wersja
 from pulsator.widok import KUBEL_MIN, NAPRZOD, WSTECZ
 
@@ -215,7 +216,7 @@ def stan_z_migawki(komputer: Komputer, teraz: datetime) -> dict[str, Any]:
             },
         }
     return {
-        **dane,
+        **przeloz_kiedy(dane),
         "odczyt": komputer.ostatni_odczyt,
         "blad": komputer.ostatni_blad,
         "nie_zbiera": nie_zbiera(komputer, teraz),

@@ -6,10 +6,8 @@ from typing import Any
 
 from pulsator.harmonogram.pora import Pora as PoraHarmonogramu
 from pulsator.model import Automat
-from pulsator.zrodla.wzor_crona import WzorCrona
-
-# Opis pory automatu Pulsatora w bazie jest zawsze po polsku: harmonogram odtwarza z niego porę.
-JEZYK_OPISU = "pl"
+from pulsator.opis_pory import opis_w_jezyku
+from pulsator.zrodla.wzor_crona import JEZYK_OPISU, WzorCrona
 
 WZOR_GODZINY = re.compile(r"^(\d{1,2}):(\d{2})$")
 DNI_NA_CRON = {
@@ -102,15 +100,16 @@ def rozbierz_pore(dane: Any) -> Pora:
 
 
 def kiedy_do_panelu(automat: Automat) -> str:
-    """Opis pory do wyświetlenia: automatowi Pulsatora liczy go od nowa w bieżącym języku.
+    """Opis pory do wyświetlenia w bieżącym języku panelu.
 
-    Opisy innych źródeł zbieracz odświeża co obieg, więc idą bez zmian.
+    Automatowi Pulsatora liczy go od nowa ze wzoru; opisy innych źródeł (w bazie po polsku,
+    starsze wiersze także po angielsku) przekłada `opis_w_jezyku` bez ponownego zbierania.
     """
     opis = automat.harmonogram_slowami
-    if automat.zrodlo != "pulsator" or not opis:
-        return opis
-    try:
-        wzor = PoraHarmonogramu.z_opisu(opis).na_cron()
-        return WzorCrona.z_tekstu(wzor).slowami()
-    except ValueError:
-        return opis
+    if automat.zrodlo == "pulsator" and opis:
+        try:
+            wzor = PoraHarmonogramu.z_opisu(opis).na_cron()
+            return WzorCrona.z_tekstu(wzor).slowami()
+        except ValueError:
+            pass
+    return opis_w_jezyku(opis)
