@@ -43,6 +43,8 @@ def bez_prawdziwych_polecen(
 
     Wyjątek: testy samej warstwy systemu, które podstawiają subprocess.Popen.
     """
+    # Testy sprawdzają polskie napisy, chyba że test sam ustawi język (PULSATOR_LANG albo plik).
+    monkeypatch.setenv("PULSATOR_LANG", "pl")
     # Panel i `pulsator --version` dostają stałą wersję zamiast pytać prawdziwego gita.
     for modul in ("pulsator.panel", "pulsator.cli"):
         monkeypatch.setattr(f"{modul}.ustal_wersje", lambda *_a, **_k: TESTOWA_WERSJA)

@@ -6,6 +6,7 @@ Uruchom z katalogu repozytorium: `.venv/bin/python -m skrypty.zrzut_ikon_stanow`
 import argparse
 import base64
 import json
+import os
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -15,6 +16,8 @@ from playwright.sync_api import sync_playwright
 from starlette.testclient import TestClient
 
 from pulsator.baza import Baza
+from pulsator.napisy.jezyk import JEZYKI
+from pulsator.napisy.jezyk import ZMIENNA as ZMIENNA_JEZYKA
 from pulsator.panel import utworz_aplikacje
 from pulsator.zegar import StalyZegar
 from tests.conftest import TERAZ, nowy_dostep, zaloguj
@@ -86,7 +89,12 @@ def zrob_zrzut(cel: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cel", type=Path, default=Path("docs/zrzuty/ikony-stanow.png"))
-    zrob_zrzut(parser.parse_args().cel)
+    parser.add_argument(
+        "--jezyk", choices=JEZYKI, default="en", help="język panelu na zrzucie (domyślnie en)"
+    )
+    argumenty = parser.parse_args()
+    os.environ[ZMIENNA_JEZYKA] = argumenty.jezyk
+    zrob_zrzut(argumenty.cel)
 
 
 if __name__ == "__main__":

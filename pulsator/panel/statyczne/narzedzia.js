@@ -2,6 +2,9 @@
 'use strict';
 
 let NAPISY = {};
+/* Język panelu z <html lang> (serwer wybiera pl albo en); daty w polskim albo brytyjskim zapisie 24 h. */
+const JEZYK = document.documentElement.lang === 'pl' ? 'pl' : 'en';
+const LOCALE = JEZYK === 'pl' ? 'pl-PL' : 'en-GB';
 let D = null;
 /* Trwające automaty z GET /api/trwa (id → pozycja); wypełnia je trwa.js. */
 let TRWA = new Map();
@@ -49,7 +52,7 @@ window.adresZKomputerem = adresZKomputerem;
   };
 })();
 
-/* Napis z pulsator/napisy/pl.json z podstawionymi {nazwami}. */
+/* Napis z pulsator/napisy/pl.json albo en.json z podstawionymi {nazwami}. */
 function N(klucz, wartosci) {
   const wzor = NAPISY[klucz] ?? klucz;
   return wzor.replace(/\{(\w+)\}/g, (_, k) => (wartosci && k in wartosci ? wartosci[k] : '{' + k + '}'));
@@ -77,8 +80,8 @@ function ustawStrefe(strefa) {
   if (cel === aktualnaStrefa && fGodz) return;
   aktualnaStrefa = cel;
   cacheDzienGodz.clear();
-  fGodz = formatWStrefie('pl-PL', OPCJE_GODZ, cel);
-  fDzienD = formatWStrefie('pl-PL', { day: 'numeric', month: 'numeric' }, cel);
+  fGodz = formatWStrefie(LOCALE, OPCJE_GODZ, cel);
+  fDzienD = formatWStrefie(LOCALE, { day: 'numeric', month: 'numeric' }, cel);
   fDataKlucz = formatWStrefie('sv-SE', { year: 'numeric', month: '2-digit', day: '2-digit' }, cel);
 }
 ustawStrefe(null);
@@ -140,11 +143,12 @@ function napisStrefy(strefa) {
   let tekst = N('czas_komputera', { strefa: strefa || '?' });
   const tu = formatWStrefie('sv-SE', pelny, null).format(teraz);
   if (strefa && formatWStrefie('sv-SE', pelny, strefa).format(teraz) !== tu) {
-    tekst += ' · ' + N('u_ciebie_teraz', { godzina: formatWStrefie('pl-PL', OPCJE_GODZ, null).format(teraz) });
+    tekst += ' · ' + N('u_ciebie_teraz', { godzina: formatWStrefie(LOCALE, OPCJE_GODZ, null).format(teraz) });
   }
   return tekst;
 }
-function liczba(x) { return String(x).replace('.', ','); }
+/* Ułamek dziesiętny z przecinkiem po polsku, z kropką po angielsku. */
+function liczba(x) { return JEZYK === 'pl' ? String(x).replace('.', ',') : String(x); }
 function czasTrwania(s) {
   if (s == null) return N('brak_terminu');
   if (s < 60) return N('sekund', { n: liczba(Math.round(s * 10) / 10) });

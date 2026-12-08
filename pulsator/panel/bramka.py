@@ -12,6 +12,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from pulsator.dostep import CZAS_SESJI, Dostep
 from pulsator.napisy import napisy
+from pulsator.napisy.jezyk import biezacy_jezyk
 from pulsator.wersja import Wersja, pasek_html
 
 CIASTKO_SESJI = "pulsator_sesja"
@@ -30,8 +31,10 @@ def _blad(klucz: str, kod: int) -> JSONResponse:
 def strona_logowania(
     komunikat: str = "", kod: int = 200, wersja: Wersja | None = None
 ) -> HTMLResponse:
-    """Okno logowania z napisami z pl.json i paskiem wersji; komunikat: klucz napisu albo pusty."""
-    wartosci = {**napisy(), "komunikat": napisy()[komunikat] if komunikat else ""}
+    """Okno logowania w bieżącym języku z paskiem wersji; komunikat: klucz napisu albo pusty."""
+    jezyk = biezacy_jezyk()
+    n = napisy(jezyk)
+    wartosci = {**n, "jezyk": jezyk, "komunikat": n[komunikat] if komunikat else ""}
     pasek = pasek_html(wersja) if wersja else ""
     szablon = SZABLON.read_text(encoding="utf-8").replace("{{pasek_wersji}}", pasek)
     tresc = KLUCZ_NAPISU.sub(lambda m: escape(wartosci[m.group(1)]), szablon)

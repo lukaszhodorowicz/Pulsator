@@ -23,6 +23,9 @@ from pulsator.system import Polecenia, WynikPolecenia
 
 PRZEKAZYWANE_ZMIENNE = ("PATH", "XDG_DATA_HOME")
 KATALOGI_SESJI = Path("/run/user")
+# Proces usługi (systemd, launchd, Harmonogram Windows) pomija PULSATOR_LANG ze swojego środowiska,
+# więc o języku decyduje plik w katalogu danych, który zapisuje instalacja i przełącznik w panelu.
+FLAGA_JEZYKA_Z_DANYCH = "--jezyk-z-danych"
 Czekaj = Callable[[float], None]
 
 
@@ -51,9 +54,10 @@ class Kontekst:
         return [*self.program, "panel", "--host", self.host, "--port", str(self.port)]
 
     def polecenie_uslugi(self) -> list[str]:
-        if self.tylko_zbieracz:
-            return [*self.program, "zbieraj"]
-        return self.polecenie_panelu()
+        polecenie = (
+            ["zbieraj"] if self.tylko_zbieracz else self.polecenie_panelu()[len(self.program) :]
+        )
+        return [*self.program, FLAGA_JEZYKA_Z_DANYCH, *polecenie]
 
 
 class Instalator(Protocol):

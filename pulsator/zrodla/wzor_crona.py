@@ -182,9 +182,9 @@ class WzorCrona:
         t = next(self._terminy(koniec, -1), None)
         return _strefowo(t, strefa) if t else None
 
-    def slowami(self) -> str:
-        """Harmonogram po polsku do panelu; »wg crona: <wzór>«, gdy nie ma prostej formy."""
-        n = napisy()
+    def slowami(self, jezyk: str | None = None) -> str:
+        """Harmonogram w podanym (domyślnie bieżącym) języku; »wg crona: <wzór>«, gdy brak formy."""
+        n = napisy(jezyk)
         if self.przy_starcie:
             return n["kiedy_przy_starcie"]
         kazdy_dzien = self.dzien_dowolny and self.tydzien_dowolny and len(self.miesiace) == 12

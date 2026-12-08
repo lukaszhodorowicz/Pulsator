@@ -62,13 +62,13 @@ def test_api_napisy_zwraca_plik_napisow(klient: TestClient) -> None:
 
 def test_kazdy_klucz_uzyty_w_panelu_jest_w_pl_json() -> None:
     """S8: każdy napis panelu (N('…') w JS, {{…}} w HTML) ma klucz w pulsator/napisy/pl.json."""
-    pliki = ["panel.js", "narzedzia.js", "trwa.js"]
+    pliki = ["panel.js", "narzedzia.js", "trwa.js", "jezyk.js"]
     js = "".join((STATYCZNE / p).read_text(encoding="utf-8") for p in pliki)
     html = (STATYCZNE / "index.html").read_text(encoding="utf-8")
     klucze = set(re.findall(r"\bN\('(\w+)'\s*[,)]", js))
     for para in re.findall(r"\bN\([^()']*\? '(\w+)' : '(\w+)'", js):
         klucze |= set(para)
-    klucze |= set(re.findall(r"{{(\w+)}}", html))
+    klucze |= set(re.findall(r"{{(\w+)}}", html)) - {"jezyk"}  # {{jezyk}} to kod pl/en
     assert len(klucze) > 30
     assert klucze - napisy().keys() == set()
 

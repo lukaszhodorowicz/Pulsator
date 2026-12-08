@@ -57,7 +57,7 @@ function grupy() {
   for (const a of automaty()) { if (!mapa.has(a.grupa)) mapa.set(a.grupa, []); mapa.get(a.grupa).push(a); }
   const waga = g => { const l = mapa.get(g); return l.some(a => kafelAutomatu(a) === 'padlo') ? 0 : l.some(a => a.stan === 'spozniony') ? 1 : 2; };
   const inne = g => (g === N('grupa_inne') ? 1 : 0);
-  return [...mapa.keys()].sort((x, y) => waga(x) - waga(y) || inne(x) - inne(y) || x.localeCompare(y, 'pl')).map(g => [g, mapa.get(g)]);
+  return [...mapa.keys()].sort((x, y) => waga(x) - waga(y) || inne(x) - inne(y) || x.localeCompare(y, JEZYK)).map(g => [g, mapa.get(g)]);
 }
 
 function rysujKafle() {
@@ -214,7 +214,7 @@ function rysujPasekWersji() {
   const czesci = [esc(N('wersja_pulsator', { numer: w.numer })), commit];
   if (w.data) czesci.push(esc(N('wersja_z', { kiedy: dataGodz(w.data) })));
   if (w.start_panelu) czesci.push(esc(N('wersja_panel_od', { kiedy: odKiedy(w.start_panelu) })));
-  $('pasek-wersji').innerHTML = czesci.join(' · ');
+  $('wersja-tresc').innerHTML = czesci.join(' · ');
 }
 function rysuj() {
   czekaRysowanie = false; rysujNaglowek(); rysujPasekWersji(); rysujKafle(); rysujDobe(); rysujGrupy(); rysujZdarzenia();

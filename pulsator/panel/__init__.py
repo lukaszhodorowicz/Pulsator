@@ -19,6 +19,7 @@ from pulsator.baza import Baza
 from pulsator.dostep import Dostep
 from pulsator.harmonogram import Harmonogram, domyslny_harmonogram, sciezka_pulsatora
 from pulsator.napisy import napisy
+from pulsator.napisy.jezyk import biezacy_jezyk, zapisz_jezyk
 from pulsator.operacje import (
     BladOperacji,
     pobierz_skille,
@@ -51,9 +52,11 @@ KLUCZ_NAPISU = re.compile(r"{{(\w+)}}")
 
 
 def strona_z_napisami() -> str:
-    """index.html z kluczami {{klucz}} zamienionymi na napisy z pl.json."""
+    """index.html z {{klucz}} zamienionymi na napisy bieżącego języka; {{jezyk}} = pl albo en."""
+    jezyk = biezacy_jezyk()
+    wartosci = {**napisy(jezyk), "jezyk": jezyk}
     szablon = (STATYCZNE / "index.html").read_text(encoding="utf-8")
-    return KLUCZ_NAPISU.sub(lambda m: escape(napisy()[m.group(1)]), szablon)
+    return KLUCZ_NAPISU.sub(lambda m: escape(wartosci[m.group(1)]), szablon)
 
 
 def _blad(klucz: str, kod: int) -> JSONResponse:
@@ -155,6 +158,15 @@ def utworz_aplikacje(
     async def napisy_panelu(_: Request) -> Response:
         return JSONResponse(napisy())
 
+    async def zmien_jezyk(zadanie: Request) -> Response:
+        """Przełącznik w stopce: zapisuje język w katalogu danych; panel przeładowuje stronę."""
+        try:
+            dane = await zadanie.json()
+            zapisz_jezyk(str(dane.get("jezyk")))
+        except (ValueError, AttributeError):
+            return _blad("jezyk_nieznany", 400)
+        return JSONResponse({"jezyk": biezacy_jezyk()})
+
     async def lista_skilli(zapytanie: Request) -> Response:
         try:
             zdalny = rozpoznaj_komputer(baza_panelu, zapytanie.query_params.get("komputer"))
@@ -195,6 +207,7 @@ def utworz_aplikacje(
             Route("/api/trwa", trwa),
             Route("/api/automat/{id}", automat),
             Route("/api/napisy", napisy_panelu),
+            Route("/api/jezyk", zmien_jezyk, methods=["POST"]),
             Mount("/statyczne", StaticFiles(directory=STATYCZNE), name="statyczne"),
             Route("/api/skille", lista_skilli),
             Route("/api/automaty", dodaj_automat, methods=["POST"]),

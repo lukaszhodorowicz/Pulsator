@@ -37,6 +37,9 @@ header { display: flex; align-items: center; gap: 14px; padding: 12px 20px; back
 
 .pasek-wersji { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; padding: 3px 20px; background: var(--tlo); border-top: 1px solid var(--linia); color: var(--szary); font-size: 11px; line-height: 1.4; }
 .pasek-wersji a { color: inherit; }
+#pasek-wersji { display: flex; justify-content: space-between; gap: 12px; }
+.przelacznik-jezyka button { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline; }
+.przelacznik-jezyka button[aria-pressed="true"] { color: var(--tekst, #18212f); font-weight: 600; text-decoration: none; cursor: default; }
 .strona { padding: 16px 20px 40px; max-width: 1500px; margin: 0 auto; }
 
 .kafle { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }

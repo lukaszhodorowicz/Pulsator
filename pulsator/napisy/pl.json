@@ -455,5 +455,10 @@
   "komputer_praca_nieznana": "Nie ma takiej instalacji; odśwież panel.",
   "komputer_nieznany_panel": "Nie ma komputera »{nazwa}« na liście.",
   "komputer_blad_nieoczekiwany": "Instalacja przerwana nieoczekiwanym błędem: {opis}",
-  "czas_godz": "{n} godz."
+  "czas_godz": "{n} godz.",
+  "jezyk_przelacznik": "Język panelu",
+  "jezyk_en": "English",
+  "jezyk_pl": "Polski",
+  "jezyk_nieznany": "Nieznany język; do wyboru pl albo en",
+  "jezyk_blad": "Nie udało się zmienić języka panelu"
 }

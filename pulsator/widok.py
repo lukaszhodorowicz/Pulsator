@@ -8,6 +8,7 @@ from pulsator import strefa
 from pulsator.baza import Baza
 from pulsator.grupy import uporzadkuj_grupy
 from pulsator.model import Automat, Przebieg, Stan, StanUslugi
+from pulsator.pora import kiedy_do_panelu
 from pulsator.zapytania import (
     bledy_tygodnia,
     kubelki_osi_doby,
@@ -146,7 +147,7 @@ def _schowany(a: Automat) -> dict[str, Any]:
         "nazwa": a.nazwa,
         "grupa": a.grupa,
         "zrodlo": a.zrodlo,
-        "kiedy": a.harmonogram_slowami,
+        "kiedy": kiedy_do_panelu(a),
     }
 
 
@@ -186,7 +187,7 @@ def stan_panelu(baza: Baza, teraz: datetime) -> dict[str, Any]:
                 "id": a.id,
                 "nazwa": a.nazwa,
                 "grupa": a.grupa,
-                "kiedy": a.harmonogram_slowami,
+                "kiedy": kiedy_do_panelu(a),
                 "skill": a.skill or False,
                 "zrodlo": a.zrodlo,
                 "stan": stan,

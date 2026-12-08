@@ -23,6 +23,7 @@ from pulsator.dostep import (
 )
 from pulsator.harmonogram import Harmonogram, domyslny_harmonogram, sciezka_pulsatora
 from pulsator.nakladka import limit_s, uruchom_automat
+from pulsator.napisy.jezyk import JEZYKI
 from pulsator.operacje import (
     BladOperacji,
     pobierz_skille,
@@ -106,6 +107,7 @@ def parser_polecen() -> argparse.ArgumentParser:
         help="wypisuje wersję Pulsatora (numer, commit, data commita) i kończy",
     )
     parser.add_argument("--json", action="store_true", help="wydruk w formacie JSON")
+    cli_instalacja.dodaj_flage_jezyka(parser)
     pod = parser.add_subparsers(dest="polecenie", required=False)
     panel = pod.add_parser("panel", help="uruchamia serwer panelu")
     panel.add_argument(
@@ -132,6 +134,13 @@ def parser_polecen() -> argparse.ArgumentParser:
         action="store_true",
         help="instalacja przez SSH: usługa samego zbieracza bez serwera WWW i portu, "
         "bez pytania o hasło, na końcu linia JSON z wersją",
+    )
+    zainstaluj.add_argument(
+        "--jezyk",
+        choices=JEZYKI,
+        default=None,
+        help="język panelu i komunikatów zapisany w katalogu danych "
+        "(domyślnie przy pierwszej instalacji język systemu, potem zapisany)",
     )
     pod.add_parser("odinstaluj", help="usuwa usługę panelu i autostart; dane zostają")
     stan = pod.add_parser("stan", help="wypisuje bieżący stan automatów jako JSON")
@@ -251,6 +260,7 @@ def _polecenie_json(arg: argparse.Namespace) -> int:
 def main(argumenty: list[str] | None = None) -> int:
     parser = parser_polecen()
     arg = parser.parse_args(argumenty)
+    cli_instalacja.jezyk_uslugi(arg)
     if arg.version:
         wersja = ustal_wersje(polecenia_systemu())
         if arg.json:

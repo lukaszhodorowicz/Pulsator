@@ -9,7 +9,7 @@ from pulsator.baza import Baza
 from pulsator.grupy import dobierz_grupe
 from pulsator.harmonogram import Harmonogram
 from pulsator.model import Automat
-from pulsator.pora import BladPory, rozbierz_pore
+from pulsator.pora import BladPory, kiedy_do_panelu, rozbierz_pore
 from pulsator.zbieracz import TERMINY_NAPRZOD
 from pulsator.zrodla.wzor_crona import WzorCrona
 
@@ -140,7 +140,7 @@ def utworz_automat_ze_skilla(
         "skill": probny.skill,
         "co_ma_zrobic": probny.co_ma_zrobic,
         "grupa": probny.grupa,
-        "kiedy": probny.harmonogram_slowami,
+        "kiedy": kiedy_do_panelu(probny),
         "wzor": pora.wzor,
         "poziom_zgody": probny.poziom_zgody,
         "zrodlo": probny.zrodlo,

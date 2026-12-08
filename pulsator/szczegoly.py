@@ -8,6 +8,7 @@ from pulsator import strefa
 from pulsator.baza import Baza
 from pulsator.model import Automat, Przebieg
 from pulsator.napisy import napisy
+from pulsator.pora import kiedy_do_panelu
 from pulsator.trwa import trwajace_nakladki
 from pulsator.widok import TYDZIEN, chwila_danych, stan_automatu_porowego, stan_ciagly
 from pulsator.zapytania import liczby_tygodnia, ostatni_przebieg_od
@@ -126,7 +127,7 @@ def szczegoly_automatu(
         "id": a.id,
         "nazwa": a.nazwa,
         "grupa": a.grupa,
-        "kiedy": a.harmonogram_slowami,
+        "kiedy": kiedy_do_panelu(a),
         "zrodlo": a.zrodlo,
         "rodzaj": a.rodzaj,
         "skill": a.skill,

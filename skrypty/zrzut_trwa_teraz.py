@@ -4,6 +4,7 @@ Uruchom z katalogu repozytorium: `.venv/bin/python -m skrypty.zrzut_trwa_teraz`.
 """
 
 import argparse
+import os
 import shutil
 import tempfile
 import time
@@ -17,6 +18,8 @@ from starlette.testclient import TestClient
 
 from pulsator.baza import Baza
 from pulsator.model import Przebieg
+from pulsator.napisy.jezyk import JEZYKI
+from pulsator.napisy.jezyk import ZMIENNA as ZMIENNA_JEZYKA
 from pulsator.panel import utworz_aplikacje
 from tests.conftest import TERAZ, nowy_dostep, zaloguj
 from tests.przegladarka import ADRES, dodaj
@@ -104,7 +107,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--zrzut", type=Path, default=Path("docs/zrzuty/trwa-teraz.png"))
     parser.add_argument("--nagranie", type=Path, default=Path("docs/zrzuty/trwa-teraz.webm"))
+    parser.add_argument(
+        "--jezyk", choices=JEZYKI, default="en", help="język panelu na zrzucie (domyślnie en)"
+    )
     argumenty = parser.parse_args()
+    os.environ[ZMIENNA_JEZYKA] = argumenty.jezyk
     nagraj(argumenty.zrzut, argumenty.nagranie)
 
 

@@ -130,14 +130,14 @@ def test_windows_zadanie_przy_starcie_systemu(tmp_path: Path, baza: Baza) -> Non
     assert zadanie.findtext(f"{MIT}Settings/{MIT}DisallowStartIfOnBatteries") == "false"
     assert zadanie.findtext(f"{MIT}Actions/{MIT}Exec/{MIT}Command") == PANEL[0]
     argumenty = zadanie.findtext(f"{MIT}Actions/{MIT}Exec/{MIT}Arguments")
-    assert argumenty == "-m pulsator panel --host 0.0.0.0 --port 8790"
+    assert argumenty == "-m pulsator --jezyk-z-danych panel --host 0.0.0.0 --port 8790"
 
 
 def test_windows_cudzyslowy_w_xml(tmp_path: Path) -> None:
     kontekst = _kontekst(tmp_path, "Windows", program=["C:\\P y\\python.exe", "-m", "a b&c"])
     xml = tresc_zadania(kontekst)
     assert "<Command>C:\\P y\\python.exe</Command>" in xml
-    assert '<Arguments>-m "a b&amp;c" panel' in xml
+    assert '<Arguments>-m "a b&amp;c" --jezyk-z-danych panel' in xml
 
 
 def test_windows_bez_uprawnien_radzi_administratora(tmp_path: Path, baza: Baza) -> None:

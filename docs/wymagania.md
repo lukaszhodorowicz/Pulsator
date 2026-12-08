@@ -74,7 +74,7 @@ Każdy, kto używa Claude Code na własnej subskrypcji: właściciel projektu i 
 - **Kiedy przebieg sesji agenta jest udany (po kontroli budowniczego):** kod wyjścia 0 to za mało, bo sesja może skończyć się zerem, choć skill nic nie zrobił. Nakładka dopisuje do polecenia prośbę o ostatnią linię wyniku (udany albo nieudany z powodem) i czyta z wydruku kroki zablokowane przez poziom zgody. Przebieg jest udany przy kodzie 0, linii „udany” i braku zablokowanych kroków. Zablokowany krok daje błąd z powodem „brak zgody na X”, a w szczegółach jest przycisk „Zmień poziom zgody”.
 - **Pole „Co ma zrobić” (opcjonalne) w oknie nowego automatu:** dane dla skilla, np. co zablokować i na jak długo. Jeden skill może mieć kilka automatów z różnymi poleceniami. Bez tego pola skill, który potrzebuje danych, przy każdym przebiegu pytałby o nie i nikt by nie odpowiedział.
 - **Automaty bez pory** (usługi działające bez przerwy, zadania przy logowaniu): domyślnie w osobnej grupie „Działają cały czas” (decyzja właściciela projektu 7.12.2026; użytkownik może przenieść automat do innej grupy), z innym wierszem: stan „chodzi” albo „stoi”, od kiedy chodzi, ile razy się restartował; „stoi” liczy się jako „padło”.
-- **Język:** panel po polsku; wszystkie napisy w osobnym pliku od początku, żeby angielski był tylko dołożeniem pliku.
+- **Język:** panel i komunikaty po polsku albo po angielsku (`pulsator/napisy/pl.json`, `en.json`). Kolejność wyboru: zmienna `PULSATOR_LANG`, język zapisany w katalogu danych (`pulsator zainstaluj --jezyk`, przełącznik „English · Polski” w stopce panelu), język systemu (`LC_ALL`, `LC_MESSAGES`, `LANG`, na Windowsie `locale`), w pozostałych przypadkach angielski. Nazwa grupy dobranej przy wykryciu zostaje w języku z chwili wykrycia (automat ciągły bez grupy użytkownika dostaje grupę od nowa przy każdym obiegu, więc w bieżącym języku); usługa startuje z flagą `--jezyk-z-danych` i pomija `PULSATOR_LANG`; opisy liczone przy wyświetlaniu idą w bieżącym języku.
 - **Komputer bez ekranu (np. serwer przez SSH):** Pulsator startuje razem z maszyną (usługa użytkownika, która działa bez logowania), nie dopiero przy logowaniu do pulpitu.
 - Szczegóły do decyzji budowniczego niżej.
 
@@ -110,7 +110,7 @@ Panel
 5. Wiersz automatu pokazuje, za ile automat ruszy następny raz.
 6. Oś doby pokazuje dla każdej grupy przebiegi z ostatniej doby i przebiegi zaplanowane na najbliższe godziny.
 7. Gdy klikasz automat, otwierają się jego szczegóły z wykresem i listą przebiegów.
-8. Panel ma napisy po polsku.
+8. Panel ma napisy po polsku albo po angielsku: język z ustawień systemu, do zmiany przełącznikiem w stopce.
 
 Wykrywanie
 9. Gdy użytkownik zakłada automat w terminalu, panel pokazuje go bez rejestrowania.

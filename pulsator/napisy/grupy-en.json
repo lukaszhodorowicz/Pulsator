@@ -1,0 +1,13 @@
+{
+  "domyslna": "Other",
+  "grupy": {
+    "Mail": ["mail", "inbox", "email", "newsletter", "dmarc"],
+    "Forum": ["forum", "discourse"],
+    "Comments": ["comment"],
+    "Memory": ["memory", "notes"],
+    "Business": ["invoice", "billing"],
+    "Sync": ["sync", "rsync", "syncthing"],
+    "Backups": ["backup", "restic", "borg", "snapshot"],
+    "Reminders": ["remind", "reminder"]
+  }
+}

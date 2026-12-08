@@ -10,8 +10,8 @@ Wymagania i lista skutków (S1..S38): `docs/wymagania.md`. Wzór wyglądu i zach
    Sprawdzenie: `grep -rn 'subprocess\|os.system\|os.popen' pulsator` trafia tylko w `pulsator/system/`.
 4. **Czas tylko z `pulsator/zegar.py`.** Bieżący czas bierzesz z `Zegar` (w testach `StalyZegar`); nigdzie indziej `datetime.now`, `time.time` ani `date.today`.
    Sprawdzenie: `grep -rn 'datetime.now\|time.time\|date.today' pulsator` trafia tylko w `pulsator/zegar.py`.
-5. **Napisy panelu tylko w `pulsator/napisy/pl.json`.** Tekst widoczny w panelu nie jest wpisany w kod ani szablon, tylko brany z tego pliku.
-   Sprawdzenie: nowy napis panelu w przeglądzie zmiany ma swój klucz w `pulsator/napisy/pl.json`, a kod panelu odwołuje się do klucza.
+5. **Napisy panelu tylko w `pulsator/napisy/pl.json` i `pulsator/napisy/en.json`.** Tekst widoczny w panelu nie jest wpisany w kod ani szablon, tylko brany z tych plików; nowy napis ma klucz w obu (te same pola `{...}`). Słownik grup jest w `grupy-pl.json` i `grupy-en.json`.
+   Sprawdzenie: nowy napis panelu w przeglądzie zmiany ma swój klucz w `pl.json` i `en.json`, kod panelu odwołuje się do klucza, a `tests/test_jezyk.py` pilnuje tego samego zbioru kluczy i pól.
 6. **Cudzych automatów nie zmieniasz bez kliknięcia.** Pulsator nie zmienia automatu, którego nie założył (zrodlo inne niż `pulsator`), dopóki użytkownik nie kliknie przycisku w panelu („Śledź wynik”, „Wstrzymaj” itp.).
    Sprawdzenie: test z `UdawanePolecenia` pokazuje, że bez kliknięcia nie pada żadne polecenie zapisu (np. `crontab -`, `systemctl edit`).
 7. **Każdy skutek ma test.** Każde zachowanie z listy skutków w `docs/wymagania.md` ma test, który je sprawdza; nazwa albo docstring testu podaje numer skutku (np. `S16`).

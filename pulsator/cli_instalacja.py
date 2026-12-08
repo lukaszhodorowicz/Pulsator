@@ -2,15 +2,32 @@
 
 import argparse
 import json
+import os
 import sys
 from collections.abc import Callable
 
 from pulsator import instalacja
 from pulsator.baza import Baza
 from pulsator.instalacja.pelna import Wynik, zainstaluj_i_sprawdz
+from pulsator.napisy.jezyk import ZMIENNA, jezyk_instalacji
 from pulsator.system import Polecenia
 from pulsator.wersja import Wersja
 from pulsator.zegar import Zegar
+
+
+def dodaj_flage_jezyka(parser: argparse.ArgumentParser) -> None:
+    """Flaga, z którą startuje usługa: język tylko z katalogu danych, bez PULSATOR_LANG."""
+    parser.add_argument(
+        instalacja.FLAGA_JEZYKA_Z_DANYCH,
+        action="store_true",
+        help="pomija PULSATOR_LANG i bierze język zapisany w katalogu danych (tak startuje usługa)",
+    )
+
+
+def jezyk_uslugi(arg: argparse.Namespace) -> None:
+    """Z flagą usługi usuwa PULSATOR_LANG z procesu, niezależnie od środowiska usługi w systemie."""
+    if getattr(arg, "jezyk_z_danych", False):
+        os.environ.pop(ZMIENNA, None)
 
 
 def wykonaj(
@@ -30,6 +47,7 @@ def wykonaj(
             print("Pulsator odinstalowany; dane i hasło zostały w " + str(baza.sciezka.parent))
             return 0
         kontekst = kontekst_instalacji(arg.host, arg.port)
+        jezyk_instalacji(getattr(arg, "jezyk", None), kontekst.dane)
         wynik = zainstaluj_i_sprawdz(kontekst, polecenia, baza, zegar, pytaj, czekaj, arg.zdalny)
     except instalacja.BladInstalacji as e:
         print(e, file=sys.stderr)

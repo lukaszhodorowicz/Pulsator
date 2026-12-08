@@ -18,8 +18,8 @@
     const cel = strefa || null;
     if (cel === aktualnaStrefa && fGodz) return;
     aktualnaStrefa = cel;
-    fGodz = formatWStrefie('pl-PL', { hour: '2-digit', minute: '2-digit' }, cel);
-    fData = formatWStrefie('pl-PL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }, cel);
+    fGodz = formatWStrefie(LOCALE, { hour: '2-digit', minute: '2-digit' }, cel);
+    fData = formatWStrefie(LOCALE, { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }, cel);
   }
   ustawStrefe(null);
 
@@ -37,12 +37,12 @@
   }
   function czasTrwania(s) {
     if (s == null) return N.brak_wartosci;
-    if (s < 60) return wstaw(N.czas_s, { n: (Math.round(s * 10) / 10).toString().replace('.', ',') });
+    if (s < 60) return wstaw(N.czas_s, { n: liczba(Math.round(s * 10) / 10) });
     return wstaw(N.czas_min, { n: Math.round(s / 60) });
   }
   function procent(p) {
     if (p == null) return '?';
-    return (p >= 99.95 ? '100' : p.toFixed(1).replace('.', ',')) + '%';
+    return (p >= 99.95 ? '100' : liczba(p.toFixed(1))) + '%';
   }
   const slowoWyniku = w => N['wynik_' + w] ?? w;
   const slowoStanu = s => N['stan_' + s] ?? s;

@@ -14,7 +14,7 @@ from pulsator.zbieracz import zapisz_obieg
 
 OK = WynikPolecenia(0, "", "")
 PROGRAM = ["/home/jan/.local/share/uv/tools/pulsator/bin/python", "-m", "pulsator"]
-PANEL = [*PROGRAM, "panel", "--host", "0.0.0.0", "--port", "8790"]
+PANEL = [*PROGRAM, "--jezyk-z-danych", "panel", "--host", "0.0.0.0", "--port", "8790"]
 
 
 def _kontekst(tmp_path: Path, system: str, **inne: object) -> Kontekst:

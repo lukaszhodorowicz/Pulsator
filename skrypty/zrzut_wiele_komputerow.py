@@ -8,6 +8,7 @@ zastępuje gotowy postęp złożony z napisów `pulsator komputer dodaj` (bez SS
 import argparse
 import base64
 import json
+import os
 import platform
 import tempfile
 from datetime import timedelta
@@ -20,6 +21,8 @@ from starlette.testclient import TestClient
 
 from pulsator.baza import Baza
 from pulsator.napisy import napisy
+from pulsator.napisy.jezyk import JEZYKI
+from pulsator.napisy.jezyk import ZMIENNA as ZMIENNA_JEZYKA
 from pulsator.panel import utworz_aplikacje
 from pulsator.system import SystemowePolecenia
 from pulsator.wersja import ustal_wersje
@@ -143,7 +146,12 @@ def zrob_zrzut(cel: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cel", type=Path, default=Path("docs/zrzuty/wiele-komputerow.png"))
-    zrob_zrzut(parser.parse_args().cel)
+    parser.add_argument(
+        "--jezyk", choices=JEZYKI, default="en", help="język panelu na zrzucie (domyślnie en)"
+    )
+    argumenty = parser.parse_args()
+    os.environ[ZMIENNA_JEZYKA] = argumenty.jezyk
+    zrob_zrzut(argumenty.cel)
 
 
 if __name__ == "__main__":

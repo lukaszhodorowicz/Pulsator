@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from pulsator.napisy import napisy
+from pulsator.napisy.jezyk import biezacy_jezyk
 from pulsator.system import Polecenia
 from pulsator.wersja import DLUGOSC_COMMITA, ZrodloKodu
 from pulsator.zdalne.komputery import BladKomputera
@@ -138,9 +139,13 @@ def wgraj_pakiet(
 
 
 def zaloz_usluge(polecenia: Polecenia, adres: str, postep: Postep) -> None:
-    """Krok 6: `pulsator zainstaluj --zdalny` na tamtym komputerze (usługa samego zbieracza)."""
+    """Krok 6: `pulsator zainstaluj --zdalny --jezyk <język tutaj>` na tamtym komputerze.
+
+    Tamta usługa samego zbieracza pisze komunikaty w języku komputera głównego.
+    """
     postep(n("komputer_krok_usluga"))
-    wynik = uruchom_pulsator(polecenia, adres, ["zainstaluj", "--zdalny"], limit_s=LIMIT_USLUGI_S)
+    argumenty = ["zainstaluj", "--zdalny", "--jezyk", biezacy_jezyk()]
+    wynik = uruchom_pulsator(polecenia, adres, argumenty, limit_s=LIMIT_USLUGI_S)
     if wynik.kod != 0:
         raise BladKomputera(n("komputer_blad_uslugi", adres=adres, opis=opis(wynik)))
     for komunikat in (z_json(wynik) or {}).get("komunikaty") or []:
