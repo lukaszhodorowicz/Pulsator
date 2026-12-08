@@ -22,7 +22,7 @@ def _znacznik(automat_id: str) -> str:
     return f"# pulsator:{klucz_wpisu_automatu(automat_id)}"
 
 
-def _wiersz_automatu(wiersz: str, automat_id: str) -> bool:
+def wiersz_automatu(wiersz: str, automat_id: str) -> bool:
     """Czy wiersz należy do wskazanego automatu Pulsatora (aktywny albo wstrzymany)."""
     czysty = wiersz.strip()
     koniec = f" {_znacznik(automat_id)}"
@@ -96,7 +96,7 @@ class HarmonogramCron:
         nowe: list[str] = []
         podmieniony = False
         for wiersz in stary.splitlines():
-            if _wiersz_automatu(wiersz, automat.id):
+            if wiersz_automatu(wiersz, automat.id):
                 if not podmieniony:
                     nowe.append(nowy_wiersz)
                     podmieniony = True
@@ -110,7 +110,7 @@ class HarmonogramCron:
         sprawdz_id_automatu(automat_id)
         stary = self._odczytaj_crontab()
         wiersze = stary.splitlines()
-        nowe = [w for w in wiersze if not _wiersz_automatu(w, automat_id)]
+        nowe = [w for w in wiersze if not wiersz_automatu(w, automat_id)]
         if len(nowe) == len(wiersze):
             return
         self._zapisz_crontab(stary, nowe)
@@ -123,7 +123,7 @@ class HarmonogramCron:
         zmiana = False
         nowe: list[str] = []
         for wiersz in wiersze:
-            if _wiersz_automatu(wiersz, automat_id):
+            if wiersz_automatu(wiersz, automat_id):
                 znaleziono = True
                 if not wiersz.lstrip().startswith(PREFIKS_WSTRZYMANIA):
                     nowe.append(f"{PREFIKS_WSTRZYMANIA}{wiersz}")
@@ -145,7 +145,7 @@ class HarmonogramCron:
         zmiana = False
         nowe: list[str] = []
         for wiersz in wiersze:
-            if _wiersz_automatu(wiersz, automat_id):
+            if wiersz_automatu(wiersz, automat_id):
                 znaleziono = True
                 czysty = wiersz.lstrip()
                 if czysty.startswith(PREFIKS_WSTRZYMANIA):

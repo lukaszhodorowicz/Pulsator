@@ -177,6 +177,9 @@ def usun(baza: Baza, polecenia: Polecenia, nazwa: str, odinstaluj: bool, postep:
         wynik = uruchom_pulsator(polecenia, wpis.adres_ssh, ["odinstaluj"], limit_s=LIMIT_USLUGI_S)
         if wynik.kod != 0:
             raise BladKomputera(n("komputer_blad_odinstalowania", nazwa=nazwa, opis=opis(wynik)))
+        for linia in wynik.stdout.splitlines():  # wydruk porządków z tamtego komputera (S48)
+            if linia.strip():
+                postep(linia)
         postep(n("komputer_odinstalowany", adres=wpis.adres_ssh))
     komputery.usun_komputer(baza, nazwa)
     postep(n("komputer_usuniety", nazwa=nazwa))

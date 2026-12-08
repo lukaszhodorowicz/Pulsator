@@ -10,6 +10,12 @@ from pulsator import instalacja
 from pulsator.baza import Baza
 from pulsator.cli_nazwy import Budowa
 from pulsator.instalacja.pelna import Wynik, zainstaluj_i_sprawdz
+from pulsator.instalacja.porzadki import (
+    BladPorzadkow,
+    odinstaluj_z_porzadkami,
+    wydruk,
+    wydruk_bledu,
+)
 from pulsator.napisy import napisy
 from pulsator.napisy.jezyk import ZMIENNA, jezyk_instalacji
 from pulsator.system import Polecenia
@@ -43,9 +49,7 @@ def wykonaj(
     """Instaluje albo odinstalowuje; błąd idzie na stderr z kodem 1, baza zawsze zamknięta."""
     try:
         if arg.polecenie == "odinstaluj":
-            instalacja.odinstaluj(kontekst_instalacji(), polecenia, baza)
-            print(napisy()["cli_odinstalowany"].format(katalog=baza.sciezka.parent))
-            return 0
+            return _odinstaluj(kontekst_instalacji(), polecenia, baza, zegar)
         kontekst = kontekst_instalacji(arg.host, arg.port)
         jezyk_instalacji(getattr(arg, "jezyk", None), kontekst.dane)
         wynik = zainstaluj_i_sprawdz(kontekst, polecenia, baza, zegar, pytaj, czekaj, arg.zdalny)
@@ -61,6 +65,21 @@ def wykonaj(
         print(napisy()["cli_zainstalowany"].format(gdzie=wynik.gdzie, port=port))
         return 0
     return _wynik_zdalny(wynik, wersja())
+
+
+def _odinstaluj(
+    kontekst: instalacja.Kontekst, polecenia: Polecenia, baza: Baza, zegar: Zegar
+) -> int:
+    """Porządki w harmonogramach, potem usługa; nieudane porządki zostawiają usługę (S48)."""
+    try:
+        wynik = odinstaluj_z_porzadkami(kontekst, polecenia, baza, zegar)
+    except BladPorzadkow as blad:
+        print("\n".join(wydruk_bledu(blad)), file=sys.stderr)
+        return 1
+    for linia in wydruk(wynik):
+        print(linia)
+    print(napisy()["cli_odinstalowany"].format(katalog=baza.sciezka.parent))
+    return 0
 
 
 def _wynik_zdalny(wynik: Wynik, wersja: Wersja) -> int:
