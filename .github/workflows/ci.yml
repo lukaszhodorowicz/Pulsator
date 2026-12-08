@@ -21,6 +21,6 @@ jobs:
         run: |
           python -m venv .venv
           .venv/bin/python -m pip install -q -e '.[dev]'
-          .venv/bin/python -m playwright install --with-deps chromium
+          .venv/bin/python -m playwright install --with-deps chromium webkit
       - name: Check
         run: sh skrypty/sprawdz.sh
