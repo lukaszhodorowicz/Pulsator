@@ -1,7 +1,7 @@
 # Pulsator
 
-**Jeden panel na wszystkie automaty, które chodzą na Twoich komputerach: cron, timery systemd, launchd i Harmonogram zadań Windows.**
-Pulsator sam znajduje automaty, które już działają, pokazuje, jak poszedł każdy przebieg i kiedy będzie następny, a skille Claude Code uruchamia o wybranej porze.
+**Zobacz, co zrobiły automaty i agenci AI działający według harmonogramu, co pracuje teraz i co ruszy jako następne.**
+Pulsator czyta harmonogramy, których już używasz: crona, timery systemd, launchd i Harmonogram zadań Windows. Niczego w nich nie zmienia i pokazuje, które przebiegi się udały, a które nie (przy cronie po włączeniu *Śledź wynik*). O wybranej porze uruchamia też skille Claude Code, czyli gotowe instrukcje dla agenta.
 
 [![CI](https://github.com/lukaszhodorowicz/Pulsator/actions/workflows/ci.yml/badge.svg)](https://github.com/lukaszhodorowicz/Pulsator/actions/workflows/ci.yml)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB?style=flat-square&logo=python&logoColor=white)
@@ -14,36 +14,36 @@ Pulsator sam znajduje automaty, które już działają, pokazuje, jak poszedł k
 
 ## Po co
 
-Automaty w tle psują się po cichu. Cron zapisuje, że zadanie ruszyło, ale nie zapisuje, czy się udało, więc o zepsutej kopii albo raporcie dowiadujesz się zwykle po kilku dniach i przypadkiem. Usługi monitorujące pomagają dopiero wtedy, gdy przerobisz każdy automat tak, żeby się do nich zgłaszał.
+Coraz więcej pracy na komputerze dzieje się bez Twojego udziału: cron robi kopię plików, timer wysyła raport, agent AI co noc porządkuje notatki. Gdy któryś z nich się zepsuje, często się o tym nie dowiesz. Cron zapisuje, że zadanie ruszyło, ale nie zapisuje, czy się udało, więc o zepsutej kopii albo nieudanej sesji agenta dowiadujesz się zwykle po kilku dniach i przypadkiem. Usługi monitorujące pomagają dopiero wtedy, gdy przerobisz każdy automat tak, żeby się do nich zgłaszał.
 
-Pulsator zaczyna od tego, co już masz. Instalujesz go, otwierasz panel i widzisz wpisy crona, timery systemd, agenty launchd i zadania Harmonogramu Windows, ułożone w grupy i na osi doby. Sam niczego nie zmienia: automat zmienia się tylko wtedy, gdy klikniesz przy nim przycisk.
+Pulsator nie wymaga przerabiania automatów. Instalujesz go, otwierasz panel i widzisz wpisy crona, timery systemd, agenty launchd i zadania Harmonogramu Windows, ułożone w grupy i na osi doby. Sam niczego nie zmienia. Automat zmieniasz dopiero wtedy, gdy klikniesz przycisk w panelu.
 
 ## Co potrafi
 
-- **Sam znajduje automaty.** Czyta crontab, timery i usługi systemd użytkownika, agenty launchd i Harmonogram zadań Windows. Automat założony później w terminalu pojawia się bez rejestrowania. Automaty systemu, takie jak timery z pakietów i rotacja logów, są pominięte.
-- **Stan na pierwszy rzut oka.** Cztery kafle liczą automaty, które działają, padły, spóźniają się i nie mają znanego wyniku. Oś doby dla każdej grupy pokazuje też przebiegi zaplanowane na najbliższe 12 godzin. Każdy automat ma ostatnie przebiegi jako kolorowe słupki, ostatni i następny przebieg oraz odsetek udanych z 7 dni.
-- **Prawdziwy wynik automatów z crona.** Cron zapisuje tylko start przebiegu. *Śledź wynik* owija wiersz crontaba, więc każdy przebieg zapisuje kod wyjścia, czas trwania i ostatnie linie wydruku; *Śledź wszystkie* robi to jednym kliknięciem dla wszystkich nieśledzonych. Przed każdą zmianą powstaje kopia crontaba, a *Przestań śledzić* przywraca oryginalny wiersz.
-- **Teraz pracuje.** Pasek u góry pokazuje trwające przebiegi i sesje agenta z licznikiem czasu.
-- **Skille Claude Code o wybranej porze.** Wybierasz zainstalowany skill, porę, grupę i poziom zgody (`auto`, `dontAsk`, `acceptEdits` albo `bypassPermissions` z ostrzeżeniem). O tej porze Pulsator uruchamia sesję `claude -p` bez okna, także przy zamkniętym panelu. Sesja, która skończy się bez potwierdzenia, że zadanie się udało, liczy się jako błąd, a krok zablokowany przez poziom zgody ma w przebiegu powód.
-- **Wiele komputerów, jeden panel.** Dodajesz komputer z Linuksem albo macOS po adresie SSH: Pulsator instaluje się tam sam, a przełącznik w nagłówku przenosi cały panel na ten komputer. Komputery zdalne mają tylko zbieracz, bez serwera WWW i bez otwartego portu.
+- **Sam znajduje automaty.** Czyta crontab, timery i usługi systemd użytkownika, agenty launchd i Harmonogram zadań Windows. Automat, który założysz później w terminalu, pojawi się sam, bez rejestrowania. Pulsator pomija automaty systemu, takie jak timery z pakietów i rotacja logów.
+- **Stan na pierwszy rzut oka.** Cztery kafle liczą automaty sprawne, z błędem, spóźnione i bez znanego wyniku. Oś doby dla każdej grupy pokazuje też przebiegi zaplanowane na najbliższe 12 godzin. Każdy automat ma ostatnie przebiegi jako kolorowe słupki, ostatni i następny przebieg oraz odsetek udanych z 7 dni.
+- **Prawdziwy wynik automatów z crona.** Cron zapisuje tylko start przebiegu. *Śledź wynik* podmienia wiersz crontaba na wywołanie Pulsatora, które uruchamia oryginalne polecenie. Od tej chwili każdy przebieg zapisuje kod wyjścia, czas trwania i ostatnie linie, które polecenie wypisało; *Śledź wszystkie* robi to jednym kliknięciem dla wszystkich nieśledzonych. Przed każdą zmianą powstaje kopia crontaba, a *Przestań śledzić* przywraca oryginalny wiersz.
+- **Teraz pracuje.** Pasek u góry pokazuje z licznikiem czasu trwające przebiegi, także sesje skilli uruchomione przez Pulsatora.
+- **Skille Claude Code o wybranej porze.** Wybierasz zainstalowany skill, porę, grupę i poziom zgody (`auto`, `dontAsk`, `acceptEdits` albo `bypassPermissions` z ostrzeżeniem). O tej porze Pulsator uruchamia sesję `claude -p` bez okna, także przy zamkniętym panelu. Sesja, która nie wypisze na końcu linii potwierdzającej sukces, liczy się jako błąd. Gdy poziom zgody zablokuje krok, przebieg podaje powód blokady. Agent AI to w Pulsatorze właśnie taka sesja skilla; wiersz crona, który uruchamia agenta, widać jako zwykły automat.
+- **Wiele komputerów, jeden panel.** Dodajesz komputer z Linuksem albo macOS po adresie SSH: Pulsator instaluje się tam sam, a przełącznik w nagłówku pokazuje w panelu automaty tamtego komputera. Komputery zdalne mają tylko zbieracz (program, który co minutę odczytuje harmonogramy), bez serwera WWW i bez otwartego portu.
 - **Przyciski.** Uruchom teraz, wstrzymaj i wznów, usuń automat, przeciągnij go do innej grupy.
-- **Startuje razem z komputerem.** Usługa użytkownika systemd (z linger, więc działa, zanim ktokolwiek się zaloguje), agent launchd albo zadanie Harmonogramu Windows. Panel jest chroniony hasłem.
+- **Startuje razem z komputerem.** Usługa użytkownika systemd (działa od włączenia komputera, jeszcze przed logowaniem), agent launchd albo zadanie Harmonogramu Windows. Panel jest chroniony hasłem.
 - **Tylko u Ciebie.** Historia leży w pliku SQLite na Twoim komputerze. Pulsator niczego nie wysyła, a panel nie ładuje skryptów ani czcionek z zewnątrz.
-- **Po polsku i po angielsku.** Język idzie za ustawieniem systemu; zmienisz go w stopce panelu.
+- **Po polsku i po angielsku.** Język panelu jest taki jak język systemu; zmienisz go w stopce panelu.
 
 ## Czym się różni
 
 - **[Healthchecks](https://github.com/healthchecks/healthchecks) i podobne usługi** czekają, aż każdy automat się do nich zgłosi, więc najpierw przerabiasz każdy automat; za to powiadamiają, gdy zgłoszenie się spóźni. Pulsator czyta harmonogramy, których już używasz, i nie wymaga zmian w automatach.
-- **[Cronicle](https://github.com/jhuckaby/Cronicle), [crontab-ui](https://github.com/alseambusher/crontab-ui) i podobne narzędzia** zastępują crona własnym harmonogramem albo edytują crontab za Ciebie. Pulsator patrzy na crona, systemd, launchd i Harmonogram Windows takie, jakie są.
+- **[Cronicle](https://github.com/jhuckaby/Cronicle), [crontab-ui](https://github.com/alseambusher/crontab-ui) i podobne narzędzia** zastępują crona własnym harmonogramem albo edytują crontab za Ciebie. Pulsator korzysta z crona, systemd, launchd i Harmonogramu Windows, których już używasz, a crontab zmienia tylko wtedy, gdy włączysz *Śledź wynik*.
 
-Czego jeszcze nie ma: powiadomień poza panelem (mail, komunikator). Błędy widać na kaflach panelu i w liście Zdarzenia.
+Czego jeszcze nie ma: powiadomień poza panelem (mail, komunikator). Błędy widać na kaflach panelu i w liście Zdarzenia pod dzwonkiem w nagłówku.
 
 ## Wymagania
 
 - Linux, macOS albo Windows. Wersja na Windowsa jest nowsza i mniej sprawdzona w prawdziwym użyciu niż na Linuksie i macOS.
 - [uv](https://docs.astral.sh/uv/getting-started/installation/) albo [pipx](https://pipx.pypa.io/stable/). uv sam pobierze Pythona 3.12, jeśli go nie masz.
 - Do skilli o wybranej porze: [Claude Code](https://code.claude.com/docs/en/overview) zalogowany na tym komputerze.
-- Do komputerów zdalnych: polecenie `ssh <adres>` z komputera głównego łączy się kluczem, bez pytania o hasło.
+- Do komputerów zdalnych: polecenie `ssh <adres>` z komputera głównego (tego z panelem) łączy się kluczem, bez pytania o hasło.
 
 ## Instalacja
 
@@ -60,14 +60,14 @@ Przez pipx: `pipx install git+https://github.com/lukaszhodorowicz/Pulsator && pu
 - `--jezyk pl` albo `--jezyk en` ustawia język.
 - Na Windowsie uruchom polecenie w wierszu poleceń otwartym jako administrator.
 
-Ponowne `pulsator zainstaluj` zastępuje usługę i zostawia hasło oraz historię. Hasło zmienisz poleceniem `pulsator haslo`.
+Gdy uruchomisz `pulsator zainstaluj` drugi raz, polecenie zastąpi usługę, a hasło i historię zostawi. Hasło zmienisz poleceniem `pulsator haslo`.
 
 ## Pierwsze kroki
 
 1. Otwórz panel. Pulsator pokazuje znalezione automaty w grupach dobranych po nazwie i poleceniu (Poczta, Kopie, Synchronizacja i tak dalej). Automat przeciągniesz do innej grupy.
 2. Automaty z crona pokazują, kiedy ruszyły, ale nie, jak się skończyły. Kliknij **Śledź wszystkie** w nagłówku albo **Śledź wynik** przy jednym automacie, a od następnego przebiegu panel zapisze wynik.
-3. Kliknij automat, żeby zobaczyć przebiegi, ich wydruk i przyciski.
-4. **+ Nowy automat ze skilla** ustawia skill Claude Code o wybranej porze.
+3. Kliknij automat, żeby zobaczyć przebiegi, to, co wypisały, i przyciski.
+4. Przyciskiem **+ Nowy automat ze skilla** ustawisz, o której porze ma się uruchamiać skill Claude Code.
 
 ## Wiele komputerów
 
@@ -78,9 +78,9 @@ pulsator komputer zaktualizuj <nazwa>
 pulsator komputer usun <nazwa> [--odinstaluj]
 ```
 
-`dodaj` sprawdza połączenie i system, instaluje tam uv, jeśli go brakuje, przygotowuje pakiet z tego samego commita, na którym działa komputer główny, instaluje go jako usługę zbieracza i dopisuje komputer do listy. Każdy krok wypisuje jedną linię, a błąd mówi, co zrobić. To samo zrobisz w panelu: kliknij nazwę komputera w nagłówku, potem **+ Dodaj komputer**, i patrz na kroki na żywo. Komputer ze starszą wersją ma przycisk **Zaktualizuj**.
+`dodaj` sprawdza połączenie i system, instaluje tam uv, jeśli go brakuje, przygotowuje pakiet z tej samej wersji kodu (commita), na której działa komputer główny, instaluje go jako usługę zbieracza i dopisuje komputer do listy. Każdy krok wypisuje jedną linię, a błąd mówi, co zrobić. To samo zrobisz w panelu: kliknij nazwę komputera w nagłówku, potem **+ Dodaj komputer**, i patrz na kroki na żywo. Komputer ze starszą wersją ma przycisk **Zaktualizuj**.
 
-Komputer główny łączy się z komputerem zdalnym kluczem SSH, bez pytania o hasło. Komputer zdalny nie otwiera portu i nie ma własnego panelu: jego automaty oglądasz na komputerze głównym. Zbiera dane także wtedy, gdy główny jest wyłączony. Potrzebuje internetu (uv pobiera Pythona i zależności), ale nie potrzebuje dostępu do tego repozytorium. Komputer główny musi być zainstalowany z tego repozytorium, jak wyżej, albo działać z jego klonu.
+Komputer główny łączy się z komputerem zdalnym kluczem SSH, bez pytania o hasło. Komputer zdalny nie otwiera portu i nie ma własnego panelu: jego automaty oglądasz na komputerze głównym. Zbiera dane także wtedy, gdy główny jest wyłączony. Potrzebuje internetu (uv pobiera Pythona i zależności), ale nie potrzebuje dostępu do tego repozytorium. Na komputerze głównym Pulsator musi być zainstalowany z tego repozytorium, jak wyżej, albo działać z jego klonu.
 
 ## Aktualizacja
 
@@ -109,7 +109,7 @@ Podatność zgłaszasz według [SECURITY.md](SECURITY.md).
 
 ## Jak to działa
 
-Zbieracz co minutę czyta harmonogramy i zapisuje automaty oraz przebiegi w SQLite. Śledzony wiersz crona woła `pulsator uruchom <id>`, który uruchamia oryginalne polecenie z limitem czasu i zapisuje wynik; oryginalne polecenie zostaje w bazie Pulsatora i wraca do crontaba, gdy przestajesz śledzić. Automat ze skilla uruchamia `claude -p` z wybranym skillem i poziomem zgody. Panel to mała aplikacja na Starlette ze zwykłym HTML, CSS i JavaScriptem, bez kroku budowania.
+Zbieracz co minutę czyta harmonogramy i zapisuje automaty oraz przebiegi w SQLite. Śledzony wiersz crona woła `pulsator uruchom <id>`. To polecenie uruchamia oryginalne polecenie z limitem czasu i zapisuje wynik. Oryginalne polecenie zostaje w bazie Pulsatora i wraca do crontaba, gdy przestajesz śledzić. Automat ze skilla uruchamia `claude -p` z wybranym skillem i poziomem zgody. Panel to mała aplikacja na Starlette ze zwykłym HTML, CSS i JavaScriptem, bez kroku budowania.
 
 ## Współtworzenie
 
