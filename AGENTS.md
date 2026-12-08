@@ -6,7 +6,7 @@ Wymagania i lista skutków (S1..S38): `docs/wymagania.md`. Wzór wyglądu i zach
    Sprawdzenie: `wc -l pulsator/**/*.py tests/*.py` nie pokazuje pliku ponad 300 linii, a pierwsza linia każdego pliku to docstring.
 2. **Nazwy po polsku bez polskich znaków.** Nazwy w kodzie (moduły, klasy, funkcje, zmienne, klucze danych) są po polsku i bez znaków ą, ć, ę, ł, ń, ó, ś, ź, ż.
    Sprawdzenie: `grep -nP '[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]' pulsator tests -r` trafia tylko w napisy, komentarze i docstringi, nie w nazwy.
-3. **System tylko przez `pulsator/system`.** Każdy dostęp do systemu (crontab, systemctl, journalctl, launchctl, schtasks, claude) idzie przez interfejs `Polecenia` (uruchom polecenie, zwróć kod, wyjście, błąd). W testach używasz `UdawanePolecenia`; testy nie wołają prawdziwych poleceń.
+3. **System tylko przez `pulsator/system`.** Każdy dostęp do systemu (crontab, systemctl, journalctl, launchctl, schtasks, claude) idzie przez interfejs `Polecenia` (uruchom polecenie, zwróć kod, wyjście, błąd). W testach używasz `UdawanePolecenia`; testy nie wołają prawdziwych poleceń. Strażnik testów (`tests/straznik_systemu.py`, zakładany w `tests/conftest.py`) daje tymczasowy HOME, `pulsator` z testowanego kodu i atrapy systemctl, crontab, ssh itd. na początku PATH; każde ich wywołanie oblewa cały przebieg testów.
    Sprawdzenie: `grep -rn 'subprocess\|os.system\|os.popen' pulsator` trafia tylko w `pulsator/system/`.
 4. **Czas tylko z `pulsator/zegar.py`.** Bieżący czas bierzesz z `Zegar` (w testach `StalyZegar`); nigdzie indziej `datetime.now`, `time.time` ani `date.today`.
    Sprawdzenie: `grep -rn 'datetime.now\|time.time\|date.today' pulsator` trafia tylko w `pulsator/zegar.py`.

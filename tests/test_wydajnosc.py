@@ -10,6 +10,7 @@ from starlette.testclient import TestClient
 from pulsator.baza import Baza
 from pulsator.model import Automat
 from pulsator.panel import utworz_aplikacje
+from pulsator.system import UdawanePolecenia
 from pulsator.zegar import StalyZegar
 from tests.conftest import TERAZ, nowy_dostep, zaloguj
 
@@ -69,7 +70,14 @@ def duza_baza(tmp_path_factory: pytest.TempPathFactory) -> Baza:
 @pytest.fixture(scope="module")
 def duzy_klient(duza_baza: Baza) -> TestClient:
     return zaloguj(
-        TestClient(utworz_aplikacje(baza=duza_baza, zegar=StalyZegar(TERAZ), dostep=nowy_dostep()))
+        TestClient(
+            utworz_aplikacje(
+                baza=duza_baza,
+                zegar=StalyZegar(TERAZ),
+                dostep=nowy_dostep(),
+                polecenia=UdawanePolecenia(),  # klient żyje dłużej niż blokada jednego testu
+            )
+        )
     )
 
 

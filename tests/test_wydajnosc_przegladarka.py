@@ -12,6 +12,7 @@ import uvicorn
 
 from pulsator.baza import Baza
 from pulsator.panel import utworz_aplikacje
+from pulsator.system import UdawanePolecenia
 from pulsator.zegar import StalyZegar
 from tests.conftest import HASLO, TERAZ, nowy_dostep
 from tests.przegladarka import Otworz, dodaj
@@ -30,7 +31,11 @@ def serwer_duzy(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
     gniazdo.close()
 
     aplikacja = utworz_aplikacje(
-        baza=baza, zegar=StalyZegar(TERAZ), zrodla=lambda: {}, dostep=nowy_dostep()
+        baza=baza,
+        zegar=StalyZegar(TERAZ),
+        zrodla=lambda: {},
+        dostep=nowy_dostep(),
+        polecenia=UdawanePolecenia(),  # serwer żyje dłużej niż blokada poleceń jednego testu
     )
     serwer = uvicorn.Server(
         uvicorn.Config(aplikacja, host="127.0.0.1", port=port, log_level="error")
