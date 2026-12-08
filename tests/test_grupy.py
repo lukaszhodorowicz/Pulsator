@@ -92,7 +92,9 @@ def test_S21_pierwsze_wykrycie_przypisuje_grupe_w_bazie(baza: Baza) -> None:
 
 def test_S22_pierwsze_wykrycie_bez_dopasowania_daje_inne(baza: Baza) -> None:
     """S22: pierwsze wykrycie bez dopasowania zapisuje automat w grupie »Inne«."""
-    zapisany = zapisz_wykryty(baza, automat(id_="cron:2", nazwa="Notatki", polecenie="/bin/notatki"))
+    zapisany = zapisz_wykryty(
+        baza, automat(id_="cron:2", nazwa="Notatki", polecenie="/bin/notatki")
+    )
     assert zapisany.grupa == "Inne"
 
 
@@ -153,9 +155,7 @@ def test_S21_automat_ciagly_trafia_do_dzialaja_caly_czas_mimo_slownika(
 
 def test_S23_automat_ciagly_przeniesiony_recznie_zostaje_w_grupie(baza: Baza) -> None:
     """S23: automat ciągły z grupą użytkownika nie wraca do »Działają cały czas«."""
-    a = automat(
-        id_="systemd:ekran.service", nazwa="Ekran zdalny", polecenie="vnc", rodzaj="ciagly"
-    )
+    a = automat(id_="systemd:ekran.service", nazwa="Ekran zdalny", polecenie="vnc", rodzaj="ciagly")
     zapisz_wykryty(baza, a)
     assert baza.ustaw_grupe("systemd:ekran.service", "Komentarze") is not None
 

@@ -63,7 +63,7 @@ def test_S31_wstrzymaj_zakomentowuje_wiersz_z_dopiskiem_przez_kopie(tmp_path: Pa
     assert DOPISEK == " # pulsator-wstrzymany"
     zapasowe = sorted(tmp_path.glob("crontab-2026*.txt"))
     assert [p.read_text(encoding="utf-8") for p in zapasowe] == [CRONTAB]
-    assert [a.nazwa for a in _automaty(nowy)] == ["poczta"]
+    assert [a.nazwa for a in _automaty(nowy)] == ["wysylka"]
 
 
 def test_S31_wznow_przywraca_wiersz_bez_zmian(tmp_path: Path) -> None:

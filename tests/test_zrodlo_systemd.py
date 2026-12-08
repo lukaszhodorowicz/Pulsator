@@ -205,7 +205,10 @@ POCZTA = (
 
 def test_S9_krotka_nazwa_z_opisu_jednostki() -> None:
     """S9: nazwa automatu to opis jednostki obcięty przed nawiasem i dwukropkiem."""
-    assert krotka_nazwa("Odświeżanie indeksu: co 5 min odświeża indeks", "puls.service") == "Odświeżanie indeksu"
+    assert (
+        krotka_nazwa("Odświeżanie indeksu: co 5 min odświeża indeks", "puls.service")
+        == "Odświeżanie indeksu"
+    )
     assert krotka_nazwa(POCZTA, "automat-poczta.service") == (
         "Wysyła zaplanowane maile z kolejki wysylka.py"
     )

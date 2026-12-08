@@ -23,9 +23,7 @@ def test_S41_panel_zapisuje_komputer_pod_nazwa_z_pola(baza: Baza, udawany_ssh: U
     """S41: POST /api/komputery z nazwą zapisuje komputer pod nią; spacje z brzegów znikają."""
     przygotuj_zdalny(udawany_ssh, "jan@192.0.2.10")
     klient, _ = aplikacja_glownego(baza, udawany_ssh)
-    odp = klient.post(
-        "/api/komputery", json={"adres": "jan@192.0.2.10", "nazwa": f"  {NAZWA} "}
-    )
+    odp = klient.post("/api/komputery", json={"adres": "jan@192.0.2.10", "nazwa": f"  {NAZWA} "})
     assert odp.status_code == 202, odp.text
     wynik = czekaj_na_koniec(klient, odp.json()["praca"])
     assert wynik["blad"] is None and wynik["komputer"] == NAZWA

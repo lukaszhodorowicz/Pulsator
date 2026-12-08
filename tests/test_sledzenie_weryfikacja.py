@@ -17,7 +17,7 @@ from pulsator.zrodla.cron import rozbierz_wiersz_crona
 from tests.conftest import TERAZ, nowy_dostep, zaloguj
 from tests.test_sledzenie import PROGRAM, UdawanyCrontab, _przygotuj, _zrodlo
 
-SEJF = (
+NOTATKI = (
     "* * * * * PATH=$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin python3 "
     "$HOME/.claude/skills/notatki/bin/notatki.py cykl >> $HOME/.claude/logs/notatki-cykl.log 2>&1"
 )
@@ -31,8 +31,8 @@ BLEDY = (
     ">> $HOME/.claude/logs/bledy-synchronizacji.log 2>&1"
 )
 KOD = "*/5 * * * * cd $HOME && python3 $HOME/.claude/scripts/aktualizuj-repo.py pobierz"
-CRONTAB = f"SHELL=/bin/bash\n{KOD}\n{SEJF}\n{SPORY}\n{BLEDY}\n"
-PRAWDZIWE = {"notatki": SEJF, "scal_konflikty": SPORY, "bledy_synchronizacji": BLEDY}
+CRONTAB = f"SHELL=/bin/bash\n{KOD}\n{NOTATKI}\n{SPORY}\n{BLEDY}\n"
+PRAWDZIWE = {"notatki": NOTATKI, "scal_konflikty": SPORY, "bledy_synchronizacji": BLEDY}
 
 
 class NieruchomyCrontab(UdawanyCrontab):
@@ -125,7 +125,7 @@ def test_S16_wiersz_dopisany_z_powrotem_obok_nakladki(baza: Baza) -> None:
     cel = mapa["notatki"]
     assert klient.post(f"/api/automat/{cel.id}/sledz").status_code == 200
     baza.ustaw_grupe(cel.id, "Moja")
-    polecenia.crontab += SEJF + "\n"
+    polecenia.crontab += NOTATKI + "\n"
 
     for minuty in (1, 2):
         raport = zbierz(baza, {"cron": _zrodlo(polecenia)}, TERAZ + timedelta(minutes=minuty))
@@ -133,7 +133,7 @@ def test_S16_wiersz_dopisany_z_powrotem_obok_nakladki(baza: Baza) -> None:
         z_bazy = baza.automat(cel.id)
         assert z_bazy is not None and z_bazy.sledzony is False
         assert z_bazy.grupa == "Moja"
-        assert z_bazy.polecenie == SEJF.split(" ", 5)[5]
+        assert z_bazy.polecenie == NOTATKI.split(" ", 5)[5]
 
     assert klient.post(f"/api/automat/{cel.id}/sledz").status_code == 200
     assert _wiersze_automatu(polecenia.crontab, cel.id) == [f"* * * * * {PROGRAM} uruchom {cel.id}"]

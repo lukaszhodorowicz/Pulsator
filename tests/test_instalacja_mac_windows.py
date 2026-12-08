@@ -30,7 +30,7 @@ def test_mac_launchagent_runatload_keepalive(tmp_path: Path, baza: Baza) -> None
     assert dane["ProgramArguments"] == PANEL
     assert dane["RunAtLoad"] is True
     assert dane["KeepAlive"] is True
-    assert dane["EnvironmentVariables"] == {"PATH": "/home/ola/.local/bin:/usr/bin"}
+    assert dane["EnvironmentVariables"] == {"PATH": "/home/jan/.local/bin:/usr/bin"}
     assert dane["StandardErrorPath"] == str(tmp_path / "dane" / "panel.log")
     assert polecenia.wywolania == [
         ["launchctl", "print", "gui/501"],
@@ -52,7 +52,7 @@ def test_mac_ponowna_instalacja_przeladowuje_dzialajacego_agenta(
     plik = tmp_path / "dom" / "Library" / "LaunchAgents" / PLIST
     polecenia = UdawanyLaunchd()
     zainstaluj(kontekst, polecenia, baza, _bez_pytania, polecenia.czekaj)
-    nowy_program = ["/Users/ola/.local/share/uv/tools/pulsator-2/bin/python", "-m", "pulsator"]
+    nowy_program = ["/Users/jan/.local/share/uv/tools/pulsator-2/bin/python", "-m", "pulsator"]
     nowy = _kontekst(tmp_path, "Darwin", program=nowy_program)
     polecenia.wywolania.clear()
     zainstaluj(nowy, polecenia, baza, _bez_pytania, polecenia.czekaj)
@@ -112,7 +112,7 @@ class ZapisXml(UdawanePolecenia):
 
 def test_windows_zadanie_przy_starcie_systemu(tmp_path: Path, baza: Baza) -> None:
     """S34, S35: zadanie Harmonogramu z wyzwalaczem startu systemu, bez logowania (S4U)."""
-    kontekst = _z_haslem(_kontekst(tmp_path, "Windows", uzytkownik="DOM\\ola", uid=None))
+    kontekst = _z_haslem(_kontekst(tmp_path, "Windows", uzytkownik="DOM\\jan", uid=None))
     polecenia = ZapisXml({("schtasks", "/Run", "/TN", "Pulsator"): OK})
     zainstaluj(kontekst, polecenia, baza, _bez_pytania)
     xml_plik = str(tmp_path / "dane" / "zadanie-pulsator.xml")
@@ -124,7 +124,7 @@ def test_windows_zadanie_przy_starcie_systemu(tmp_path: Path, baza: Baza) -> Non
     assert not Path(xml_plik).exists(), "plik XML sprzątnięty po założeniu zadania"
     zadanie = ElementTree.fromstring(polecenia.xml.split("?>", 1)[1])
     assert zadanie.find(f"{MIT}Triggers/{MIT}BootTrigger") is not None
-    assert zadanie.findtext(f"{MIT}Principals/{MIT}Principal/{MIT}UserId") == "DOM\\ola"
+    assert zadanie.findtext(f"{MIT}Principals/{MIT}Principal/{MIT}UserId") == "DOM\\jan"
     assert zadanie.findtext(f"{MIT}Principals/{MIT}Principal/{MIT}LogonType") == "S4U"
     assert zadanie.findtext(f"{MIT}Settings/{MIT}ExecutionTimeLimit") == "PT0S"
     assert zadanie.findtext(f"{MIT}Settings/{MIT}DisallowStartIfOnBatteries") == "false"
@@ -151,12 +151,12 @@ def test_windows_ponowna_instalacja_zatrzymuje_zadanie_przed_uruchomieniem(
     tmp_path: Path, baza: Baza
 ) -> None:
     """S34: ponowna instalacja na Windowsie zatrzymuje działające zadanie przed /Run."""
-    kontekst = _z_haslem(_kontekst(tmp_path, "Windows", uzytkownik="DOM\\ola", uid=None))
+    kontekst = _z_haslem(_kontekst(tmp_path, "Windows", uzytkownik="DOM\\jan", uid=None))
     pierwsze = ZapisXml({("schtasks", "/Run", "/TN", "Pulsator"): OK})
     zainstaluj(kontekst, pierwsze, baza, _bez_pytania)
 
-    nowy_program = ["C:\\Users\\ola\\pulsator-2\\python.exe", "-m", "pulsator"]
-    nowy = _kontekst(tmp_path, "Windows", uzytkownik="DOM\\ola", uid=None, program=nowy_program)
+    nowy_program = ["C:\\Users\\jan\\pulsator-2\\python.exe", "-m", "pulsator"]
+    nowy = _kontekst(tmp_path, "Windows", uzytkownik="DOM\\jan", uid=None, program=nowy_program)
     drugie = ZapisXml(
         {
             ("schtasks", "/End", "/TN", "Pulsator"): OK,

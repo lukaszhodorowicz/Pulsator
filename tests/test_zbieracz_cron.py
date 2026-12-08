@@ -152,7 +152,8 @@ def test_S18_nieudany_odczyt_dziennika_nie_przesuwa_chwili_odczytu(baza: Baza) -
     raport = zbierz(baza, zrodla(), zegar.chwila)
     assert raport.przebiegi == 10
     assert (
-        stan_api(baza, zegar.chwila, system)["notatki"]["ostatni"]["t"] == "2026-12-06T12:10:00+00:00"
+        stan_api(baza, zegar.chwila, system)["notatki"]["ostatni"]["t"]
+        == "2026-12-06T12:10:00+00:00"
     )
 
 

@@ -63,7 +63,12 @@ def test_S7_dane_automatu(klient: TestClient, baza: Baza) -> None:
 
 
 def test_S7_pelny_opis_jednostki_w_szczegolach(klient: TestClient, baza: Baza) -> None:
-    _automat(baza, zrodlo="systemd", nazwa="Odświeżanie indeksu", opis="Odświeżanie indeksu: co 5 min (D-1)")
+    _automat(
+        baza,
+        zrodlo="systemd",
+        nazwa="Odświeżanie indeksu",
+        opis="Odświeżanie indeksu: co 5 min (D-1)",
+    )
     assert klient.get("/api/automat/a1").json()["opis"] == "Odświeżanie indeksu: co 5 min (D-1)"
 
 

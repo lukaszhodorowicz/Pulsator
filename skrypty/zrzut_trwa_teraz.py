@@ -1,4 +1,4 @@
-"""Zrzut i nagranie panelu z trwającymi automatami do docs/trwa-teraz.png i docs/trwa-teraz.webm.
+"""Zrzut i nagranie panelu z trwającymi automatami do docs/zrzuty/ (trwa-teraz.png i .webm).
 
 Uruchom z katalogu repozytorium: `.venv/bin/python -m skrypty.zrzut_trwa_teraz`.
 """
@@ -54,6 +54,8 @@ def _wypelnij(baza: Baza) -> tuple[int, Przebieg]:
 
 
 def nagraj(zrzut: Path, nagranie: Path) -> None:
+    for plik in (zrzut, nagranie):
+        plik.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as katalog:
         baza = Baza(Path(katalog) / "pulsator.sqlite")
         numer, przebieg = _wypelnij(baza)
@@ -100,8 +102,8 @@ def nagraj(zrzut: Path, nagranie: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--zrzut", type=Path, default=Path("docs/trwa-teraz.png"))
-    parser.add_argument("--nagranie", type=Path, default=Path("docs/trwa-teraz.webm"))
+    parser.add_argument("--zrzut", type=Path, default=Path("docs/zrzuty/trwa-teraz.png"))
+    parser.add_argument("--nagranie", type=Path, default=Path("docs/zrzuty/trwa-teraz.webm"))
     argumenty = parser.parse_args()
     nagraj(argumenty.zrzut, argumenty.nagranie)
 

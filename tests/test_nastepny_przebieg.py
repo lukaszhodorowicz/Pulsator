@@ -124,9 +124,7 @@ def test_S5_S6_harmonogram_windows_dalej_niz_12h(baza: Baza) -> None:
     wydruk = "\r\n".join(
         [
             NAGLOWEK_EN,
-            wiersz_windows(
-                "\\Raport", "12/11/2026 7:00:00 AM", "N/A", "0", "PC\\jan", "C:\\r.bat"
-            ),
+            wiersz_windows("\\Raport", "12/11/2026 7:00:00 AM", "N/A", "0", "PC\\jan", "C:\\r.bat"),
         ]
     )
     polecenia = UdawanePolecenia({tuple(SCHTASKS): OK(0, wydruk, "")})

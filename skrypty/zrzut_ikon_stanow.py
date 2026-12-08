@@ -1,4 +1,4 @@
-"""Zrzut panelu z każdą ikoną stanu do docs/ikony-stanow.png (do obejrzenia przez człowieka).
+"""Zrzut panelu z każdą ikoną stanu do docs/zrzuty/ikony-stanow.png (do obejrzenia przez człowieka).
 
 Uruchom z katalogu repozytorium: `.venv/bin/python -m skrypty.zrzut_ikon_stanow`.
 """
@@ -35,6 +35,7 @@ def _stan() -> dict[str, Any]:
 
 
 def zrob_zrzut(cel: Path) -> None:
+    cel.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as katalog:
         baza = Baza(Path(katalog) / "pulsator.sqlite")
         dodaj(baza, "dziala", "Każdy stan", WYNIKI, nazwa="stan: dziala")
@@ -84,7 +85,7 @@ def zrob_zrzut(cel: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--cel", type=Path, default=Path("docs/ikony-stanow.png"))
+    parser.add_argument("--cel", type=Path, default=Path("docs/zrzuty/ikony-stanow.png"))
     zrob_zrzut(parser.parse_args().cel)
 
 

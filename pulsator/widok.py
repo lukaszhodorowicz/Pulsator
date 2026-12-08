@@ -1,4 +1,4 @@
-"""Stan panelu w kształcie stałej D z docs/szkic-panelu.html, liczony z bazy na daną chwilę."""
+"""Stan panelu (dane, które panel wyświetla), liczony z bazy na daną chwilę."""
 
 import platform
 from datetime import datetime, timedelta

@@ -134,8 +134,8 @@ def test_naprawa_bez_pelnej_sciezki_programu_nic_nie_zapisuje(tmp_path: Path) ->
 def test_sciezka_ze_spacja_zostaje_rozpoznana_jako_nakladka(tmp_path: Path) -> None:
     """Ścieżka w cudzysłowie nadal daje ten sam automat z nakładką."""
     polecenia = UdawanyCrontab(GOLY + "\n", tmp_path / "kopie-crontaba")
-    napraw_sciezki_w_crontabie(polecenia, StalyZegar(TERAZ), tmp_path, "/home/a b/pulsator")
-    assert polecenia.crontab == "*/30 * * * * '/home/a b/pulsator' uruchom cron:b496abc201ed\n"
+    napraw_sciezki_w_crontabie(polecenia, StalyZegar(TERAZ), tmp_path, "/home/u/a b/pulsator")
+    assert polecenia.crontab == "*/30 * * * * '/home/u/a b/pulsator' uruchom cron:b496abc201ed\n"
     (automat,) = _zrodlo(polecenia).automaty()
     assert automat.id == "cron:b496abc201ed" and automat.sledzony
 

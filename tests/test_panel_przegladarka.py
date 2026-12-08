@@ -138,7 +138,7 @@ def test_grupa_dzialaja_caly_czas_zdrowie_kolejnosc_i_przeciaganie(
             maszyna="m",
             zrodlo="systemd",
             nazwa="Pulpit zdalny",
-            polecenie="moshi",
+            polecenie="pulpit",
             rodzaj="ciagly",
         ),
     )

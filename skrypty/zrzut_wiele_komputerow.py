@@ -1,4 +1,4 @@
-"""Zrzut przełącznika komputerów i okna »Dodaj komputer« do docs/wiele-komputerow.png.
+"""Zrzut przełącznika komputerów i okna »Dodaj komputer« do docs/zrzuty/wiele-komputerow.png.
 
 Uruchom z katalogu repozytorium: `.venv/bin/python -m skrypty.zrzut_wiele_komputerow`.
 Dane są udawane: komputery i ich migawki leżą w tymczasowej bazie, a instalację w oknie
@@ -66,6 +66,7 @@ def _postep(n: dict[str, str], commit: str) -> list[str]:
 
 
 def zrob_zrzut(cel: Path) -> None:
+    cel.parent.mkdir(parents=True, exist_ok=True)
     commit = ustal_wersje(SystemowePolecenia()).commit or "?"
     platform.node = lambda: "laptop"  # nazwa komputera głównego na zrzucie, nie tego serwera
     with tempfile.TemporaryDirectory() as katalog:
@@ -121,9 +122,7 @@ def zrob_zrzut(cel: Path) -> None:
             strona.click("#dodaj-komputer")
             strona.fill("#adres-komputera", "jan@192.0.2.10")
             strona.fill("#nazwa-komputera", "Mac w biurze")
-            wstaw_komputer(
-                baza, "Mac w biurze", "jan@192.0.2.10", system="Darwin", commit=commit
-            )
+            wstaw_komputer(baza, "Mac w biurze", "jan@192.0.2.10", system="Darwin", commit=commit)
             strona.click("#komputer-start")
             strona.wait_for_selector("#postep-komputera li.gotowe")
             strona.wait_for_timeout(300)
@@ -143,7 +142,7 @@ def zrob_zrzut(cel: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--cel", type=Path, default=Path("docs/wiele-komputerow.png"))
+    parser.add_argument("--cel", type=Path, default=Path("docs/zrzuty/wiele-komputerow.png"))
     zrob_zrzut(parser.parse_args().cel)
 
 

@@ -9,6 +9,8 @@ from pulsator.system import UdawanePolecenia, WynikPolecenia
 from pulsator.wersja import Wersja, adres_commita, opis_wersji, pasek_html, ustal_wersje
 
 COMMIT = "936404c0123456789abcdef0123456789abcdef0"
+# Domena hosta git z osobna, żeby adresy repozytorium (git@…) nie wyglądały jak e-mail.
+GITHUB = "@github.com"
 
 
 class UdawaneMetadane:
@@ -99,13 +101,13 @@ def test_adres_commita_z_roznych_zapisow_repozytorium() -> None:
     for url in (
         "https://github.com/lukaszhodorowicz/Pulsator",
         "https://github.com/lukaszhodorowicz/Pulsator.git",
-        "git+https://token@github.com/lukaszhodorowicz/Pulsator.git/",
-        "git@github.com:lukaszhodorowicz/Pulsator.git",
-        "ssh://git@github.com/lukaszhodorowicz/Pulsator",
+        f"git+https://token{GITHUB}/lukaszhodorowicz/Pulsator.git/",
+        f"git{GITHUB}:lukaszhodorowicz/Pulsator.git",
+        f"ssh://git{GITHUB}/lukaszhodorowicz/Pulsator",
     ):
         assert adres_commita(url, COMMIT) == oczekiwany, url
     assert adres_commita(None, COMMIT) is None
-    assert adres_commita("file:///home/x/pulsator", COMMIT) is None
+    assert adres_commita("file:///home/u/pulsator", COMMIT) is None
 
 
 def test_opis_wersji_jak_w_pasku_panelu() -> None:

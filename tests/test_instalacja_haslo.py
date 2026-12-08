@@ -126,7 +126,7 @@ def test_pulsator_odinstaluj(
     baza: Baza,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    _cli(monkeypatch, tmp_path, baza, *LINUX_OK, (("loginctl", "disable-linger", "ola"), OK))
+    _cli(monkeypatch, tmp_path, baza, *LINUX_OK, (("loginctl", "disable-linger", "jan"), OK))
     assert cli.main(["zainstaluj"]) == 0
     assert cli.main(["odinstaluj"]) == 0
     assert "dane i hasło zostały" in capsys.readouterr().out
