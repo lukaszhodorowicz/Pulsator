@@ -66,6 +66,13 @@ def test_en_bez_polskich_znakow() -> None:
     assert [k for k, v in en.items() if POLSKIE.search(str(v))] == []
 
 
+def test_en_mowi_job_i_uzywa_angielskich_cudzyslowow() -> None:
+    """Napisy en.json mówią »job«, nie »automation«, i nie mają polskich cudzysłowów » «."""
+    en = _plik("en.json")
+    zle = re.compile(r"automation|[»«]", re.IGNORECASE)
+    assert [k for k, v in en.items() if zle.search(str(v))] == []
+
+
 def test_slowniki_grup_maja_te_same_klucze_glowne() -> None:
     pl, en = _plik("grupy-pl.json"), _plik("grupy-en.json")
     assert set(pl) == set(en) == {"domyslna", "grupy"}
